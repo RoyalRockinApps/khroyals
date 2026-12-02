@@ -83,3 +83,12 @@ test("shared code never names a school (it reads src/school.ts)", () => {
   walk('src');
   assert.deepEqual(bad, []);
 });
+
+test("each school's family portal is its own secure link (the Student app's until its system is set up on the server)", () => {
+  const portals = SCHOOLS.map((s) => (require(`../schools/${s}/school.ts`) as { SCHOOL: { familyPortal: { name: string; url: string } } }).SCHOOL.familyPortal);
+  for (const p of portals) {
+    assert.ok(p.name.trim(), 'a name');
+    assert.match(p.url, /^https:\/\/[^\s/]+/);
+  }
+  assert.equal(new Set(portals.map((p) => p.url)).size, portals.length, 'never another school\'s portal');
+});

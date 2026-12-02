@@ -560,13 +560,19 @@ export type SchoolTerm = { name: string; startsOn: string; endsOn: string };
 export type AttendanceKind = 'absent' | 'half_day' | 'tardy' | 'left_early';
 export type AttendanceEntry = { day: string; kind: AttendanceKind; excused: boolean; note: string | null };
 export type CourseSummary = { id: string; name: string; subject: string | null; teacher: string | null; average: number | null; letter: string | null; missing: number };
-/** A student's record from the school's student information system (FACTS, Blackbaud…), as last synced. */
+/** A student's record from the school's student information system (Blackbaud…), read live when asked for (`readAt`). */
 export type StudentRecord = {
   sisId: string; source: string; schoolYear: number; homeroom: string | null; advisor: string | null; enrolledOn: string | null;
-  schoolDays: number | null; details: { label: string; value: string }[]; syncedAt: string; birthday: string | null;
+  schoolDays: number | null; details: { label: string; value: string }[]; readAt: string; birthday: string | null;
   terms: SchoolTerm[]; attendance: AttendanceEntry[]; courses: CourseSummary[];
 };
-export type StudentDashboard = { students: RecordStudent[]; studentId: string | null; scale: GradeScale; record: StudentRecord | null };
+/** `notice`: why there's no record yet (the school's system isn't connected to the app). */
+/** The school's student information system (scripts/student_system.mjs sets it), and the families' portal for what the app doesn't show. */
+export type StudentSystem = { source: string; name: string; portalName: string | null; portalUrl: string | null };
+export type StudentDashboard = {
+  students: RecordStudent[]; studentId: string | null; scale: GradeScale; record: StudentRecord | null; notice: string | null;
+  system: StudentSystem | null;
+};
 export type CourseCategory = { name: string; weight: number };
 export type AssignmentStatus = 'graded' | 'missing' | 'excused' | 'pending';
 export type CourseAssignment = {

@@ -14,6 +14,7 @@ export const SCHOOL: School = {
   website: { label: 'wca-hsv.org', url: 'https://wca-hsv.org', hosts: ['wca-hsv.org', 'www.wca-hsv.org'], nestedPages: true },
   webApp: 'https://royalrockinapps.github.io/khroyals/wca/',
   calendarPdf: null,
+  familyPortal: { name: 'Westminster Hub', url: 'https://wca-hsv.myschoolapp.com/app#login' },   // Blackbaud, the website's Hub link
   infoLinkExample: 'https://wca-hsv.org/…',
   theme: {
     dark: '#5E0F18',

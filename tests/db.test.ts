@@ -2127,7 +2127,7 @@ test('activity events: addresses, team photos, and families answer "Are you goin
 
 test('every public table grants its access explicitly (Supabase stops auto-granting new tables)', async () => {
   // Tables the app never reads directly; their data goes through functions.
-  const PRIVATE = new Set(['post_views', 'notification_dismissals', 'sis_alerts_sent', 'safety_reports']);
+  const PRIVATE = new Set(['post_views', 'notification_dismissals', 'sis_alerts_sent', 'safety_reports', 'sis_students']);
   await asSuper();
   const tables = (await rows(`select table_name from information_schema.tables
                               where table_schema = 'public' and table_type = 'BASE TABLE'`)).map((r) => r.table_name as string);
@@ -4192,7 +4192,7 @@ test('lunch visits: the office opens lunch times, families book after reading th
   await db.query(`update profiles set avatar_url = $1 where id = $2`, [face, ava]);
 });
 
-test("student records: the school's system fills them in, and only the student and their parents read them", async () => {
+test("student records: linked to the school's system, never copied; only the student and their parents read them", async () => {
   await asSuper();
   const actAs = async (uuid: string) => {
     await asSuper();
@@ -4210,87 +4210,191 @@ test("student records: the school's system fills them in, and only the student a
   const old = await kid('Ada', 9, '2011-01-15');
   const grandma = (await one(`insert into profiles (first_name, last_name, school_role) values ('Grace', 'Okafor', 'family') returning id`)).id;
   await db.exec(`insert into family_pickups (family_id, student_id) values ('${grandma}', '${old}')`);
+  const link = (p: object) => `select sis_link('${JSON.stringify(p)}'::jsonb) as r`;
+  const students = [
+    { sisId: '1001', profileId: old, firstName: 'Ada', lastName: 'Okafor' },
+    // Matched by name and birthday (accents and case don't matter).
+    { sisId: '1002', firstName: 'ZOË', lastName: 'okafor', birthday: '2017-04-02' },
+    { sisId: '9999', firstName: 'Nobody', lastName: 'Here', birthday: '2012-02-02' },
+  ];
 
-  const year = (await one(`select app.school_year_end() as y`)).y;
-  const course = (sisId: string, name: string, average: number, letter: string, grades: object[]) =>
-    ({ sisId, name, subject: name.split(' ')[0].toLowerCase(), teacher: 'Mr. Davis', average, letter, categories: [{ name: 'Tests', weight: 60 }, { name: 'Homework', weight: 40 }], grades });
-  const payload = (oldCourses: object[]) => ({
-    source: 'facts', schoolYear: year,
-    scale: [{ letter: 'A', min: 93 }, { letter: 'B', min: 85 }, { letter: 'C', min: 77 }, { letter: 'D', min: 70 }, { letter: 'F', min: 0 }],
-    terms: [{ name: 'Semester 1', startsOn: `${year - 1}-08-05`, endsOn: `${year - 1}-12-18` }, { name: 'Semester 2', startsOn: `${year}-01-06`, endsOn: `${year}-05-22` }],
-    students: [
-      { sisId: 'F-1001', profileId: old, firstName: 'Ada', lastName: 'Okafor', homeroom: 'Mrs. Taylor', advisor: 'Mr. Davis', enrolledOn: '2021-08-09',
-        schoolDays: 60, details: [{ label: 'Locker', value: '214' }],
-        attendance: [{ day: `${year - 1}-09-14`, kind: 'absent', excused: true, note: 'Sick' }, { day: `${year - 1}-10-02`, kind: 'tardy' }],
-        courses: oldCourses },
-      // Matched by name and birthday (accents and case don't matter).
-      { sisId: 'F-1002', firstName: 'ZOË', lastName: 'okafor', birthday: '2017-04-02', homeroom: 'Mrs. Brooks', courses: [course('R3', 'Reading 3', 97, 'A', [])] },
-      { sisId: 'F-9999', firstName: 'Nobody', lastName: 'Here', birthday: '2012-02-02' },
-    ],
-  });
-  const math = course('M9', 'Math 9', 88.5, 'B', [
-    { sisId: 'a1', title: 'Quiz 1', category: 'Tests', dueOn: `${year - 1}-08-20`, score: 18, maxScore: 20 },
-    { sisId: 'a2', title: 'Worksheet 1', category: 'Homework', dueOn: `${year - 1}-08-22`, status: 'missing', maxScore: 10 },
-    { sisId: 'a3', title: 'Project', category: 'Homework', dueOn: `${year - 1}-12-15`, status: 'pending', maxScore: 50, comment: 'Due Friday' },
-  ]);
-  const bible = course('B9', 'Bible 9', 95, 'A', []);
-
-  // Only the service role imports.
+  // Only the service role links, and only links: a record is never kept unless it's a made-up one on a sample link.
   await as('u-admin', true);
-  await rejects(`select sis_import('${JSON.stringify(payload([math]))}'::jsonb)`, /permission denied/);
+  await rejects(link({ source: 'blackbaud', students }), /permission denied/);
   await asSuper();
-  await rejects(`select sis_import('{"students": []}'::jsonb)`, /which system/);
-  const result = (await one(`select sis_import('${JSON.stringify(payload([math, bible]))}'::jsonb) as r`)).r;
-  assert.deepEqual(result, { students: 2, unmatched: [{ sisId: 'F-9999', name: 'Nobody Here' }] });
-  // Again, with Bible gone and Math changed: replaced, not added to.
-  await one(`select sis_import('${JSON.stringify(payload([{ ...math, average: 90.1, letter: 'B', grades: math.grades.slice(0, 1) }]))}'::jsonb)`);
-  assert.equal((await one(`select count(*)::int as n from sis_courses where student_id = '${old}'`)).n, 1);
-  assert.equal((await one(`select count(*)::int as n from sis_assignments a join sis_courses c on c.id = a.course_id where c.student_id = '${old}'`)).n, 1);
-  assert.equal((await one(`select sis_id from sis_students where student_id = '${young}'`)).sis_id, 'F-1002');
-  await one(`select sis_import('${JSON.stringify(payload([math, bible]))}'::jsonb)`);
+  await rejects(link({ students: [] }), /which system/);
+  await rejects(link({ source: 'blackbaud', students: [{ ...students[0], sample: { schoolYear: 2027, courses: [] } }] }), /Only sample records/);
+  assert.deepEqual((await one(link({ source: 'blackbaud', students }))).r, { students: 2, unmatched: [{ sisId: '9999', name: 'Nobody Here' }], removed: 0 });
+  assert.deepEqual((await rows(`select sis_id, source, sample from sis_students where student_id in ('${old}', '${young}') order by sis_id`))
+    .map((l) => [l.sis_id, l.source, l.sample]), [['1001', 'blackbaud', null], ['1002', 'blackbaud', null]]);
+  // Linking again keeps where the alerts are; a new id in the system starts them over.
+  await db.exec(`update sis_students set alerts_from = now() where student_id in ('${old}', '${young}')`);
+  await one(link({ source: 'blackbaud', students: [students[0], { ...students[1], sisId: '1003' }] }));
+  assert.deepEqual((await rows(`select sis_id, alerts_from is not null as kept from sis_students where student_id in ('${old}', '${young}') order by sis_id`))
+    .map((l) => [l.sis_id, l.kept]), [['1001', true], ['1003', false]]);
 
-  // The parent: both children, oldest first, and the oldest's record unless they pick one.
+  // The parent: both children, oldest first, and the oldest's link unless they pick one; the record itself is read live.
   await actAs(mom);
-  let r = (await one(`select student_record() as r`)).r;
+  let r = (await one(`select student_record_access() as r`)).r;
   assert.deepEqual(r.students.map((s: any) => s.firstName), ['Ada', 'Zoe']);
-  assert.equal(r.studentId, old);
-  assert.equal(r.record.sisId, 'F-1001');
-  assert.deepEqual(r.record.details, [{ label: 'Locker', value: '214' }]);
-  assert.deepEqual(r.record.attendance.map((a: any) => [a.kind, a.excused]), [['tardy', false], ['absent', true]]);
-  assert.deepEqual(r.record.terms.map((t: any) => t.name), ['Semester 1', 'Semester 2']);
-  assert.deepEqual(r.record.courses.map((c: any) => [c.name, Number(c.average), c.letter, c.missing]), [['Math 9', 88.5, 'B', 1], ['Bible 9', 95, 'A', 0]]);
-  assert.equal(r.scale[0].min, 93, "the school's scale");
-  const one9 = (await one(`select student_course('${r.record.courses[0].id}') as c`)).c;
-  assert.deepEqual(one9.assignments.map((a: any) => [a.title, a.status]), [['Quiz 1', 'graded'], ['Worksheet 1', 'missing'], ['Project', 'pending']]);
-  assert.deepEqual(one9.categories, [{ name: 'Tests', weight: 60 }, { name: 'Homework', weight: 40 }]);
+  assert.deepEqual([r.studentId, r.link, r.birthday, Number(r.below), r.scale[0].letter], [old, { sisId: '1001', source: 'blackbaud' }, '2011-01-15', 70, 'A']);
+  assert.equal(r.system, null, 'no system set yet');
+  r = (await one(`select student_record_access('${young}') as r`)).r;
+  assert.deepEqual([r.studentId, r.link.sisId], [young, '1003']);
+  // Phones that haven't updated still ask the old way: their students with no record, no alerts, and a note for a class.
   r = (await one(`select student_record('${young}') as r`)).r;
-  assert.deepEqual([r.studentId, r.record.homeroom, r.record.courses.length], [young, 'Mrs. Brooks', 1]);
+  assert.deepEqual(Object.keys(r).sort(), ['record', 'scale', 'studentId', 'students']);
+  assert.deepEqual([r.students.map((s: any) => s.firstName), r.studentId, r.record], [['Ada', 'Zoe'], young, null]);
+  assert.equal((await one(`select student_alerts() as r`)).r, null);
+  await rejects(`select student_course(gen_random_uuid())`, /Update the app/);
+  await rejects(`select * from sis_students`, /permission denied/);
 
   // The student with a login: only their own.
   await actAs(old);
-  r = (await one(`select student_record() as r`)).r;
-  assert.deepEqual(r.students.map((s: any) => s.id), [old]);
-  assert.equal(r.record.courses.length, 2);
-  await rejects(`select student_record('${young}')`, /your own or your children/);
+  r = (await one(`select student_record_access() as r`)).r;
+  assert.deepEqual([r.students.map((s: any) => s.id), r.link.sisId], [[old], '1001']);
+  await rejects(`select student_record_access('${young}')`, /your own or your children/);
 
-  // Nobody else: another parent, a teacher, the office, the Family account; and the tables show them nothing.
+  // Nobody else: another parent, a teacher, the office, the Family account.
   for (const who of ['u-p02', 'u-eng']) {
     await as(who, true);
+    await rejects(`select student_record_access('${old}')`, /your own or your children/);
     await rejects(`select student_record('${old}')`, /your own or your children/);
-    await rejects(`select student_course('${r.record.courses[0].id}')`, /isn't on your/);
-    assert.equal((await rows(`select * from sis_courses`)).length, 0);
-    assert.equal((await rows(`select * from sis_assignments`)).length, 0);
-    assert.equal((await rows(`select * from sis_attendance`)).length, 0);
   }
   await as('u-admin', true);
-  await rejects(`select student_record('${old}')`, /your own or your children/);
+  await rejects(`select student_record_access('${old}')`, /your own or your children/);
   await actAs(grandma);
-  assert.deepEqual((await one(`select student_record() as r`)).r.students, []);
-  await rejects(`select student_record('${old}')`, /your own or your children/);
+  r = (await one(`select student_record_access() as r`)).r;
+  assert.deepEqual([r.students, r.link], [[], null]);
+  await rejects(`select student_record_access('${old}')`, /your own or your children/);
 
   await asSuper();
-  await db.exec(`delete from profiles where id in ('${old}', '${young}', '${grandma}', '${mom}'); delete from sis_terms;
-    update app.settings set value = '[{"letter":"A","min":90},{"letter":"B","min":80},{"letter":"C","min":70},{"letter":"D","min":60},{"letter":"F","min":0}]' where key = 'grade_scale'`);
+  await db.exec(`delete from profiles where id in ('${old}', '${young}', '${grandma}', '${mom}')`);
+});
+
+test("class sections from the school's system: their own ids, teachers by email, students by their links", async () => {
+  await asSuper();
+  const ava = (await one(`select ${id('u-s01')} as u`)).u;   // in the hand-made English 10 – Period 3
+  const liam = (await one(`select ${id('u-s02')} as u`)).u;
+  const emails = await rows(`select id, email from profile_private where id in (${id('u-eng')}, ${id('u-p02')})`);
+  await db.exec(`insert into sis_students (student_id, sis_id, source) values ('${ava}', 'bb-ava', 'blackbaud'), ('${liam}', 'bb-liam', 'blackbaud');
+    insert into profile_private (id, email) values (${id('u-eng')}, 'Teacher.Eng@school.test'), (${id('u-p02')}, 'parent@school.test')
+    on conflict (id) do update set email = excluded.email`);
+  const sync = (sections: object[]) => one(`select sis_roster_import('${JSON.stringify({ source: 'blackbaud', sections })}'::jsonb) as r`);
+  const handMade = async () => (await rows(`select profile_id from roster_members where roster_id = 'eng10-p3'`)).length;
+  const before = await handMade();
+
+  await as('u-admin', true);
+  await rejects(`select sis_roster_import('{"source": "blackbaud", "sections": []}'::jsonb)`, /permission denied/);
+  await asSuper();
+  let r = (await sync([
+    { sisId: '501', name: 'Biology – Period 2', teacherEmail: 'teacher.eng@school.test', students: ['bb-ava', 'bb-liam', 'bb-nobody'] },
+    // A parent's email never makes them a class's teacher.
+    { sisId: '502', name: 'Art', teacherEmail: 'parent@school.test', students: ['bb-liam'] },
+  ])).r;
+  assert.deepEqual(r, { sections: 2, gone: 0, unmatchedTeachers: ['parent@school.test'], unmatchedStudents: ['bb-nobody'] });
+  const section = async (rid: string) => {
+    const x = await one(`select name, lead_id from rosters where id = '${rid}' and kind = 'section'`);
+    return [x.name, x.lead_id, (await rows(`select profile_id from roster_members where roster_id = '${rid}' order by profile_id`)).map((m) => m.profile_id)];
+  };
+  const eng = (await one(`select ${id('u-eng')} as u`)).u;
+  assert.deepEqual(await section('blackbaud:501'), ['Biology – Period 2', eng, [ava, liam].sort()]);
+  assert.deepEqual(await section('blackbaud:502'), ['Art', null, [liam]]);
+
+  // The next night: Liam moved out of Biology, Art is gone (emptied, no teacher, its history kept); hand-made sections stay.
+  r = (await sync([{ sisId: '501', name: 'Biology – Period 2', teacherEmail: 'teacher.eng@school.test', students: ['bb-ava'] }])).r;
+  assert.deepEqual([r.sections, r.gone], [1, 1]);
+  assert.deepEqual(await section('blackbaud:501'), ['Biology – Period 2', eng, [ava]]);
+  assert.deepEqual(await section('blackbaud:502'), ['Art', null, []]);
+  assert.equal(await handMade(), before, 'Admin portal sections are left alone');
+  await rejects(`select sis_roster_import('{"source": "blackbaud", "sections": [{"sisId": "503"}]}'::jsonb)`, /id and name/);
+  // A failed read that sends nothing changes nothing.
+  await rejects(`select sis_roster_import('{"source": "blackbaud", "sections": []}'::jsonb)`, /nothing was changed/);
+  await rejects(`select sis_roster_import('{"source": "blackbaud"}'::jsonb)`, /nothing was changed/);
+  assert.deepEqual(await section('blackbaud:501'), ['Biology – Period 2', eng, [ava]]);
+
+  await db.exec(`delete from rosters where id like 'blackbaud:%'; delete from sis_students where source = 'blackbaud';
+    delete from profile_private where id in (${id('u-eng')}, ${id('u-p02')})`);
+  for (const e of emails) await db.exec(`insert into profile_private (id, email) values ('${e.id}', ${e.email === null ? 'null' : `'${e.email}'`})`);
+});
+
+test("moving to another student system: students move by name and birthday, then the old system's sections and links retire", async () => {
+  await asSuper();
+  const q = (fn: string, p: object) => `select ${fn}('${JSON.stringify(p).replace(/'/g, "''")}'::jsonb) as r`;
+  const call = (fn: string, p: object) => one(q(fn, p));
+  const mom = (await one(`insert into profiles (first_name, last_name, school_role) values ('Lena', 'Ruiz', 'parent') returning id`)).id;
+  const kid = async (first: string, birthday: string) => {
+    const k = (await one(`insert into profiles (first_name, last_name, school_role, grade, managed) values ('${first}', 'Ruiz', 'student', 5, true) returning id`)).id;
+    await db.exec(`insert into student_details (student_id, birthday) values ('${k}', '${birthday}'); insert into guardians (guardian_id, student_id) values ('${mom}', '${k}')`);
+    return k as string;
+  };
+  const [nia, omar, tess, sam] = [await kid('Nia', '2015-03-04'), await kid('Omar', '2015-06-07'), await kid('Tess', '2015-09-10'), await kid('Sam', '2015-12-01')];
+  await call('sis_link', { source: 'sample', students: [{ sisId: 'sam-sample', profileId: sam, firstName: 'Sam', lastName: 'Ruiz', sample: { schoolYear: 2027 } }] });
+  const links = async () => (await rows(`select student_id, source || ':' || sis_id as l, alerts_from is not null as alerts from sis_students
+    where student_id in ('${nia}', '${omar}', '${tess}', '${sam}')`)).reduce((o, x) => ({ ...o, [x.student_id]: [x.l, x.alerts] }), {} as Record<string, unknown>);
+  const members = async (rid: string) => (await rows(`select profile_id from roster_members where roster_id = '${rid}' order by profile_id`)).map((m) => m.profile_id);
+  const handMade = await members('eng10-p3');
+
+  // Only the setup script (the service role) says which system the school uses, retires one or runs the sync now.
+  await as('u-admin', true);
+  await rejects(`select sis_system_set('{"source": "facts", "name": "FACTS"}'::jsonb)`, /permission denied/);
+  await rejects(`select sis_system_get()`, /permission denied/);
+  await rejects(`select sis_sync_start(true)`, /permission denied/);
+  await rejects(`select sis_retire_source('facts')`, /permission denied/);
+  await asSuper();
+  assert.equal((await one(`select sis_sync_start() as s`)).s, null, 'nothing to sync before a system is set');
+  await rejects(q('sis_system_set', { source: 'facts' }), /system's name/);
+  await rejects(q('sis_system_set', { source: 'sample', name: 'Sample' }), /which system/);
+  await rejects(q('sis_system_set', { source: 'facts', name: 'FACTS', portalUrl: 'http://sis.example.test' }), /https/);
+  const factsSystem = { source: 'facts', name: 'FACTS', portalName: 'FACTS Family Portal', portalUrl: 'https://sis.example.test/family-portal' };
+  assert.equal((await call('sis_system_set', factsSystem)).r, null);
+  // The nightly sync runs once in 20 hours however often the function is woken; the script runs it now.
+  assert.equal((await one(`select sis_sync_start() as s`)).s.source, 'facts');
+  assert.equal((await one(`select sis_sync_start() as s`)).s, null);
+  assert.deepEqual((await one(`select sis_sync_start(true) as s`)).s, factsSystem);
+
+  // FACTS's sync sends every student; one who's no longer sent loses their link, and an empty read changes nothing.
+  const facts = [{ sisId: '7', firstName: 'Nia', lastName: 'Ruiz', birthday: '2015-03-04' }, { sisId: '8', firstName: 'Omar', lastName: 'Ruiz', birthday: '2015-06-07' },
+    { sisId: '9', firstName: 'Tess', lastName: 'Ruiz', birthday: '2015-09-10' }];
+  assert.deepEqual((await call('sis_link', { source: 'facts', full: true, students: facts })).r, { students: 3, unmatched: [], removed: 0 });
+  assert.equal((await call('sis_link', { source: 'facts', full: true, students: facts.slice(0, 2) })).r.removed, 1);
+  await rejects(q('sis_link', { source: 'facts', full: true, students: [] }), /No students came/);
+  await call('sis_link', { source: 'facts', full: true, students: facts });
+  await call('sis_roster_import', { source: 'facts', sections: [{ sisId: '30', name: 'Math 5', teacherEmail: null, students: ['7', '8', '9'] }] });
+  await db.exec(`update sis_students set alerts_from = now() where source = 'facts';
+    insert into sis_alerts_sent (student_id, kind, course_key, item_key) values ('${nia}', 'missing', '2027:30', 'q1'), ('${omar}', 'low', '2027:30', '')`);
+
+  // Parents see which system it is and its portal.
+  await db.exec(`select set_config('request.jwt.claim.sub', '${mom}', false),
+    set_config('request.jwt.claims', json_build_object('sub', '${mom}', 'aal', 'aal1')::text, false); set role authenticated;`);
+  assert.deepEqual((await one(`select student_record_access('${nia}') as r`)).r.system, factsSystem);
+
+  // Next year: Blackbaud. Its ids are its own (Blackbaud's 7 is Omar), Tess isn't in it, and the students move over.
+  await asSuper();
+  assert.deepEqual((await call('sis_system_set', { source: 'blackbaud', name: 'Blackbaud', portalUrl: 'https://school.example.test/app#login' })).r, factsSystem);
+  const bb = [{ sisId: '7', firstName: 'Omar', lastName: 'Ruiz', birthday: '2015-06-07' }, { sisId: '1', firstName: 'nia', lastName: 'RUIZ', birthday: '2015-03-04' }];
+  assert.deepEqual((await call('sis_link', { source: 'blackbaud', full: true, students: bb })).r, { students: 2, unmatched: [], removed: 0 });
+  await call('sis_roster_import', { source: 'blackbaud', sections: [{ sisId: '30', name: 'Math 6', students: ['1', '7'] }] });
+  assert.deepEqual(await links(), {
+    [nia]: ['blackbaud:1', false], [omar]: ['blackbaud:7', false], [tess]: ['facts:9', true], [sam]: ['sample:sam-sample', false],
+  });
+  assert.equal((await rows(`select 1 from sis_alerts_sent where student_id in ('${nia}', '${omar}')`)).length, 0, 'alerts start over in the new system');
+  assert.deepEqual(await members('facts:30'), [nia, omar, tess].sort(), 'FACTS sections stay until they are retired');
+
+  // Retiring FACTS: its sections emptied (history kept), its leftover links gone; samples and hand-made sections stay.
+  await rejects(`select sis_retire_source('sample')`, /Say which system/);
+  assert.deepEqual((await one(`select sis_retire_source('blackbaud') as r`)).r, { sections: 1, links: 1 });
+  assert.deepEqual([await members('facts:30'), (await one(`select lead_id from rosters where id = 'facts:30'`)).lead_id], [[], null]);
+  assert.deepEqual(await members('blackbaud:30'), [nia, omar].sort());
+  assert.deepEqual(await members('eng10-p3'), handMade);
+  assert.deepEqual(await links(), { [nia]: ['blackbaud:1', false], [omar]: ['blackbaud:7', false], [sam]: ['sample:sam-sample', false] });
+
+  // Disconnecting leaves nothing to sync.
+  assert.equal((await call('sis_system_set', { source: 'none' })).r.source, 'blackbaud');
+  assert.equal((await one(`select sis_sync_start(true) as s`)).s, null);
+
+  await db.exec(`delete from rosters where id in ('facts:30', 'blackbaud:30'); delete from app.settings where key = 'sis_synced_at';
+    delete from profiles where id in ('${nia}', '${omar}', '${tess}', '${sam}', '${mom}')`);
 });
 
 test('the bell counts new notifications until the bell page opens them', async () => {
@@ -5698,49 +5802,55 @@ test('college & career: the counselor keeps dates and the checklist and sends tr
 test('student alerts: new missing work and classes below the line reach the student and their parents once', async () => {
   const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
   const ava = await uid('u-s01');   // Rosa's daughter
-  const alerts = async (student = '') => (await one(`select student_alerts(${student ? `'${student}'` : ''}) as a`)).a;
   const told = async (who: string) => { await as(who); return (await rows(`select title from my_notifications() where data->>'studentRecord' = '${ava}'`)).map((n) => n.title).sort(); };
-  const send = async () => { await asSuper(); return (await one(`select app.send_student_alerts() as n`)).n as number; };
+  const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  // What the student-records function's sweep hands over: the record as the school's system has it right now.
+  let quiz = false;
+  let bio = 75;
+  const now = () => ({ studentId: ava, missing: quiz ? [{ courseId: 'M1', course: 'Math 10', itemId: 'q4', title: 'Quiz 4', dueOn: day(-3) }] : [],
+    courses: [{ courseId: 'M1', course: 'Math 10', average: 85, letter: 'B' }, { courseId: 'S1', course: 'Biology', average: bio, letter: bio < 70 ? 'D' : 'C' }] });
+  const send = async (students = [now()]) => { await asSuper(); return (await one(`select sis_alerts_send('${JSON.stringify({ students })}'::jsonb) as n`)).n as number; };
   await asSuper();
-  await db.exec(`insert into sis_students (student_id, sis_id, source, school_year) values ('${ava}', 'alert-s1', 'sample', app.school_year_end())`);
-  const math = (await one(`insert into sis_courses (student_id, sis_id, school_year, name, average, letter)
-    values ('${ava}', 'M1', app.school_year_end(), 'Math 10', 85, 'B') returning id`)).id;
-  const sci = (await one(`insert into sis_courses (student_id, sis_id, school_year, name, average, letter)
-    values ('${ava}', 'S1', app.school_year_end(), 'Biology', 75, 'C') returning id`)).id;
-  await db.exec(`insert into sis_assignments (course_id, sis_id, title, due_on, status, max_score) values
-    ('${math}', 'q4', 'Quiz 4', app.school_today() - 3, 'missing', 20), ('${math}', 'h1', 'Homework 1', app.school_today() - 9, 'graded', 10)`);
+  await db.exec(`insert into sis_students (student_id, sis_id, source) values ('${ava}', 'alert-s1', 'blackbaud')`);
 
-  // The missing quiz: Ava and her mother are told once.
-  assert.equal(await send(), 1);
+  // The first sweep after linking counts what's already there as told.
+  quiz = true;
+  bio = 66;
+  assert.equal(await send(), 0, 'old news');
+  assert.deepEqual(await told('u-s01'), []);
+  // Biology back up, then a new missing quiz and Biology down again: told once each.
+  bio = 80;
+  quiz = false;
+  assert.equal(await send(), 0);
+  await asSuper();
+  await db.exec(`delete from sis_alerts_sent where student_id = '${ava}' and kind = 'missing'`);
+  quiz = true;
+  bio = 64;
+  assert.equal(await send(), 2);
   assert.equal(await send(), 0, 'never twice');
-  assert.deepEqual(await told('u-s01'), ['📌 Missing in Math 10: Quiz 4']);
-  assert.deepEqual(await told('u-p01'), ['📌 Ava: missing in Math 10']);
-
-  // Biology drops below 70%: told once; back up and down again, told again.
-  await asSuper();
-  await db.exec(`update sis_courses set average = 64, letter = 'D' where id = '${sci}'`);
-  assert.equal(await send(), 1);
+  assert.deepEqual(await told('u-s01'), ['📉 Biology is at 64%', '📌 Missing in Math 10: Quiz 4']);
+  assert.deepEqual(await told('u-p01'), ['📉 Ava: Biology is at 64%', '📌 Ava: missing in Math 10']);
+  // Back up and down again: told again.
+  bio = 80;
   assert.equal(await send(), 0);
-  assert.ok((await told('u-s01')).includes('📉 Biology is at 64%'));
-  await asSuper();
-  await db.exec(`update sis_courses set average = 80 where id = '${sci}'`);
-  assert.equal(await send(), 0);
-  await db.exec(`update sis_courses set average = 61 where id = '${sci}'`);
+  bio = 61;
   assert.equal(await send(), 1, 'a new drop alerts again');
-
-  // Ava and her mother see them in the app; other families, Family accounts and teachers don't.
-  await as('u-s01');
-  const mine = await alerts();
-  assert.deepEqual([mine.below, mine.missing.map((m: any) => [m.course, m.title]), mine.low.map((l: any) => [l.course, Number(l.average)])],
-    [70, [['Math 10', 'Quiz 4']], [['Biology', 61]]]);
-  await as('u-p01');
-  assert.equal((await alerts(ava)).missing.length, 1);
-  for (const who of ['u-p02', 'u-gran', 'u-eng']) { await as(who); assert.equal(await alerts(ava), null, who); }
-  await as('u-s01');
-  await rejects(`select app.send_student_alerts()`, /permission denied/);
-
+  // Students with no link are skipped; only keys are kept.
+  assert.equal(await send([{ ...now(), studentId: await uid('u-s02') }]), 0);
   await asSuper();
-  await db.exec(`delete from sis_students where student_id = '${ava}'; delete from sis_alerts_sent`);
+  assert.deepEqual((await rows(`select kind, course_key, item_key from sis_alerts_sent where student_id = '${ava}' order by kind`))
+    .map((x) => [x.kind, x.course_key.replace(/^\d+:/, ''), x.item_key]), [['low', 'S1', ''], ['missing', 'M1', 'q4']]);
+
+  // Nobody else sends them, and the sweep runs once in 50 minutes however often it's woken.
+  await as('u-s01');
+  await rejects(`select sis_alerts_send('{}'::jsonb)`, /permission denied/);
+  await rejects(`select sis_sweep_start()`, /permission denied/);
+  await asSuper();
+  assert.deepEqual([(await one(`select sis_sweep_start() as go`)).go, (await one(`select sis_sweep_start() as go`)).go], [true, false]);
+  await db.exec(`update app.settings set value = (now() - interval '51 minutes')::text where key = 'sis_swept_at'`);
+  assert.equal((await one(`select sis_sweep_start() as go`)).go, true);
+
+  await db.exec(`delete from sis_students where student_id = '${ava}'; delete from sis_alerts_sent; delete from app.settings where key = 'sis_swept_at'`);
 });
 
 test("class times: a class's teacher or the office sets when it meets; its students and their parents see the week", async () => {

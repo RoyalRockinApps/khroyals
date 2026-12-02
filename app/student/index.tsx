@@ -6,7 +6,9 @@
  * week's classes, times and rooms once the school has set the class times; above it, missing work and classes below the
  * line (src/student/AlertsCard.tsx). Tap the photo in the banner to take, choose or
  * remove the student's photo (a parent's child's, or a student's own). Parents also read each child's messages with
- * teachers. Until the school's system is connected, grades and report cards stay in the FACTS Family Portal.
+ * teachers. The record is read live from the school's system each time (the student-records Edge Function) and never
+ * kept in the app. Until the school's system is connected, grades and report cards stay in the school's family portal
+ * (the system and its portal are the school's setting, scripts/student_system.mjs).
  */
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
@@ -14,19 +16,22 @@ import { Stack, router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
   errorText, isFamily, live, removeChildPhoto, removeMyAvatar, session, studentRecord, uploadChildPhoto, uploadMyAvatar,
-  type AttendanceEntry, type Person, type RecordStudent, type StudentDashboard, type StudentRecord,
+  type AttendanceEntry, type Person, type RecordStudent, type StudentDashboard, type StudentRecord, type StudentSystem,
 } from '../../src/api/connect';
 import { schoolToday } from '../../src/calendar/past';
 import { pickSquarePhoto } from '../../src/photos';
+import { SCHOOL } from '../../src/school';
 import { ScheduleCard } from '../../src/schedule/ScheduleCard';
 import { AlertsCard } from '../../src/student/AlertsCard';
 import { attendanceSummary, letterFor, overallAverage, percent, termFor } from '../../src/student/grades';
 import { AMBER, GOOD, LetterBadge, StudentPicker, SubjectIcon, letterColor } from '../../src/student/parts';
 import { Avatar, Button, C, Card, H, Loading, P, s, useBottomInset } from '../../src/ui';
 
-// The site's "Family Portal" link (content/site/site.json).
-const FACTS_PORTAL = 'https://sis.factsmgt.com/family-portal';
-const SOURCES: Record<string, string> = { facts: 'FACTS', blackbaud: 'Blackbaud', sample: 'Sample data' };
+/** "From …" under a record: the school's system by name, or the test accounts' made-up records. */
+const sourceName = (source: string, system: StudentSystem | null) => (source === 'sample' ? 'Sample data' : system?.name ?? source);
+/** The families' portal: the one set up with the school's system on the server, else the school's own (schools/<id>/school.ts). */
+const portalOf = (system: StudentSystem | null) =>
+  (system?.portalUrl ? { name: system.portalName ?? 'family portal', url: system.portalUrl } : SCHOOL.familyPortal);
 
 const longDate = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -92,7 +97,7 @@ export default function Student() {
       )}
       {data && data.students.length > 0 && (data.record
         ? <Dashboard data={data} record={data.record} me={person} onChange={load} />
-        : <NotYet name={data.students.find((x) => x.id === pick)?.firstName ?? 'your student'} />)}
+        : <NotYet name={data.students.find((x) => x.id === pick)?.firstName ?? 'your student'} notice={data.notice} system={data.system} />)}
 
       {parent && pick && (
         <Pressable onPress={() => router.push({ pathname: '/teachers', params: { child: pick } })} accessibilityRole="link"
@@ -112,21 +117,22 @@ export default function Student() {
       )}
       {parent && <Button kind="ghost" label="My children: photos, allergies, add a child" onPress={() => router.push('/children')} />}
       {data?.record && (
-        <Text style={{ color: C.primary, fontWeight: '700', textAlign: 'center' }} accessibilityRole="link" onPress={() => Linking.openURL(FACTS_PORTAL)}>
-          Report cards: FACTS Family Portal ›
+        <Text style={{ color: C.primary, fontWeight: '700', textAlign: 'center' }} accessibilityRole="link" onPress={() => Linking.openURL(portalOf(data.system).url)}>
+          {`Report cards: ${portalOf(data.system).name} ›`}
         </Text>
       )}
     </ScrollView>
   );
 }
 
-/** Before the school's system has sent this student's record. */
-function NotYet({ name }: { name: string }) {
+/** Before the school's system is connected for this student (`notice` says why, when the app knows), with its portal. */
+function NotYet({ name, notice, system }: { name: string; notice: string | null; system: StudentSystem | null }) {
+  const portal = portalOf(system);
   return (
     <Card>
       <H>{`${name}'s grades and attendance aren't here yet`}</H>
-      <P muted>They come from the school's student information system once the school connects it to the app. Until then, grades, report cards and schedules are in the FACTS Family Portal.</P>
-      <Button label="Open FACTS Family Portal" onPress={() => Linking.openURL(FACTS_PORTAL)} />
+      <P muted>{`${notice ?? 'They come from the school\'s student information system once the school connects it to the app.'} Until then, grades, report cards and schedules are in the ${portal.name}.`}</P>
+      <Button label={`Open ${portal.name}`} onPress={() => Linking.openURL(portal.url)} />
     </Card>
   );
 }
@@ -136,7 +142,7 @@ function Dashboard({ data, record, me, onChange }: { data: StudentDashboard; rec
   const today = schoolToday();
   return (
     <>
-      <Info record={record} student={student} self={student.id === me?.id} gradeLabel={student.gradeLabel} today={today} onChange={onChange} />
+      <Info record={record} system={data.system} student={student} self={student.id === me?.id} gradeLabel={student.gradeLabel} today={today} onChange={onChange} />
       <Attendance record={record} />
       <Grades data={data} record={record} today={today} />
     </>
@@ -156,8 +162,9 @@ function Section({ icon, title, sub, children }: { icon: React.ComponentProps<ty
   );
 }
 
-function Info({ record, student, self, gradeLabel, today, onChange }: {
-  record: StudentRecord; student: RecordStudent; self: boolean; gradeLabel: string | null; today: string; onChange: () => Promise<void>;
+function Info({ record, system, student, self, gradeLabel, today, onChange }: {
+  record: StudentRecord; system: StudentSystem | null; student: RecordStudent; self: boolean; gradeLabel: string | null; today: string;
+  onChange: () => Promise<void>;
 }) {
   const [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -183,7 +190,7 @@ function Info({ record, student, self, gradeLabel, today, onChange }: {
     ...(record.enrolledOn ? [['Enrolled since', longDate(record.enrolledOn)] as [string, string]] : []),
     ...record.details.map((d) => [d.label, d.value] as [string, string]),
   ];
-  const synced = new Date(record.syncedAt);
+  const read = new Date(record.readAt);
   return (
     <View style={[s.card, { padding: 0, overflow: 'hidden', gap: 0 }]}>
       <View style={{ backgroundColor: C.primary, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
@@ -216,7 +223,7 @@ function Info({ record, student, self, gradeLabel, today, onChange }: {
           </View>
         ))}
         <Text style={{ color: C.muted, fontSize: 12, marginTop: 2 }}>
-          {`From ${SOURCES[record.source] ?? record.source} · updated ${synced.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at ${synced.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`}
+          {`From ${sourceName(record.source, system)}, as of ${read.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`}
         </Text>
       </View>
     </View>
@@ -370,7 +377,7 @@ function Grades({ data, record, today }: { data: StudentDashboard; record: Stude
           )}
           <View>
             {record.courses.map((c, i) => (
-              <Pressable key={c.id} onPress={() => router.push(`/student/course/${c.id}`)} accessibilityRole="link"
+              <Pressable key={c.id} onPress={() => router.push({ pathname: '/student/course/[id]', params: { id: c.id, student: data.studentId ?? '' } })} accessibilityRole="link"
                 accessibilityLabel={`${c.name}, ${percent(c.average)}, ${c.letter ?? 'no letter yet'}${c.missing ? `, ${c.missing} missing` : ''}`}
                 style={({ pressed }) => [s.row, { paddingVertical: 12, gap: 12 }, i > 0 && { borderTopWidth: 1, borderTopColor: C.line }, pressed && { opacity: 0.7 }]}>
                 <SubjectIcon subject={c.subject} name={c.name} />

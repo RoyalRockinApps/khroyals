@@ -289,6 +289,78 @@ in the repo. Until Stripe is set up, only free tickets can be issued.
 3. Until Google grants publishing access (request it in the Wallet console), only the
    issuer's test accounts can save passes.
 
+### Student records (FACTS, Blackbaud, OneRoster)
+
+The Student app reads each record live through the `student-records` Edge Function and never keeps it (README →
+Student records). Only test accounts' made-up records are served today (the `sample` provider). After the migration
+that switched to live reads (`20261202000097_student_records_live.sql`) reaches a project, load the test accounts'
+records again, since the old copies are gone:
+
+```bash
+SUPABASE_ACCESS_TOKEN=… node scripts/presentation_data.mjs --parent <email> --student <email> --senior <email> --only student
+```
+
+**Connecting a school's system** (each school's own project; `SCHOOL=wca` for WCA). `scripts/student_system.mjs` sets
+the system's keys as Edge Function secrets from environment variables of the same names, signs in and counts what the
+system has, saves the system (the name and families' portal the Student app shows) and runs the roster sync, printing
+the students it couldn't match (fix their name or birthday in Admin portal → Students and run it again) and the
+teachers with no staff account under that email. It's safe to run again: with no options it shows where things stand.
+The systems it knows, their keys and addresses are in `supabase/functions/student-records/systems.ts`. The
+`student-records` function must be deployed first (every push to main does it).
+
+```bash
+# FACTS (keys from FACTS SIS → System → Configuration → SIS Integrations → OneRoster → API Export)
+FACTS_CLIENT_ID=… FACTS_CLIENT_SECRET=… SUPABASE_ACCESS_TOKEN=… SUPABASE_SERVICE_ROLE_KEY=… node scripts/student_system.mjs --system=facts
+# Blackbaud (its portal is the school's own address)
+BLACKBAUD_CLIENT_ID=… BLACKBAUD_CLIENT_SECRET=… BLACKBAUD_SUBSCRIPTION_KEY=… … node scripts/student_system.mjs --system=blackbaud --portal-url=https://<school>.myschoolapp.com/app#login
+# Any other OneRoster 1.1 system (PowerSchool, Infinite Campus, …)
+ONEROSTER_TOKEN_URL=… ONEROSTER_URL=…/ims/oneroster/v1p1 ONEROSTER_CLIENT_ID=… ONEROSTER_CLIENT_SECRET=… … node scripts/student_system.mjs --system=oneroster --name="PowerSchool" --portal-url=https://…
+# Where things stand; sign in and count only; sync now
+… node scripts/student_system.mjs
+… node scripts/student_system.mjs --check
+… node scripts/student_system.mjs --sync
+```
+
+After that the sync runs each night (pg_cron, 2:40 a.m. Central in winter). FACTS's published API (its OneRoster API) has
+class rosters only, no grade book, so FACTS families keep reading grades in the FACTS Family Portal; reading FACTS grades
+would need FACTS's SIS API with Gradebook access, which FACTS gives through its integration team.
+
+**Moving to another system** (Kingdom Heights from FACTS to Blackbaud in 2027–28): run it with the new system and
+`--switch` (without it, it only says what would happen). It checks the new keys before anything else: if they don't
+work, the system, links and class sections stay as they were (the keys it was given stay set, so run it again with the
+right ones; the same goes for refreshing a system's keys). Then it saves the new system, syncs it (each student moves to their new id by name and birthday; their missing-work
+and grade alerts start over, so nothing old is announced), and once every student matched, empties the old system's
+class sections (their history stays; delete them in Admin portal → Classes when nobody needs them), removes its leftover
+links and deletes its keys. If some students didn't match, fix them and run it again with `--switch` (or add `--retire`
+to finish anyway; those students lose their link). The app needs no new version: the system's name and portal come from
+the server (until a system is set up there, the Student app links to the school's own `familyPortal` in
+`schools/<id>/school.ts`). `--system=none --switch` disconnects (links and sections stay).
+
+Connecting Blackbaud's school suite needs, from Blackbaud and the school:
+
+- A SKY developer account with the app registered (its application ID and secret) and a SKY API subscription key
+  (sent as `Bb-Api-Subscription-Key`).
+- The school's approval of the app in Blackbaud Education Management, and a decision on how it signs in: a school
+  account with the Grade Book Manager and Attendance Manager roles connected once (the server reads any student), or each
+  family linking its own Blackbaud account (the server only reads that family's children; Blackbaud's graded
+  assignments for a student need the Student or Parent role).
+- For the nightly class sections: a OneRoster key and secret from Education Management's OneRoster settings
+  (client credentials, `https://oauth2.sky.blackbaud.com/token`, scopes `roster.readonly` for classes, teachers and
+  enrollments and `roster-demographics.readonly` for birthdays, which `sis_link` matches on;
+  `https://api.sky.blackbaud.com/afe-rostr/ims/oneroster/v1p1`), handed to `sis_link` and `sis_roster_import`. Confirm
+  with Blackbaud that OneRoster calls take the subscription key header and the scopes on the token request
+  (`systems.ts` sends both); `--check` shows whether they work.
+
+What the provider would read: a class's grades with *Assignment grade list* (Academics API,
+`/afe-edaca/v1/assignments/grades?section_id=…`, Grade Book Manager, in preview), or per student with *Academics graded
+assignments for student* (`/school/v1/academics/{student_id}/{section_id}/gradedassignments?marking_period_id=…`,
+which also gives the class's own average); attendance from *Schedules – meetings for a student*
+(`/school/v1/schedules/{student_id}/meetings?start_date=…&end_date=…`); grading periods from the terms. Access tokens
+last an hour. Per Blackbaud's community forum (confirm with Blackbaud): the refresh token changes each time it's used and
+the old one stops working, so keep the latest in the database under a lock, never in function secrets; and the standard
+plan allows about 25,000 calls a day. A dashboard costs one call per class plus attendance, and the hourly alert sweep should use the grade list's
+`missing=True` and `last_modified` filters rather than reading every student. Keys and tokens never go in the repo.
+
 ## 6. Refresh the school website content
 
 ```bash

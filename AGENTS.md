@@ -198,7 +198,7 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   or the office (`app.edits_class_times`: people.family or checkin.manage; never a sub) sets when and where a section
   meets (`section_meeting_save`). Staff, its students and their parents read them (`app.sees_class_times`; never Family
   accounts): the week in the Student app (`class_schedule`, `src/schedule/ScheduleCard.tsx`) and Now / Next class on
-  students' Planner (`my_next_classes`, skipping `app.no_school` days). The FACTS connector can fill them later.
+  students' Planner (`my_next_classes`, skipping `app.no_school` days). The school's system could fill them later.
 - **College & Career** (`college_dates`, `college_steps`, `college_steps_done`, `transcript_requests`; `app/college`, a
   `studentApp` tile with `minGrade: 9`; parents from the Student app with `?child=`; counselors from the Admin portal's
   tools in other apps): 9th–12th graders (`app.college_student`) check off each grade's steps and ask for transcripts
@@ -235,23 +235,42 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   a student's profile becomes `managed` again (`student_login_remove`, `delete_my_account`). Add cards reads a text or
   CSV file on the device into its list box (`src/study/cardFile.ts`, `src/study/pickCardFile.ts`); the file itself is
   never uploaded.
-- **Student records** (the Student app, `app/student`; `sis_students`, `sis_terms`, `sis_attendance`, `sis_courses`,
-  `sis_assignments`): a read-only copy of the school's student information system (FACTS, Blackbaud…). Only `sis_import`
-  (service role) writes it, from one shape whatever the system: it matches students by the link made before, a profile
-  id, or a unique name and birthday (`app.sis_match`; never guessed: the rest come back in `unmatched`) and replaces each
-  one's attendance, classes and grades for the school year. A connector for a school's system maps into that shape and
-  keeps its keys as function secrets. Only the student and their parents read a record (`app.reads_student_record`:
-  never Family accounts, substitutes or other staff); screens read `student_record` (the students, oldest first, and one
-  record) and `student_course` (a class with every grade). Averages, the graph's line and letters are worked out in
-  `src/student/grades.ts` the way a gradebook does (missing counts as zero; excused and not graded yet don't count);
-  the class's own average and letter come from the school's system, the overall letter from the `grade_scale` setting.
-  The banner's photo is the profile photo: a parent changes their child's (`set_child_photo`, as under My children), a
-  student their own (`set_my_avatar`). Sample records come with `scripts/presentation_data.mjs` (`--only student`).
-  **Missing work and grade alerts** (`student_alerts`, `src/student/AlertsCard.tsx`: the top of the Student app and
-  students' Planner): this school year's work marked missing, and classes whose average is under the `grade_alert_below`
-  setting (70). `app.send_student_alerts` (hourly cron) tells the student and their parents once per newly missing piece
-  of work and once per drop below the line (`sis_alerts_sent`, private; a class back up can alert again). Only the
-  student and their parents read them (`app.reads_student_record`).
+- **Student records** (the Student app, `app/student`; the `student-records` Edge Function; `sis_students`): read **live**
+  from the school's student information system (FACTS, Blackbaud or any OneRoster 1.1 system) each time someone opens
+  them, and **never stored**: no grades, scores or attendance in the database, and don't add a cache. The function runs
+  `student_record_access` as the caller (the students they can see and the chosen one's link; only the student and their
+  parents, `app.reads_student_record`: never Family accounts, substitutes or other staff), then reads the record from
+  the link's provider (`supabase/functions/student-records/providers.ts`) into one shape (`record.ts`) and returns it.
+  What's kept: the link (`sis_students`: profile, the system's id, source; private, service role only), made by
+  `sis_link` (matches by the link made before, a profile id, or a unique name and birthday, `app.sis_match`; never
+  guessed: the rest come back in `unmatched`), and the class sections a roster sync sends (`sis_roster_import`: rosters
+  `'<source>:<id>'`, teachers by email and only staff, students by their links; hand-made sections are never touched; a
+  section no longer sent is emptied). Only test accounts keep a record, a made-up one on their link
+  (`sis_students.sample`, source `'sample'` only, the database refuses others; `scripts/presentation_data.mjs --only
+  student`), served by the `sample` provider. No real system's grades are connected yet (FACTS's published API has
+  rosters only; Blackbaud waits on the school, ROADMAP).
+  **Which system a school uses** (`supabase/functions/student-records/systems.ts`: name, portal, keys, OneRoster
+  addresses) is set, and changed, by `scripts/student_system.mjs` (run it again any time): it sets the system's keys as
+  function secrets from environment variables, checks them (the function's `check`), saves the system (`sis_system_set`,
+  the `student_system` setting: name and families' portal, which `student_record_access` hands the app, so a school that
+  moves needs no new app; until then the app links to `SCHOOL.familyPortal`) and runs the roster sync. The **nightly roster sync** (the function's `sync`, `oneroster.ts`;
+  pg_cron, `app.kick_student_records`, `sis_sync_start` once in 20 hours unless the service role forces it) links every
+  student the system sends (`sis_link` with `full`, which unlinks the ones no longer sent and refuses an empty list) and
+  keeps its class sections. Ids are per system (unique `(source, sis_id)`). **Moving to another system** (`--switch`):
+  the new one is saved and synced (students move over by name and birthday; their alert keys go, since ids changed),
+  then `sis_retire_source` empties the old system's sections and removes its leftover links, only once every student
+  matched (or `--retire`). Never name a school in `systems.ts`; a school's own addresses (Blackbaud's portal) are given
+  to the script. Keys are function secrets. `student_record`, `student_course` and `student_alerts` are only stand-ins
+  for app versions from before live reads (no record, no alerts); drop them once nobody has one (ROADMAP). Averages, the graph's line and letters are worked out in `src/student/grades.ts` the way a
+  gradebook does; the class's own average and letter come from the school's system, the overall letter from the
+  `grade_scale` setting. The banner's photo is the profile photo (`set_child_photo`, `set_my_avatar`).
+  **Missing work and grade alerts** (`src/student/AlertsCard.tsx`: the top of the Student app and students' Planner; the
+  function's `alerts`): this school year's work marked missing, and classes under the `grade_alert_below` setting (70).
+  pg_cron wakes the function's `sweep` hourly (`app.kick_student_records`; `sis_sweep_start` lets it run once in 50
+  minutes, since anyone can call it), which reads every linked record and hands ids and averages to `sis_alerts_send`.
+  That tells the student and their parents once per newly missing piece of work and once per drop below the line,
+  keeping only keys (`sis_alerts_sent`, private; a class back up can alert again); the first sweep after a student is
+  linked counts what's already there as told.
 - **My calendar** (`personal_events`; Calendar → My calendar, `src/myCalendar/MyCalendarList.tsx` under the Calendar's
   School / Mine switch, where staff view opens; `/my-calendar` redirects there; one list with the students' events mixed in): staff only
   (`app.is_staff()`), and private to its owner. An entry with `sport_event_id` follows that schedule item (`my_calendar` reads its time, place and

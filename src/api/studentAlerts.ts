@@ -1,9 +1,11 @@
 /**
- * Missing work and grade alerts from the student's record (the school's system): internal API implementation. Screens
- * import the connect facade. The student and their parents read them; the database decides.
+ * Missing work and grade alerts from the student's record (read live from the school's system by the student-records
+ * Edge Function): internal API implementation. Screens import the connect facade. The student and their parents read
+ * them; the database decides.
  */
-import { live, rpc } from './client';
+import { live } from './client';
 import { current } from './session';
+import { studentAlertsLive } from './student';
 
 export type StudentAlerts = {
   /** The line a class's average is checked against, in percent (the grade_alert_below setting). */
@@ -23,6 +25,6 @@ const SAMPLE: StudentAlerts = {
 export async function studentAlerts(studentId?: string | null): Promise<StudentAlerts | null> {
   if (!live) return SAMPLE;
   if (!current) return null;
-  const a = (await rpc('student_alerts', studentId ? { p_student: studentId } : {})) as unknown as StudentAlerts | null;
+  const a = (await studentAlertsLive(studentId)) as unknown as StudentAlerts | null;
   return a && { ...a, below: Number(a.below), low: a.low.map((l) => ({ ...l, average: Number(l.average) })) };
 }

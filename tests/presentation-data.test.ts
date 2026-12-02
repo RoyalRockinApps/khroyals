@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { buildSql, schoolDay, JOURNAL, SAMPLE_FILES } from '../scripts/presentation_data.mjs';
 import { average } from '../src/student/grades';
+import { alertsOf, courseDetail, dashboardRecord, sweepItems, type SisRecord } from '../supabase/functions/student-records/record';
 
 const ROOT = join(__dirname, '..');
 const db = new PGlite();
@@ -158,24 +159,29 @@ test('loads, shows up for the parent, their class and the student, loads again, 
   assert.equal((await one(`select sent_forms() as f`)).f.length, 1, 'their own form (all of them only with Send forms)');
   assert.ok((await count(`select * from teacher_conversations()`)) >= 1, 'a question from the student');
 
-  // The Student app: both children, the older first and showing; their classes' averages are the ones the app works
-  // out from the grades; and the student login sees only their own.
-  const dash = (await one(`select student_record() as r`)).r;
-  assert.deepEqual(dash.students.map((x: any) => x.id), [OLDER, YOUNGER]);
-  assert.equal(dash.studentId, OLDER);
-  assert.deepEqual(dash.record.courses.map((c: any) => c.name), ['Bible 6', 'English 6', 'Math 6', 'Science 6', 'History 6', 'Spanish I']);
-  assert.ok(dash.record.attendance.length > 0 && dash.record.schoolDays > 0);
-  assert.equal(dash.record.courses.reduce((n: number, c: any) => n + c.missing, 0), 1, 'one missing assignment');
-  const term = dash.record.terms[0];
-  for (const c of dash.record.courses) {
-    const detail = (await one(`select student_course('${c.id}') as c`)).c;
-    assert.equal(Math.round((average(detail.assignments, detail.categories, term.startsOn, term.endsOn) as number) * 100) / 100, Number(c.average), c.name);
+  // The Student app: both children, the older first and showing, each linked to a made-up record (what the
+  // student-records function's sample provider serves); their classes' averages are the ones the app works out from
+  // the grades; and the student login sees only their own.
+  const access = (await one(`select student_record_access() as r`)).r;
+  assert.deepEqual(access.students.map((x: any) => x.id), [OLDER, YOUNGER]);
+  assert.deepEqual([access.studentId, access.link.source], [OLDER, 'sample']);
+  await db.exec('reset role');
+  const sampleOf = async (id: string) => (await one(`select sample from sis_students where student_id = '${id}'`)).sample as SisRecord;
+  const older = await sampleOf(OLDER);
+  const dash = dashboardRecord({ studentId: OLDER, ...access.link }, older, new Date().toISOString());
+  assert.deepEqual(dash.courses.map((c) => c.name), ['Bible 6', 'English 6', 'Math 6', 'Science 6', 'History 6', 'Spanish I']);
+  assert.ok(dash.attendance.length > 0 && (dash.schoolDays ?? 0) > 0);
+  assert.equal(dash.courses.reduce((n, c) => n + c.missing, 0), 1, 'one missing assignment');
+  const term = dash.terms[0];
+  for (const c of dash.courses) {
+    const detail = courseDetail(older, c.id)!;
+    assert.equal(Math.round((average(detail.assignments, detail.categories, term.startsOn, term.endsOn) as number) * 100) / 100, c.average, c.name);
   }
-  assert.equal((await one(`select student_record('${YOUNGER}') as r`)).r.record.courses.length, 5);
+  assert.equal((await sampleOf(YOUNGER)).courses?.length, 5);
 
   // The student: two teachers, assignments (one of their own), a reply waiting; and their own record.
   await as(STUDENT);
-  assert.deepEqual((await one(`select student_record() as r`)).r.students.map((x: any) => x.id), [STUDENT]);
+  assert.deepEqual((await one(`select student_record_access() as r`)).r.students.map((x: any) => x.id), [STUDENT]);
   assert.equal(await count(`select * from my_teachers()`), 2);
   assert.ok((await count(`select 1 from assignments`)) >= 8);
   assert.equal(await count(`select 1 from assignments where roster_id is null`), 1);
@@ -208,11 +214,16 @@ test('loads, shows up for the parent, their class and the student, loads again, 
   // The senior: high school classes and their times, Needs attention (already counted as told), and a plan underway.
   await as(SENIOR);
   assert.deepEqual((await db.query<any>(`select distinct class_name from class_schedule() order by 1`)).rows.map((r) => r.class_name), ['Chemistry', 'English 11', 'U.S. History']);
-  const alerts = (await one(`select student_alerts() as a`)).a;
-  assert.deepEqual([alerts.missing.length, alerts.low.map((l: any) => l.course)], [1, ['Chemistry']]);
   await db.exec('reset role');
-  assert.equal(await count(`select * from app.student_alert_items() x where not exists (select 1 from sis_alerts_sent t where t.student_id = x.student_id
-    and t.kind = x.kind and t.course_key = x.course_key and t.item_key = x.item_key)`), 0, 'nothing waiting to be sent');
+  const alerts = alertsOf(await sampleOf(SENIOR), 70);
+  assert.deepEqual([alerts.missing.length, alerts.low.map((l) => l.course)], [1, ['Chemistry']]);
+  // The first alert sweep counts it all as told: nobody is notified, then or after.
+  const links = (await db.query<any>(`select student_id, sample from sis_students where source = 'sample'`)).rows;
+  const sweep = async () => (await one(`select sis_alerts_send('${JSON.stringify({ students: links.map((l) => sweepItems(l.student_id, l.sample)) }).replace(/'/g, "''")}'::jsonb) as n`)).n;
+  const before = await count(`select 1 from notifications`);
+  assert.deepEqual([await sweep(), await sweep()], [0, 0]);
+  assert.equal(await count(`select 1 from notifications`), before, 'nothing sent');
+  assert.ok((await count(`select 1 from sis_alerts_sent`)) >= 4, 'but recorded as told');
   await as(SENIOR);
   const plan = (await one(`select college_plan() as p`)).p;
   assert.equal(plan.student.grade, 11);
@@ -262,7 +273,7 @@ test('loads, shows up for the parent, their class and the student, loads again, 
   assert.equal(await count(`select 1 from profiles where managed and id not in ('${OLDER}', '${YOUNGER}', '${OUTSIDER}')`), 0);
   assert.equal(await count(`select 1 from college_steps_done`), 0);
   for (const t of ['forms', 'market_listings', 'volunteer_opportunities', 'volunteer_events', 'assignments', 'rosters', 'teacher_threads', 'sport_events', 'sport_registrations',
-    'sis_students', 'sis_courses', 'sis_assignments', 'sis_attendance', 'sis_terms', 'section_meetings', 'help_sessions', 'class_attendance', 'folder_notes',
+    'sis_students', 'section_meetings', 'help_sessions', 'class_attendance', 'folder_notes',
     'folder_note_attachments', 'parent_notes', 'absence_reports', 'lunch_visits', 'study_decks', 'study_notes', 'daily_verses', 'college_dates', 'transcript_requests', 'sis_alerts_sent',
     'ticketed_events', 'ticket_types', 'feedback_workshops', 'groups', 'memberships', ...rest]) {
     assert.equal(await count(`select 1 from ${t}`), 0, t);

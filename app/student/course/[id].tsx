@@ -1,5 +1,5 @@
 /**
- * One class on a student's record: its average and letter, a graph of the running average through this semester (or
+ * One class on a student's record (`id` is the school system's class id, `student` whose record), read live: its average and letter, a graph of the running average through this semester (or
  * the school year so far), how each category is doing, and every grade, newest first: score, percent and letter,
  * missing, excused or not graded yet, and the teacher's comment.
  */
@@ -18,12 +18,12 @@ const dateLabel = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateStri
 const num = (n: number) => String(Math.round(n * 100) / 100);
 
 export default function Course() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, student } = useLocalSearchParams<{ id: string; student: string }>();
   const [c, setC] = useState<CourseDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [range, setRange] = useState<Range>('term');
   const bottom = useBottomInset();
-  const load = useCallback(() => studentCourse(id).then((d) => { setC(d); setError(null); }).catch((e) => setError(errorText(e))), [id]);
+  const load = useCallback(() => studentCourse(student, id).then((d) => { setC(d); setError(null); }).catch((e) => setError(errorText(e))), [student, id]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const header = <Stack.Screen options={{ title: c?.name ?? 'Class' }} />;

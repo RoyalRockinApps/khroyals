@@ -14,6 +14,7 @@ export const SCHOOL: School = {
   website: { label: 'khroyals.com', url: 'https://www.khroyals.com', hosts: ['www.khroyals.com', 'khroyals.com'], nestedPages: false },
   webApp: 'https://royalrockinapps.github.io/khroyals/',
   calendarPdf: 'https://www.khroyals.com/s/2026-2027-Calendar-2.pdf',
+  familyPortal: { name: 'FACTS Family Portal', url: 'https://sis.factsmgt.com/family-portal' },   // the website's Family Portal link
   infoLinkExample: 'https://www.khroyals.com/s/…pdf',
   theme: {
     dark: '#0A1F4D',

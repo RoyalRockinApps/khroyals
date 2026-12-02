@@ -12,14 +12,14 @@ import { isNetworkError } from './errors';
 
 /** The app's read-only database functions (all STABLE in supabase/migrations). */
 export const READ_ONLY_RPCS = new Set([
-  'my_safety_reports', 'safety_reports_all', 'college_plan', 'transcript_requests_all', 'college_students', 'student_alerts', 'class_schedule', 'my_next_classes', 'help_sessions_mine', 'daily_verse_today', 'assignment_work', 'announcement_reach', 'announcements_list', 'announcement_view', 'my_splash', 'my_boards', 'board_view', 'study_decks_list', 'study_notes_list', 'study_subjects', 'absence_list', 'my_folder_notes', 'sent_folder_notes', 'parent_note_teachers', 'parent_notes_list', 'lunch_allergy_notes', 'lunch_my_kids', 'lunch_rules', 'lunch_slots', 'lunch_visitors', 'my_lunch_visits', 'admin_family_requests', 'attendance_overview', 'admin_list_people', 'admin_list_sections', 'admin_section_students', 'admin_similar_students',
+  'my_safety_reports', 'safety_reports_all', 'college_plan', 'transcript_requests_all', 'college_students', 'class_schedule', 'my_next_classes', 'help_sessions_mine', 'daily_verse_today', 'assignment_work', 'announcement_reach', 'announcements_list', 'announcement_view', 'my_splash', 'my_boards', 'board_view', 'study_decks_list', 'study_notes_list', 'study_subjects', 'absence_list', 'my_folder_notes', 'sent_folder_notes', 'parent_note_teachers', 'parent_notes_list', 'lunch_allergy_notes', 'lunch_my_kids', 'lunch_rules', 'lunch_slots', 'lunch_visitors', 'my_lunch_visits', 'admin_family_requests', 'attendance_overview', 'admin_list_people', 'admin_list_sections', 'admin_section_students', 'admin_similar_students',
   'carline_board', 'carline_config', 'checkin_students', 'checkin_today', 'checkout_event_options', 'checkout_list',
   'checkout_my_lists', 'checkout_my_students', 'checkout_people', 'class_attendance_roll', 'feedback_list', 'carline_today', 'child_assignments', 'child_pickup_people', 'critical_alert_status',
   'form_status', 'gallery_album_people', 'group_abilities', 'group_post_stats', 'market_terms', 'my_access', 'my_calendar', 'my_hidden_groups', 'archived_groups', 'my_class_attendance', 'my_class_students', 'my_forms', 'my_groups', 'my_notifications',
   'my_pickup_children', 'my_pickup_transfers', 'pickup_transfer_people', 'my_sections', 'my_sub_days', 'my_tickets', 'my_sport_schedule', 'my_sports', 'my_teachers', 'my_unread_count', 'notification_open_counts',
   'permission_catalog', 'post_stats', 'sent_forms', 'sport_event_attendance', 'sport_roster', 'student_events', 'sub_options', 'sub_schedule_list', 'teacher_conversations', 'ticket_event', 'ticket_for_wallet', 'ticket_order_status', 'ticket_sales', 'tickets_on_sale', 'teacher_thread', 'teacher_thread_for', 'family_conversations', 'family_contacts', 'family_thread', 'family_thread_for',
   'volunteer_busy_limits', 'volunteer_history', 'volunteer_invite_people', 'volunteer_stats',
-  'student_record', 'student_course', 'staff_today',
+  'staff_today',
   'my_experiments', 'experiments_list', 'experiment_results', 'usage_summary',
   'my_campus_status', 'on_site_today', 'on_site_list', 'visitors_today', 'extended_care_roster', 'extended_care_search', 'extended_care_staff_list',
 ]);

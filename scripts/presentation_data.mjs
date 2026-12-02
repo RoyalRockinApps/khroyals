@@ -19,7 +19,7 @@
  * --day is the day it'll be shown (dates are around it; default: the next school day). The past
  * volunteer shifts go by the school's real today, so the analytics' last 30 days are right.
  * --only volunteer refreshes just the volunteering (the rest of the sample data must be there);
- * --only student just the Student app's records, through sis_import like the school's system.
+ * --only student just the Student app's records (made-up records kept on the test accounts' links, sis_link).
  * --teacher makes a teacher test login the Bible class's teacher (otherwise the parent). --senior sets up an 11th-grade
  * test login: three high school classes with three made-up high schoolers, grade records (Chemistry under 70% and a
  * missing English assignment) and a College & Career plan with transcript requests. The class tools get samples too:
@@ -38,7 +38,7 @@
  * for the parent, one for the teacher login), and a substitute: a made-up one covering the homeroom,
  * and --sub, a substitute test login, covering the Bible class today (on duty now).
  * Nothing is sent: rows are written directly, so nobody gets a notification (missing work already in the sample records
- * counts as told; the triggers that notify on a new Connect post or an office check-in are off while those go in), and
+ * counts as told at the first alert sweep; the triggers that notify on a new Connect post or an office check-in are off while those go in), and
  * forms and classes only reach the parent's children and the made-up families. Tell Someone, critical alerts, A/B tests,
  * App usage and the school's settings (lunch times, Wi-Fi spots, roles) have no samples. The sample classes stay through a refresh, so anyone else put in one (a tester's account) stays in it. Every row has a fixed
  * id, so running it again replaces it, and --remove takes all of it out (the student login
@@ -240,7 +240,9 @@ function shiftOutcome(o, k, day) {
 }
 
 // ----------------------------------------------------------------------------
-// Student records (the Student app), in the shape the school's system sends to sis_import
+// Student records (the Student app). Real records are read live from the school's system and never kept; the test
+// accounts' made-up ones are kept on their link (sis_students.sample) in the student-records function's shape
+// (supabase/functions/student-records/record.ts), and its sample provider serves them.
 
 const MIDDLE = [{ name: 'Tests', weight: 40 }, { name: 'Quizzes', weight: 30 }, { name: 'Homework', weight: 20 }, { name: 'Participation', weight: 10 }];
 const LOWER = [{ name: 'Classwork', weight: 40 }, { name: 'Tests', weight: 40 }, { name: 'Homework', weight: 20 }];
@@ -383,6 +385,16 @@ export function studentRecords(children, student, today, senior = null) {
     }));
   }
   return { source: 'sample', schoolYear: year + 1, terms, students: out };
+}
+
+/** studentRecords as sis_link takes it: each test account's link, with its made-up record kept on it. */
+export function sampleLinks(records) {
+  return {
+    source: 'sample',
+    students: records.students.map(({ profileId, sisId, ...rest }) => ({
+      profileId, sisId, sample: { schoolYear: records.schoolYear, terms: records.terms, ...rest },
+    })),
+  };
 }
 
 // ----------------------------------------------------------------------------
@@ -650,13 +662,11 @@ export function buildSql({ day, today = day, me, children, student = null, volle
   ids.listings = listings.map(([k]) => uid(`listing:${k}`));
   const who = (k) => (k === 'me' ? me : parent(k));
   if (only === 'volunteer') return ['begin;', ...volunteerDrop(!remove), ...(remove ? [] : volunteerAdd()), 'commit;'].filter(Boolean).join('\n');
-  // The Student app's records, through sis_import like the school's system (only the sample ones are taken out).
+  // The Student app's records: the test accounts' links with their made-up records (only the sample ones are taken
+  // out). The first alert sweep counts what's already missing or low as told, so nobody gets a notification.
   const recordsDrop = () => ["delete from public.sis_alerts_sent where student_id in (select student_id from public.sis_students where source = 'sample');",
-    "delete from public.sis_students where source = 'sample';", "delete from public.sis_terms where source = 'sample';"];
-  const recordsAdd = () => [`select public.sis_import(${lit({ json: studentRecords(children, student, today, senior) })});`,
-    // Missing work and low classes already in the sample records count as told, so nobody gets a notification.
-    `insert into public.sis_alerts_sent (student_id, kind, course_key, item_key) select x.student_id, x.kind, x.course_key, x.item_key
-      from app.student_alert_items() x where x.student_id in (select student_id from public.sis_students where source = 'sample') on conflict do nothing;`];
+    "delete from public.sis_students where source = 'sample';"];
+  const recordsAdd = () => [`select public.sis_link(${lit({ json: sampleLinks(studentRecords(children, student, today, senior)) })});`];
   if (only === 'student') return ['begin;', ...recordsDrop(), ...(remove ? [] : recordsAdd()), 'commit;'].join('\n');
 
   // --- The class tools: class times, help sessions, roll, bulletins and notes, absences, lunch visits, the boards
@@ -1289,10 +1299,9 @@ async function main() {
     return;
   }
   if (flag('--only') === 'student') {
-    const [r] = await q(`select (select count(*) from public.sis_students where source = 'sample') as students,
-      (select count(*) from public.sis_courses c join public.sis_students t on t.student_id = c.student_id where t.source = 'sample') as classes,
-      (select count(*) from public.sis_assignments a join public.sis_courses c on c.id = a.course_id join public.sis_students t on t.student_id = c.student_id
-        where t.source = 'sample') as grades`);
+    const [r] = await q(`select count(*) as students, sum(jsonb_array_length(sample->'courses')) as classes,
+      sum((select sum(jsonb_array_length(c->'grades')) from jsonb_array_elements(sample->'courses') c)) as grades
+      from public.sis_students where source = 'sample'`);
     console.log(`Student records loaded: ${JSON.stringify(r)}`);
     return;
   }

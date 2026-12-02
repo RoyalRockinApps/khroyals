@@ -522,17 +522,27 @@ come and what to bring; the students in those classes are told. Students see the
 spots left and book a spot, or give it back, until it starts. Only the teacher sees who booked; calling one off tells
 the students booked. Parents don't see them.
 
-**Missing work and grade alerts** (the Student app, and students' Planner). From the school's grade book (once FACTS
-sends it): work marked missing this school year, and classes whose average is under 70% (the `grade_alert_below`
-setting). They show as *Needs attention* at the top of the student's record and of their Planner, and the student and
-their parents are told once about each newly missing piece of work, and once when a class drops under the line (again if
-it comes back up and drops later). Work already missing when this arrived isn't announced.
+**Student records** (the Student app). Grades, attendance and each class's work come straight from the school's student
+information system whenever a student or parent opens them, and the app keeps none of it: only which app student is
+which student in that system, and which alerts it already sent. The school's class sections (who teaches what, and who's
+in each class) are copied each night, since the app's permissions depend on them. Any school can connect FACTS,
+Blackbaud or another system that speaks OneRoster (the standard most of them share for class rosters) with one script,
+and run it again to move to another system (DEVELOPING.md → Student records). FACTS gives class rosters only, so its
+families keep reading grades in the FACTS Family Portal; until a system's grades are connected, the test accounts show
+made-up records and everyone else is pointed to the school's family portal.
+
+**Missing work and grade alerts** (the Student app, and students' Planner). From the school's grade book (once the
+school's system is connected): work marked missing this school year, and classes whose average is under 70% (the
+`grade_alert_below` setting). They show as *Needs attention* at the top of the student's record and of their Planner,
+and an hourly check tells the student and their parents once about each newly missing piece of work, and once when a
+class drops under the line (again if it comes back up and drops later). What's already missing when a student is first
+connected isn't announced.
 
 **My schedule** (the Student app, and students' Planner). A class's teacher or the office sets when and where it meets
 (Classes → the class → the gear → *Class times*: the days, the time and the room; a class can meet at different times on
 different days). Students and their parents see the week in the Student app, one weekday at a time, and students get
 *Now* and *Next* class at the top of their Planner (skipping No School, In-Service and E-Learning days). Until the times
-are set, nothing shows; later they can come from FACTS.
+are set, nothing shows; later they can come from the school's system.
 
 **College & Career** (Apps → College & Career for 9th–12th graders; parents open their child's from the Student app;
 the counselor from the Admin portal or the app's gear). Three tabs. *Checklist*: each grade's steps (meet your counselor,

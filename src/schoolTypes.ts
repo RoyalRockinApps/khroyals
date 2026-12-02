@@ -27,6 +27,9 @@ export type School = {
   webApp: string;
   /** The school calendar PDF, or null. */
   calendarPdf: string | null;
+  /** The families' portal for grades and report cards (the Student app's link). Once the school's system is set up on
+   *  the server (scripts/student_system.mjs), its portal takes over, so a school that changes systems needs no new app. */
+  familyPortal: { name: string; url: string };
   /** Example address for an activity's information link. */
   infoLinkExample: string;
   theme: {
