@@ -1,6 +1,7 @@
 /** The Apps page's tile pictures for this school (assets/apps/); a tile without one shows its icon. */
 export const TILES = {
   activities: require('./assets/apps/activities.png'),
+  announcements: require('./assets/apps/announcements.png'),
   assignments: require('./assets/apps/assignments.png'),
   calendar: require('./assets/apps/calendar.png'),
   carline: require('./assets/apps/carline.png'),
@@ -19,4 +20,4 @@ export const TILES = {
   study: require('./assets/apps/study.png'),
   teachers: require('./assets/apps/teachers.png'),
   volunteer: require('./assets/apps/volunteer.png'),
-} as Partial<Record<'activities' | 'assignments' | 'calendar' | 'carline' | 'classes' | 'college' | 'feedback' | 'folder' | 'handbook' | 'lunch' | 'market' | 'news' | 'photos' | 'questions' | 'safety' | 'student' | 'study' | 'teachers' | 'volunteer', number>>;
+} as Partial<Record<'activities' | 'announcements' | 'assignments' | 'calendar' | 'carline' | 'classes' | 'college' | 'feedback' | 'folder' | 'handbook' | 'lunch' | 'market' | 'news' | 'photos' | 'questions' | 'safety' | 'student' | 'study' | 'teachers' | 'volunteer', number>>;
