@@ -42,7 +42,7 @@ const ALL_APPS: App[] = [
   { label: 'Student', image: TILES.student, icon: 'school', color: SCHOOL.theme.dark, href: '/student', family: false, inStaffView: false },
   { label: 'Car Line', image: TILES.carline, icon: 'car', color: SCHOOL.theme.dark, href: '/carline', staffVersion: true, student: false },
   // Teachers' classes: roll, assignments, messages from students, subs and check-out lists.
-  { label: 'Classes', icon: 'easel', color: SCHOOL.theme.dark, href: '/attendance', staffOnly: true },
+  { label: 'Classes', image: TILES.classes, icon: 'easel', color: SCHOOL.theme.dark, href: '/attendance', staffOnly: true },
   { label: 'Activities', image: TILES.activities, icon: 'basketball', color: SCHOOL.theme.dark, href: '/activities' },
   { label: 'Photos', image: TILES.photos, icon: 'images', color: SCHOOL.theme.dark, href: '/photos' },
   { label: 'Lunch Visits', image: TILES.lunch, icon: 'restaurant', color: SCHOOL.theme.dark, href: '/lunch', student: false },
@@ -53,15 +53,15 @@ const ALL_APPS: App[] = [
   // In staff view it opens on My calendar (School / Mine at the top).
   { label: 'Calendar', image: TILES.calendar, icon: 'calendar', color: SCHOOL.theme.dark, href: '/calendar', sub: true, staffVersion: true },
   // Parents' Folder is on top of the page; the tile is the senders' side (forms, bulletins and notes).
-  { label: 'Folder', icon: 'folder-open', color: SCHOOL.theme.dark, href: '/forms', staffOnly: true },
+  { label: 'Folder', image: TILES.folder, icon: 'folder-open', color: SCHOOL.theme.dark, href: '/forms', staffOnly: true },
   { label: 'Handbook', image: TILES.handbook, icon: 'book', color: SCHOOL.theme.dark, href: '/handbook', sub: true, inStaffView: false },
   { label: 'Feedback', image: TILES.feedback, icon: 'chatbubble-ellipses', color: SCHOOL.theme.dark, href: '/feedback', sub: true },
   { label: 'Ask the Teacher', image: TILES.teachers, icon: 'chatbubbles', color: SCHOOL.theme.dark, href: '/teachers?show=children', family: false, studentApp: true, parents: true },
   { label: 'Assignments', image: TILES.assignments, icon: 'checkbox', color: SCHOOL.theme.dark, href: '/assignments', family: false, studentApp: true },
   // Students' own notes and flash cards (private to them).
-  { label: 'Study', icon: 'library', color: SCHOOL.theme.dark, href: '/study', family: false, studentApp: true },
-  { label: 'College & Career', icon: 'school', color: SCHOOL.theme.dark, href: '/college', family: false, studentApp: true, minGrade: 9 },
-  { label: 'Tell Someone', icon: 'heart-circle', color: SCHOOL.theme.dark, href: '/safety', family: false, studentApp: true },
+  { label: 'Study', image: TILES.study, icon: 'library', color: SCHOOL.theme.dark, href: '/study', family: false, studentApp: true },
+  { label: 'College & Career', image: TILES.college, icon: 'school', color: SCHOOL.theme.dark, href: '/college', family: false, studentApp: true, minGrade: 9 },
+  { label: 'Tell Someone', image: TILES.safety, icon: 'heart-circle', color: SCHOOL.theme.dark, href: '/safety', family: false, studentApp: true },
 ];
 /** The Handbook only for a school whose handbook is in the app. */
 const APPS = ALL_APPS.filter((a) => a.href !== '/handbook' || PAGES.length > 0);
