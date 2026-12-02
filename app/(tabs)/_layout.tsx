@@ -8,6 +8,8 @@ import { setHomeButton, watchHomeButton } from '../../src/homeShield';
 import { headerDate } from '../../src/info/today';
 import { edgeLayout, TabBarEdge } from '../../src/ScreenEdge';
 import { SCHOOL } from '../../src/school';
+import { registerTourTarget } from '../../src/tour/tour';
+import { TourSpot } from '../../src/tour/TourSpot';
 import { C, FONT_STYLE } from '../../src/ui';
 
 const BUTTON = 66;          // the shield button's diameter
@@ -28,6 +30,7 @@ function AppsTabButton({ onPress, 'aria-selected': selected }: { onPress?: (e: a
   const button = useRef<View>(null);
   const [hidden, setHidden] = useState(false);   // the welcome screen's shield is flying in to take its place
   useEffect(() => { setHomeButton(button); return () => setHomeButton(null); }, []);
+  useEffect(() => registerTourTarget('home', button), []);   // the app tour points at it too
   useEffect(() => watchHomeButton(setHidden), []);
   return (
     <View style={hs.appsSlot}>
@@ -54,18 +57,26 @@ function AppsTabButton({ onPress, 'aria-selected': selected }: { onPress?: (e: a
 function NotificationsButton() {
   const unread = useUnreadCount();
   return (
-    <Pressable onPress={() => router.push('/notifications')} hitSlop={8}
-      accessibilityRole="button" accessibilityLabel={unread ? `Notifications, ${unread} new` : 'Notifications'}
-      style={({ pressed }) => [hs.bell, pressed && { opacity: 0.6 }]}>
-      <Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={20} color="#fff" />
-      {unread > 0 && (
-        <View style={hs.badge} pointerEvents="none">
-          <Text style={hs.badgeText} accessible={false}>{unread > 9 ? '9+' : unread}</Text>
-        </View>
-      )}
-    </Pressable>
+    // Its right margin is on the tour spot, so the tour's ring fits the round button.
+    <TourSpot id="bell" style={{ marginRight: 16 }}>
+      <Pressable onPress={() => router.push('/notifications')} hitSlop={8}
+        accessibilityRole="button" accessibilityLabel={unread ? `Notifications, ${unread} new` : 'Notifications'}
+        style={({ pressed }) => [hs.bell, pressed && { opacity: 0.6 }]}>
+        <Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={20} color="#fff" />
+        {unread > 0 && (
+          <View style={hs.badge} pointerEvents="none">
+            <Text style={hs.badgeText} accessible={false}>{unread > 9 ? '9+' : unread}</Text>
+          </View>
+        )}
+      </Pressable>
+    </TourSpot>
   );
 }
+
+/** The tab bar's white background and its part of the red edge line; the app tour measures it to point at each tab. */
+const TabBarBackground = () => (
+  <TourSpot id="tabbar" style={StyleSheet.absoluteFill}><TabBarEdge /></TourSpot>
+);
 
 export default function TabsLayout() {
   return (
@@ -74,7 +85,7 @@ export default function TabsLayout() {
       headerTitleAlign: 'left',
       headerRight: () => <NotificationsButton />,
       tabBarActiveTintColor: C.primary,
-      tabBarBackground: TabBarEdge,
+      tabBarBackground: TabBarBackground,
       // The page color around the centered content column on iPads and tablets.
       sceneStyle: { backgroundColor: C.bg },
     }}
@@ -106,7 +117,7 @@ const hs = StyleSheet.create({
     textAlign: 'center', fontSize: LABEL_SIZE, fontWeight: '600',
   },
   bell: {
-    width: 36, height: 36, borderRadius: 18, marginRight: 16,
+    width: 36, height: 36, borderRadius: 18,
     alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)',
   },
   badge: {

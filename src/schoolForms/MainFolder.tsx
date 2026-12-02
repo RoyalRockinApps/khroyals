@@ -8,7 +8,7 @@
  * (the Folder screen, app/forms). Tapping a paper or one of those closes the folder and opens it. Android dims the page instead of blurring it (a pop-up window can't blur what's behind
  * it there).
  */
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Dimensions, Easing, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { BlurView } from 'expo-blur';
@@ -21,6 +21,7 @@ import {
 import { schoolToday } from '../calendar/past';
 import { SCHOOL } from '../school';
 import { Shield } from '../Shield';
+import { registerTourTarget } from '../tour/tour';
 import { C } from '../ui';
 import { coverLine } from './coverLine';
 import { Folder } from './Folder';
@@ -63,6 +64,7 @@ export function MainFolder({ person, staffView }: { person: Person | null; staff
   const insets = useSafeAreaInsets();
   const [rise] = useState(() => new Animated.Value(0));
   const card = useRef<View>(null);
+  useEffect(() => registerTourTarget('folder', card), []);   // the app tour points at the closed folder
 
   // Out of view when the page is left (a paper's screen, another tab).
   useFocusEffect(useCallback(() => () => { setShown(false); setOpen(false); rise.setValue(0); }, [rise]));

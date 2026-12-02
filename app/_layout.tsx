@@ -7,6 +7,8 @@ import { AccountGate, useAccountGate } from '../src/AccountGate';
 import type { Gate } from '../src/gate';
 import { AlertTakeover } from '../src/alerts/AlertTakeover';
 import { SplashGate } from '../src/announcements/SplashGate';
+import { TourOverlay } from '../src/tour/TourOverlay';
+import { useTourRunning } from '../src/tour/tour';
 import { LocationConsent } from '../src/alerts/LocationConsent';
 import { offerDndAccess } from '../src/alerts/loudness';
 import { syncCarPass } from '../src/carline/carPass';
@@ -56,6 +58,9 @@ export default function Root() {
   const path = usePathname();
   // The car line board is for a big screen: dark and the full width of the monitor.
   const board = useSegments()[0] === 'carline-board';
+  // The app tour covers the app (screen readers read only the tour while it's up).
+  const touring = useTourRunning();
+  const reachable = open && !touring;
   const stack = (
     <Stack screenOptions={{
       headerStyle: { backgroundColor: C.primary }, headerTintColor: '#fff', headerTitleStyle: FONT_STYLE.title,
@@ -72,13 +77,16 @@ export default function Root() {
   return (
     <View style={{ flex: 1 }}>
       <StatusBar style={open ? 'light' : 'dark'} />
-      {/* Hidden from screen readers while the welcome screen covers it. */}
-      <View style={{ flex: 1 }} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!open} aria-hidden={!open}>
+      {/* Hidden from screen readers while the welcome screen or the app tour covers it. */}
+      <View style={{ flex: 1 }} importantForAccessibility={reachable ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!reachable} aria-hidden={!reachable}>
         {Platform.OS === 'web'
           // On a computer the app (and admin portal) sits in a readable centered column; the car line board fills the screen.
           ? <View style={{ flex: 1, backgroundColor: '#E9EDF5' }}><View style={{ flex: 1, width: '100%', maxWidth: board ? undefined : 960, alignSelf: 'center' }}>{stack}</View></View>
           : stack}
       </View>
+      {/* The app tour: by itself the first time, or from My profile. Under the Modals that follow, so a splash page or a
+          critical alert always covers it. */}
+      <TourOverlay canStart={open && !leaving && !board} path={path} />
       {/* Teachers and staff: asked once about sharing their location with alert answers, and an
           active critical alert covers the app until they answer it. */}
       <LocationConsent />

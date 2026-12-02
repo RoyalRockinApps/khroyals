@@ -624,6 +624,12 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
 - **Needs you today** (the staff Planner): `staff_today` counts what's waiting on a teacher or staff member (admin
   counts only with the permission, so in an `aal2` session) and `src/info/needsYou.ts` turns each key into a row that
   opens its screen. A new key goes in both (`tests/needs-you.test.ts` compares them). Counts only; never names.
+- **The app tour** (`src/tour/`: steps and their sentences in `steps.ts`, the overlay in `TourOverlay.tsx`): it dims the
+  screen around one thing at a time with a sentence about it (Back, Next, Skip). It starts by itself once per person on a
+  phone (`tourSeen`, AsyncStorage; never in demo builds) and from My profile → Take the tour. What it points at registers
+  itself (`TourSpot` / `registerTourTarget`); the Main Page hands it the tiles the person sees (`setTourPage`). **A new
+  Main Page tile needs its sentence in `tileText`** (`tests/tour.test.ts` fails otherwise). It's a plain view mounted before
+  `SplashGate` and `AlertTakeover` in `app/_layout.tsx`, never a Modal, so a splash page or critical alert always covers it.
 - **Long reading screens** (Royal News issues, news articles, website pages) use `ReadingScroll`
   (`src/Reading.tsx`): a floating Top button once scrolled down and a Done button at the end, so
   nobody has to scroll back up to leave. Use it for any new screen people read top to bottom.

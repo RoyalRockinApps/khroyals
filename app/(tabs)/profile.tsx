@@ -21,6 +21,7 @@ import { disablePush } from '../../src/comms/push';
 import { timeLabel } from '../../src/forms/dates';
 import { Group, Row, useMe } from '../../src/profile/SettingsList';
 import { SCHOOL } from '../../src/school';
+import { startTour } from '../../src/tour/tour';
 import { Avatar, Button, C, Card, Loading, P, s } from '../../src/ui';
 
 // The iPhone app is always version 1.0, so its build number tells builds apart.
@@ -92,6 +93,7 @@ export default function Profile() {
       <Group title={SCHOOL.name}>
         <Row first icon="school" tint={C.primary} title={`About ${SCHOOL.name}`} sub="Website and contact details" onPress={() => router.push('/about')} />
         {!me.pending && <Row icon="chatbubble-ellipses" tint="#059669" title="Send feedback" sub="A problem or an idea" onPress={() => router.push('/feedback')} />}
+        {!me.pending && <Row icon="compass" tint="#CA8A04" title="Take the tour" sub="Where everything is in the app" onPress={startTour} />}
       </Group>
 
       <Group>

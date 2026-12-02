@@ -57,7 +57,6 @@ only the apps they'll have.
 |---|---|---|---|
 | Views and app availability by user type | Ben | In progress | Set which apps and home view each user type gets (parent, student, teacher, staff, admin, family). Done: every user type has its tiles (`src/appTiles.ts`): students see Student, Calendar, News, Activities, Handbook, Ask the Teacher, Assignments and Study; staff get the Standard / Staff switch; Family accounts and substitutes see only their apps. Left: a final review, then close. |
 | Chat look and feel | Ben | Not started | Texting-style Group Chat: bubbles (yours on the right), newest at the bottom, sender and time grouped. Same style for Volunteer chat. Today messages are cards like board posts. Prompt if team agrees on path forward "In the Connect Tab within a Group, the chat feature should start with a card at the top with the title and a short summary of what the group is about along with a graphic. The texting style for Group Chat should have bubbles for each response with the User's bubble being a different color and on the right. Newest should be at the bottom. Sender and time grouped. Same style as the Volunteer chat."|
-| App tutorial | Ben | Not started | Walkthrough that highlights each feature with a one-sentence explanation and Next and Back buttons. |
 | Proposal package | Ben | Not started | What it costs to run and who supports it: Apple Developer ($99/year), Google Play ($25 one-time), a paid Supabase plan, a possible Blackbaud SKY API fee, hosting and post-launch support. |
 
 ## Phase 2 — Full integration
@@ -168,6 +167,7 @@ Working in the app and on the server today.
 |---|---|---|
 | Accounts | Passwordless sign-in | Email a 6-digit code (10 min); new accounts wait for admin approval |
 | Accounts | My profile | The Profile tab (in place of More; the top bar keeps only the bell): your photo and name, then a Settings-style menu for name and photo, children, vehicles, notifications and quiet hours, emergency alerts, About the school and feedback |
+| Accounts | App tour | The first time someone opens the app, it dims the screen and points at each thing in turn (the Main Page's switch, Folder, Admin portal and every tile they have, then the tabs and the bell) with a sentence about it, with Back, Next and Skip; again any time from My profile → Take the tour |
 | Accounts | My children | Parents edit photo, bio, birthday, allergies, health notes; grades move up every July 1 |
 | Accounts | Family accounts | Grandparents and relatives get car line, Volunteer, Activities; kept out of groups, Marketplace, Student, Ask the School |
 | School site | Website content in-app | All 23 pages, 55 news posts, home page and videos imported from khroyals.com |

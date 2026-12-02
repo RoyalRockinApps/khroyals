@@ -4,7 +4,8 @@
  * shows the staff versions (marked in gold), Standard the apps as parents see them. Parents
  * (and staff with children here, on Standard) get their Folder on top, closed until tapped
  * (src/schoolForms/MainFolder.tsx), and students a read-only one; the Folder tile is the senders' side, in Staff view. Staff with admin powers get the
- * Admin portal on the Staff view as a card the Folder's size (src/admin/AdminButton.tsx).
+ * Admin portal on the Staff view as a card the Folder's size (src/admin/AdminButton.tsx). The app tour (src/tour/) points at
+ * the switch, the Folder, the Admin portal and each tile, so this page tells it which tiles this person sees.
  */
 import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 import { Image, Pressable, ScrollView, Text, View, type ImageSourcePropType } from 'react-native';
@@ -24,6 +25,8 @@ import { SCHOOL } from '../../src/school';
 import { MainFolder } from '../../src/schoolForms/MainFolder';
 import { EDGE_WIDTH } from '../../src/ScreenEdge';
 import { useStaffViewSetting } from '../../src/staffView';
+import { setTourPage, useTourScroller } from '../../src/tour/tour';
+import { TourSpot } from '../../src/tour/TourSpot';
 import { C, s, useContentWidth } from '../../src/ui';
 
 /**
@@ -135,12 +138,21 @@ export default function Apps() {
   // Three tiles across on phones, up to five on iPads and tablets; students' always three.
   const width = useContentWidth();
   const columns = student ? 3 : Math.max(3, Math.min(5, Math.floor(width / 140)));
+  // The app tour: who's looking and which tiles they see, and this page's scroll view to bring a tile into view.
+  const tour = useTourScroller();
+  useEffect(() => {
+    setTourPage({
+      viewer: { staff, staffView, student, family: isFamily(person), substitute: isSubstitute(person), parent },
+      tiles: apps.map((a) => ({ label: a.label, elevated: a.elevated })),
+    });
+  });
+  useEffect(() => () => setTourPage(null), []);
   return (
-    <View style={s.screen}>
-      <ScrollView style={{ flex: 1 }}>
+    <View ref={tour.box} collapsable={false} style={s.screen}>
+      <ScrollView ref={tour.ref} onScroll={tour.onScroll} scrollEventThrottle={32} style={{ flex: 1 }}>
       {!staff && <GoldBar />}
       <View style={[s.pad, { paddingTop: staff ? 16 : 12 }]}>
-      {staff && <ViewSwitch staffView={staffSetting} onChange={setStaffSetting} />}
+      {staff && <TourSpot id="switch"><ViewSwitch staffView={staffSetting} onChange={setStaffSetting} /></TourSpot>}
       {active.map((a) => (
         <Pressable key={a.id} onPress={() => router.push('/alerts')} accessibilityRole="button" accessibilityLabel={`Critical alert: ${a.title}. Open`}
           style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14,
@@ -153,13 +165,14 @@ export default function Apps() {
           <Ionicons name="chevron-forward" size={22} color="#fff" />
         </Pressable>
       ))}
-      {staffView && admin && <AdminButton />}
+      {staffView && admin && <TourSpot id="admin"><AdminButton /></TourSpot>}
       {!isSubstitute(person) && <MainFolder person={person} staffView={staffView} />}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {apps.map((a) => (
           <Pressable key={a.label} onPress={() => router.push(a.href)} accessibilityRole="button"
             accessibilityLabel={a.elevated ? `${a.label}, staff version` : a.label}
-            style={({ pressed }) => [{ width: `${100 / columns}%`, alignItems: 'center', gap: 8, paddingVertical: 14 }, pressed && { opacity: 0.6 }]}>
+            style={({ pressed }) => [{ width: `${100 / columns}%`, alignItems: 'center', paddingVertical: 14 }, pressed && { opacity: 0.6 }]}>
+            <TourSpot id={`tile:${a.label}`} style={{ alignItems: 'center', gap: 8 }}>
             <View>
               <View style={{ width: 84, height: 84, borderRadius: 24, overflow: 'hidden', backgroundColor: a.color, alignItems: 'center', justifyContent: 'center',
                 borderWidth: a.elevated ? 3 : 0, borderColor: GOLD }}>
@@ -174,6 +187,7 @@ export default function Apps() {
               )}
             </View>
             <Text style={{ fontSize: 15, fontWeight: '700', color: C.ink }}>{a.label}</Text>
+            </TourSpot>
           </Pressable>
         ))}
       </View>
