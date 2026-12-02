@@ -1059,6 +1059,24 @@ export type Database = {
           },
         ]
       }
+      family_messages: {
+        Row: { author_id: string | null; body: string; created_at: string; id: string; thread_id: string }
+        Insert: { author_id?: string | null; body: string; created_at?: string; id?: string; thread_id: string }
+        Update: { author_id?: string | null; body?: string; created_at?: string; id?: string; thread_id?: string }
+        Relationships: []
+      }
+      family_thread_reads: {
+        Row: { read_at: string; thread_id: string; user_id: string }
+        Insert: { read_at?: string; thread_id: string; user_id: string }
+        Update: { read_at?: string; thread_id?: string; user_id?: string }
+        Relationships: []
+      }
+      family_threads: {
+        Row: { created_at: string; id: string; last_message_at: string | null; student_id: string; teacher_id: string }
+        Insert: { created_at?: string; id?: string; last_message_at?: string | null; student_id: string; teacher_id: string }
+        Update: { created_at?: string; id?: string; last_message_at?: string | null; student_id?: string; teacher_id?: string }
+        Relationships: []
+      }
       family_pickups: {
         Row: {
           created_at: string
@@ -4453,6 +4471,29 @@ export type Database = {
         Args: { p_error?: string; p_id: string }
         Returns: undefined
       }
+      family_contacts: {
+        Args: never
+        Returns: { classes: string; grade: number | null; parents: string; student_id: string; student_name: string }[]
+      }
+      family_conversations: {
+        Args: { p_student?: string | null }
+        Returns: {
+          id: string
+          last_body: string | null
+          last_from_teacher: boolean
+          last_message_at: string
+          parents: string | null
+          student_id: string
+          student_name: string
+          teacher_id: string
+          teacher_name: string
+          unread: boolean
+        }[]
+      }
+      family_send: { Args: { p_body: string; p_student: string; p_teacher: string }; Returns: string }
+      family_thread: { Args: { p_thread: string }; Returns: Json }
+      family_thread_for: { Args: { p_student: string; p_teacher: string }; Returns: string }
+      family_thread_read: { Args: { p_thread: string }; Returns: undefined }
       feedback_list: {
         Args: never
         Returns: {

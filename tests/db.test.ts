@@ -1071,6 +1071,97 @@ test('students: Ask the Teacher and assignments, with teachers from class roster
   assert.equal((await rows(`select 1 from my_teachers()`)).length, 0);
 });
 
+test("Ask the Teacher for parents: a child's parents and teacher write to each other; the child doesn't see it", async () => {
+  const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
+  const jen = await uid('u-eng');
+  const told = async (thread: string) =>
+    (await rows(`select title || ' | ' || body as t from my_notifications() where data->>'familyThreadId' = '${thread}' order by created_at`)).map((n) => n.t);
+  // Their own family, so other tests' counts don't change (taken out at the end): Eli (a student with a login, in English
+  // 10 with Jennifer) and his parents Dana and Sam; his grandmother June, a Family account the office linked for pickup.
+  // Noah, also in the class, has no login (his father Tom is in the app); Mia has no parent in the app yet.
+  const people = ['u-pk-eli', 'u-pk-dana', 'u-pk-sam', 'u-pk-june', 'u-pk-noah', 'u-pk-tom', 'u-pk-mia'];
+  await asSuper();
+  await db.exec(`insert into profiles (id, first_name, last_name, school_role, grade, managed) values
+      (${id('u-pk-eli')}, 'Eli', 'Brooks', 'student', 10, false), (${id('u-pk-dana')}, 'Dana', 'Brooks', 'parent', null, false),
+      (${id('u-pk-sam')}, 'Sam', 'Brooks', 'parent', null, false), (${id('u-pk-june')}, 'June', 'Brooks', 'family', null, false),
+      (${id('u-pk-noah')}, 'Noah', 'Lane', 'student', 10, true), (${id('u-pk-tom')}, 'Tom', 'Lane', 'parent', null, false),
+      (${id('u-pk-mia')}, 'Mia', 'Ortiz', 'student', 10, true);
+    insert into guardians (guardian_id, student_id, relation) values (${id('u-pk-dana')}, ${id('u-pk-eli')}, 'mother'),
+      (${id('u-pk-sam')}, ${id('u-pk-eli')}, 'father'), (${id('u-pk-tom')}, ${id('u-pk-noah')}, 'father');
+    insert into family_pickups (family_id, student_id) values (${id('u-pk-june')}, ${id('u-pk-eli')});
+    insert into roster_members (roster_id, profile_id) values ('eng10-p3', ${id('u-pk-eli')}), ('eng10-p3', ${id('u-pk-noah')}), ('eng10-p3', ${id('u-pk-mia')});`);
+  const [eli, noah, mia] = [await uid('u-pk-eli'), await uid('u-pk-noah'), await uid('u-pk-mia')];
+
+  // Dana writes to Eli's teacher (only his: Jessica teaches him no class).
+  await as('u-pk-dana');
+  assert.ok((await one(`select parent_note_teachers() as t`)).t.find((c: any) => c.studentId === eli).teachers.some((t: any) => t.id === jen));
+  await rejects(`select family_send('${eli}', ${id('u-sci')}, 'Hello')`, /teachers of your child's classes/);
+  await rejects(`select family_send('${eli}', '${jen}', '  ')`, /Write a message first/);
+  const thread = (await one(`select family_send('${eli}', '${jen}', 'Could Eli get his essay back before Friday?') as t`)).t as string;
+  assert.equal((await one(`select family_thread_for('${eli}', '${jen}') as t`)).t, thread);
+
+  // Jennifer is told who it's about, sees it waiting (Needs you today too), and answers.
+  await as('u-eng');
+  assert.deepEqual(await told(thread), ['✉️ Dana B. · about Eli | Could Eli get his essay back before Friday?']);
+  const conv = await one(`select * from family_conversations()`);
+  assert.deepEqual([conv.student_id, conv.parents, conv.unread, conv.last_from_teacher], [eli, 'Dana Brooks and Sam Brooks', true, false]);
+  assert.equal((await one(`select staff_today() as t`)).t.parentMessages, 1);
+  await one(`select family_send('${eli}', '${jen}', 'Yes, I''ll hand it back Thursday.')`);
+  assert.equal((await one(`select unread from family_conversations()`)).unread, false);
+  assert.equal((await one(`select staff_today() as t`)).t.parentMessages, 0);
+
+  // Sam is in it too: told about both messages, with his own read mark.
+  await as('u-pk-sam');
+  assert.equal((await told(thread)).length, 2);
+  assert.equal((await one(`select unread from family_conversations()`)).unread, true);
+  await one(`select family_thread_read('${thread}')`);
+  assert.equal((await one(`select unread from family_conversations()`)).unread, false);
+  const t = (await one(`select family_thread('${thread}') as t`)).t;
+  assert.deepEqual([t.canWrite, t.teacherName, t.messages.map((m: any) => [m.authorName, m.fromTeacher])],
+    [true, 'Jennifer Taylor', [['Dana Brooks', false], ['Jennifer Taylor', true]]]);
+  await one(`select family_send('${eli}', '${jen}', 'Thank you!')`);
+  await as('u-pk-dana');
+  assert.equal((await one(`select unread from family_conversations()`)).unread, true, "Sam's read isn't Dana's");
+
+  // Eli isn't in it, nor are other parents or his grandmother (a Family account); nobody writes to the tables.
+  for (const who of ['u-pk-eli', 'u-p02', 'u-pk-june']) {
+    await as(who);
+    assert.equal((await one(`select family_thread('${thread}') as t`)).t, null, who);
+    assert.equal((await rows(`select 1 from family_messages`)).length, 0, who);
+    assert.equal((await rows(`select 1 from family_conversations('${eli}')`)).length, 0, who);
+    await rejects(`select family_send('${eli}', '${jen}', 'Hi')`, /Only the child's parents and the teacher/);
+  }
+  await rejects(`insert into family_messages (thread_id, body) values ('${thread}', 'sneaky')`, /permission denied/);
+  // A child's own conversation with the teacher stays theirs (their parents still only read it).
+  await as('u-p01');
+  await rejects(`select * from teacher_send(${id('u-s01')}, '${jen}', 'Hi')`, /Only the student and the teacher/);
+
+  // Jennifer starts one with the parents of a student without a login; not with a class she doesn't teach, nor
+  // where no parent is in the app yet.
+  await as('u-eng');
+  const contacts = (await rows(`select student_id from family_contacts()`)).map((c) => c.student_id);
+  assert.ok(contacts.includes(eli) && contacts.includes(noah) && !contacts.includes(mia));
+  await rejects(`select family_send(${id('u-s05')}, '${jen}', 'Hello')`, /families of the students in your classes/);
+  await rejects(`select family_send('${mia}', '${jen}', 'Hello')`, /parents aren't in the app yet/);
+  const noahs = (await one(`select family_send('${noah}', '${jen}', 'Noah did great on his presentation today.') as t`)).t as string;
+  await as('u-pk-tom');
+  assert.deepEqual(await told(noahs), ['✉️ Jennifer T. · about Noah | Noah did great on his presentation today.']);
+  assert.deepEqual((await rows(`select student_id, last_from_teacher from family_conversations()`)).map((c) => [c.student_id, c.last_from_teacher]),
+    [[noah, true]]);
+
+  // Admins with messages.review read every one once verified, without writing.
+  await as('u-ap');
+  assert.equal((await rows(`select 1 from family_conversations()`)).length, 0);
+  await as('u-ap', true);
+  assert.equal((await rows(`select 1 from family_conversations()`)).length, 2);
+  assert.equal((await one(`select family_thread('${thread}') as t`)).t.canWrite, false);
+
+  // Out they go, conversations and all.
+  await asSuper();
+  await db.exec(`delete from profiles where id in (${people.map(id).join(', ')})`);
+  assert.equal((await rows(`select 1 from family_threads`)).length, 0);
+});
+
 test('ask the school: private questions, routed by the office, answered by staff, with follow-ups', async () => {
   const told = async (who: string, q: string, mfa = false) => {
     await as(who, mfa);

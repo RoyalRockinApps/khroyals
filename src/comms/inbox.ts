@@ -62,6 +62,7 @@ export function notificationHref(data: Record<string, unknown> | null | undefine
   if (data.transcriptRequestId) return data.counsel ? '/college/counsel' : '/college?tab=transcripts';
   if (data.safetyReportId) return data.reports ? '/safety/reports' : '/safety';
   if (data.teacherThreadId) return `/teachers/${data.teacherThreadId}`;
+  if (data.familyThreadId) return `/teachers/${data.familyThreadId}?family=1`;
   if (data.assignmentId) return '/assignments';
   if (data.formId) return `/forms/${data.formId}`;
   if (data.folderNoteId) return `/forms/note/${data.folderNoteId}`;

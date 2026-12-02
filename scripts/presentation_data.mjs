@@ -34,7 +34,8 @@
  * scripts/sample-files, in the 'assignment-files' bucket), Feedback with a workshop, Ask the School, the car line today
  * (cars, two picked up and three waiting, one with a birthday, and a carpool), allergies, a Room Parents group in
  * Connect (an announcement, a question, a poll), two sent announcements (no splash page), dress-up days (only on days
- * without one), volunteer invites (one for the parent) and chat, and a substitute: a made-up one covering the homeroom,
+ * without one), volunteer invites (one for the parent) and chat, Ask the Teacher between parents and teachers (one waiting
+ * for the parent, one for the teacher login), and a substitute: a made-up one covering the homeroom,
  * and --sub, a substitute test login, covering the Bible class today (on duty now).
  * Nothing is sent: rows are written directly, so nobody gets a notification (missing work already in the sample records
  * counts as told; the triggers that notify on a new Connect post or an office check-in are off while those go in), and
@@ -922,6 +923,21 @@ export function buildSql({ day, today = day, me, children, student = null, volle
   const dressDays = [['hats', sd(1), 'Crazy Hat Day', 'Wear your silliest hat with your uniform. Hats come off in chapel.', null, null],
     ['jersey', sd(3), 'Jersey Day', 'Wear a team jersey with your uniform pants or skirt.', 6, 12],
     ['pajamas', sd(3), 'Pajama Day', 'Comfy pajamas and sneakers. Bring a book for the read-in!', -3, 5]];
+  // Ask the Teacher between parents and teachers (the child isn't in these): one from the homeroom teacher to the test
+  // parent and one from a parent to the Bible teacher (the teacher login), both still unread, and two back-and-forths.
+  const familyChats = [
+    ...(older ? [{ key: 'retakes', student: older.id, teacher: staff('taylor'), unreadBy: me, messages: [
+      [staff('taylor'), 'Picture retakes are Thursday morning. If you’d like one, send the order form back by Wednesday.', at(sd(-1), '15:35')]] }] : []),
+    ...(older && here('rivera') ? [{ key: 'verse', student: kid('rivera'), teacher: teacher ?? me, unreadBy: teacher ?? me, messages: [
+      [parent('rivera'), 'Mason was home sick today. Could he say his memory verse on Monday instead?', at(sd(-1), '19:10')]] }] : []),
+    ...(older && here('patel') ? [{ key: 'fair', student: kid('patel'), teacher: staff('taylor'), unreadBy: null, messages: [
+      [parent('patel'), 'Is the science fair topic due this Friday or next?', at(sd(-3), '18:20')],
+      [staff('taylor'), 'Next Friday. One paragraph is plenty: her question and how she’ll test it.', at(sd(-2), '07:45')],
+      [parent('patel'), 'Thank you!', at(sd(-2), '07:52')]] }] : []),
+    ...(younger && here('chen') ? [{ key: 'helper', student: kid('chen'), teacher: staff('brooks'), unreadBy: null, messages: [
+      [staff('brooks'), 'Lily was such a good helper at the pumpkin patch. She made sure everyone had a partner.', at(sd(-1), '15:20')],
+      [parent('chen'), 'That made her day. Thank you for telling us!', at(sd(-1), '18:45')]] }] : []),
+  ];
   // Substitutes: a made-up sub covering the homeroom for two days, and the sub test login (if given) covering the Bible
   // class today, so it's on duty now (roll, sub plans, check-out lists, the car line board).
   const subDays = [
@@ -945,6 +961,7 @@ export function buildSql({ day, today = day, me, children, student = null, volle
     `delete from public.announcements where id in ${inList(announcements.map((a) => uid(`announcement:${a.key}`)))};`,
     `delete from public.dress_days where id in ${inList(dressDays.map(([k]) => uid(`dress:${k}`)))};`,
     `delete from public.sub_assignments where id in ${inList(['lowe', 'login'].map((k) => uid(`subday:${k}`)))};`,
+    `delete from public.family_threads where id in ${inList(['retakes', 'verse', 'fair', 'helper'].map((k) => uid(`familychat:${k}`)))};`,
     // The rest go with the made-up people, activities and assignments (cascades).
   ];
   const restAdd = () => [
@@ -1030,6 +1047,14 @@ export function buildSql({ day, today = day, me, children, student = null, volle
     insert('sub_assignments', ['id', 'substitute_id', 'starts_on', 'ends_on', 'start_time', 'end_time', 'plans', 'created_by', 'created_at'],
       subDays.map((x) => [uid(`subday:${x.key}`), x.who, x.from, x.to, x.start, x.end, x.plans, x.by, at(sd(-1), '16:00')])),
     insert('sub_assignment_sections', ['assignment_id', 'section_id'], subDays.map((x) => [uid(`subday:${x.key}`), x.section])),
+    insert('family_threads', ['id', 'student_id', 'teacher_id', 'last_message_at', 'created_at'],
+      familyChats.map((c) => [uid(`familychat:${c.key}`), c.student, c.teacher, c.messages.at(-1)[2], c.messages[0][2]])),
+    insert('family_messages', ['id', 'thread_id', 'author_id', 'body', 'created_at'],
+      familyChats.flatMap((c) => c.messages.map(([by, body, when], i) => [uid(`familymsg:${c.key}:${i}`), uid(`familychat:${c.key}`), by, body, when]))),
+    // Everyone in them has read up to the last message, except the one each is waiting on.
+    insert('family_thread_reads', ['thread_id', 'user_id', 'read_at'], familyChats.flatMap((c) => [...new Set([c.teacher,
+      ...FAMILIES.filter((f) => kid(f.key) === c.student).map((f) => parent(f.key)), ...(c.student === older?.id ? [me] : [])])]
+      .filter((u) => u !== c.unreadBy).map((u) => [uid(`familychat:${c.key}`), u, c.messages.at(-1)[2]]))),
   ];
 
   const toolsDrop = () => [

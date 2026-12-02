@@ -1,42 +1,52 @@
 /**
- * Ask the Teacher. A student sees each teacher of their classes and writes to them; a
- * teacher sees their students' conversations and can start one with any student in their
- * classes. Parents read their children's conversations (`?child=` from the Student app),
- * and admins with Student messages read all of them. Only the student and the teacher write. Students and teachers
- * also find Help sessions here (app/teachers/help.tsx).
+ * Ask the Teacher. A student sees each teacher of their classes and writes to them. A parent sees each of their
+ * children's teachers and writes to them about that child (`?family=1` conversations: the child's parents and the
+ * teacher; the child isn't in them), and reads their children's own conversations. A teacher switches between their
+ * students' conversations and their students' parents', and can start either. Admins with Student messages read all
+ * of them. Staff who are parents get both sides (`?show=students|parents|children`; `?child=` narrows a parent's view
+ * to one child, from the Student app). Students and teachers also find Help sessions here (app/teachers/help.tsx).
  */
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  isFamily, isSchoolStaff, live, myChildren, myClassStudents, myTeachers, session, subscribeTeacherMessages, teacherConversations,
-  type ClassStudent, type Person, type TeacherContact, type TeacherConversation,
+  familyContacts, familyConversations, isFamily, isSchoolStaff, live, myClassStudents, myTeachers, parentNoteTeachers, session,
+  subscribeTeacherMessages, teacherConversations,
+  type ChildTeachers, type ClassStudent, type FamilyContact, type FamilyConversation, type Person, type TeacherContact, type TeacherConversation,
 } from '../../src/api/connect';
 import { gradeLabel } from '../../src/comms/grades';
 import { SCHOOL } from '../../src/school';
 import { SectionTitle } from '../../src/volunteer/parts';
 import { Button, C, Card, H, Loading, P, s } from '../../src/ui';
 
-type Data = { me: Person | null; teachers: TeacherContact[]; conversations: TeacherConversation[]; students: ClassStudent[]; kids: Person[] };
+type View_ = 'students' | 'parents' | 'children';
+type Data = {
+  me: Person | null; teachers: TeacherContact[]; conversations: TeacherConversation[]; students: ClassStudent[];
+  families: FamilyConversation[]; contacts: FamilyContact[]; kids: ChildTeachers[];
+};
 
 export default function AskTheTeacher() {
-  const { child } = useLocalSearchParams<{ child?: string }>();
+  const { child, show } = useLocalSearchParams<{ child?: string; show?: string }>();
   const [data, setData] = useState<Data | null>(null);
+  const [picked, setPicked] = useState<View_ | null>(null);
 
   const load = useCallback(async () => {
     const me = live ? await session().catch(() => null) : null;
     const ok = !!me && !me.pending && !isFamily(me);
     const student = ok && me.schoolRole === 'student';
     const staff = ok && isSchoolStaff(me);
-    const [teachers, conversations, students, kids] = await Promise.all([
+    const [teachers, conversations, students, families, contacts, kids] = await Promise.all([
       student ? myTeachers() : [],
-      ok && !student ? teacherConversations(child) : [],
+      ok && !student ? teacherConversations() : [],
       staff ? myClassStudents() : [],
-      ok && !student && !staff ? myChildren() : [],
-    ]).catch(() => [[], [], [], []] as const);
-    setData({ me, teachers: [...teachers], conversations: [...conversations], students: [...students], kids: [...kids] });
-  }, [child]);
+      ok && !student ? familyConversations() : [],
+      staff ? familyContacts() : [],
+      ok && !student ? parentNoteTeachers() : [],
+    ]).catch(() => [[], [], [], [], [], []] as const);
+    setData({ me, teachers: [...teachers], conversations: [...conversations], students: [...students], families: [...families],
+      contacts: [...contacts], kids: [...kids] });
+  }, []);
   useFocusEffect(useCallback(() => { load(); return subscribeTeacherMessages(load); }, [load]));
 
   const header = <Stack.Screen options={{ title: 'Ask the Teacher' }} />;
@@ -46,12 +56,12 @@ export default function AskTheTeacher() {
   const { me } = data;
   if (!me) return box(
     <Card>
-      <H>Sign in to message your teachers</H>
-      <P muted>Students write to the teachers of their classes here.</P>
+      <H>Sign in to message teachers</H>
+      <P muted>Students and parents write to the teachers of their classes here.</P>
       <Button label="Sign in" onPress={() => router.navigate('/connect')} />
     </Card>,
   );
-  if (me.pending || isFamily(me)) return box(<Card><H>For students and their teachers</H><P muted>Ask the Teacher is for students, their teachers and parents.</P></Card>);
+  if (me.pending || isFamily(me)) return box(<Card><H>For students, parents and teachers</H><P muted>Ask the Teacher is for students, their teachers and parents.</P></Card>);
 
   // A student: their teachers, with or without a conversation yet.
   if (me.schoolRole === 'student') return (
@@ -64,26 +74,67 @@ export default function AskTheTeacher() {
       )} />
   );
 
-  // Teachers, parents and reviewers: the conversations they can read; teachers can start one with a student.
+  // Everyone else: the sides they have. Teachers (and reviewers) get their students' and their parents'; parents their
+  // children's teachers.
   const staff = isSchoolStaff(me);
-  const started = new Set(data.conversations.filter((c) => c.teacherId === me.id).map((c) => c.studentId));
+  const kids = data.kids.filter((k) => !child || k.studentId === child);
+  const kidIds = new Set(data.kids.map((k) => k.studentId));
+  const views: [View_, string][] = [
+    ...(staff ? [['students', 'Students'], ['parents', 'Parents']] as [View_, string][] : []),
+    ...(data.kids.length ? [['children', staff ? 'My children' : "Your children's teachers"]] as [View_, string][] : []),
+  ];
+  const asked = (show === 'students' || show === 'parents' || show === 'children') && views.some(([k]) => k === show) ? show : null;
+  const view: View_ = picked ?? asked ?? (child && data.kids.length ? 'children' : views[0]?.[0] ?? 'children');
+  const unreadIn = (v: View_) => v === 'students' ? data.conversations.some((c) => c.unread && !kidIds.has(c.studentId))
+    : data.families.some((c) => c.unread && (v === 'parents' ? !kidIds.has(c.studentId) : kidIds.has(c.studentId)));
+  const top = (
+    <>
+      {header}
+      {views.length > 1 && <ViewSwitch views={views} view={view} onChange={setPicked} dot={unreadIn} />}
+      {staff && view !== 'children' && <HelpLink sub="Offer extra help to the classes you lead" />}
+    </>
+  );
+
+  if (view === 'children') return <ChildrenView top={top} me={me} kids={kids} data={data} kidIds={kidIds} />;
+
+  // A teacher's side: their students' conversations, or their students' parents'.
+  if (view === 'parents') {
+    const list = data.families.filter((c) => !kidIds.has(c.studentId));
+    const started = new Set(list.filter((c) => c.teacherId === me.id).map((c) => c.studentId));
+    const others = data.contacts.filter((x) => !started.has(x.studentId));
+    return (
+      <FlatList style={s.screen} contentContainerStyle={s.pad} data={list} keyExtractor={(c) => c.id}
+        ListHeaderComponent={<>{top}<P muted>Conversations with your students' parents, about their child. The students don't see these.</P></>}
+        ListEmptyComponent={<Card><P muted>No conversations with parents yet.</P></Card>}
+        renderItem={({ item: c }) => (
+          <Row title={c.teacherId === me.id ? `${c.studentName}'s parents` : `${c.studentName}'s parents · ${c.teacherName}`}
+            sub={c.parents ?? undefined} last={c.lastBody} at={c.lastMessageAt} unread={c.unread} onPress={() => router.push(`/teachers/${c.id}?family=1`)} />
+        )}
+        ListFooterComponent={others.length > 0 ? (
+          <View style={{ gap: 8, marginTop: 8 }}>
+            <SectionTitle icon="people-outline" title="Write to a student's parents" />
+            {others.map((x) => (
+              <Row key={x.studentId} title={`${x.studentName}'s parents`} sub={[x.parents, gradeLabel(x.grade), x.classes].filter(Boolean).join(' · ')}
+                onPress={() => router.push({ pathname: '/teachers/[id]', params: { id: 'new', student: x.studentId, teacher: me.id, family: '1',
+                  who: `${x.studentName}'s parents` } })} />
+            ))}
+          </View>
+        ) : null} />
+    );
+  }
+
+  const list = data.conversations.filter((c) => !kidIds.has(c.studentId));
+  const started = new Set(list.filter((c) => c.teacherId === me.id).map((c) => c.studentId));
   const others = data.students.filter((x) => !started.has(x.studentId));
-  const parentWithKids = !staff && data.kids.length > 0;
   return (
-    <FlatList style={s.screen} contentContainerStyle={s.pad} data={data.conversations} keyExtractor={(c) => c.id}
-      ListHeaderComponent={<>
-        {header}
-        {staff && <HelpLink sub="Offer extra help to the classes you lead" />}
-        <P muted>{staff ? 'Conversations with the students in your classes. Their parents can read them too.'
-          : parentWithKids ? "Your children's conversations with their teachers. You can read them; only your child and the teacher write."
-          : 'Conversations between students and teachers.'}</P>
-      </>}
-      ListEmptyComponent={<Card><P muted>{staff ? 'No conversations yet.' : 'No conversations to show.'}</P></Card>}
+    <FlatList style={s.screen} contentContainerStyle={s.pad} data={list} keyExtractor={(c) => c.id}
+      ListHeaderComponent={<>{top}<P muted>Conversations with the students in your classes. Their parents can read them too.</P></>}
+      ListEmptyComponent={<Card><P muted>No conversations yet.</P></Card>}
       renderItem={({ item: c }) => (
-        <Row title={c.teacherId === me.id ? c.studentName : c.studentId === me.id ? c.teacherName : `${c.studentName} · ${c.teacherName}`}
+        <Row title={c.teacherId === me.id ? c.studentName : `${c.studentName} · ${c.teacherName}`}
           last={c.lastBody} at={c.lastMessageAt} unread={c.unread} onPress={() => router.push(`/teachers/${c.id}`)} />
       )}
-      ListFooterComponent={staff && others.length > 0 ? (
+      ListFooterComponent={others.length > 0 ? (
         <View style={{ gap: 8, marginTop: 8 }}>
           <SectionTitle icon="people-outline" title="Your students" />
           {others.map((x) => (
@@ -92,6 +143,58 @@ export default function AskTheTeacher() {
           ))}
         </View>
       ) : null} />
+  );
+}
+
+/** A parent's side: each child's teachers (the conversation with each, or a way to start it), then the children's own. */
+function ChildrenView({ top, me, kids, data, kidIds }: { top: React.ReactNode; me: Person; kids: ChildTeachers[]; data: Data; kidIds: Set<string> }) {
+  const own = data.conversations.filter((c) => kidIds.has(c.studentId) && kids.some((k) => k.studentId === c.studentId));
+  return (
+    <FlatList style={s.screen} contentContainerStyle={s.pad} data={kids} keyExtractor={(k) => k.studentId}
+      ListHeaderComponent={<>{top}<P muted>Write to your children's teachers. You, your child's other parent and the teacher write here; your child doesn't see these.</P></>}
+      ListEmptyComponent={<Card><P muted>Your children's teachers show up here once the school adds them to their classes.</P></Card>}
+      renderItem={({ item: k }) => (
+        <View style={{ gap: 8, marginBottom: 8 }}>
+          {kids.length > 1 && <SectionTitle icon="person-outline" title={k.name} />}
+          {k.teachers.length === 0 && <Card><P muted>{k.name}'s teachers show up here once the school adds {k.name} to classes.</P></Card>}
+          {k.teachers.map((t) => {
+            const c = data.families.find((f) => f.studentId === k.studentId && f.teacherId === t.id);
+            const sub = [kids.length === 1 ? `${k.name}'s teacher` : null, t.classes.join(', ')].filter(Boolean).join(' · ');
+            return (
+              <Row key={t.id} title={t.name} sub={sub} last={c ? c.lastBody : 'Start a conversation'} at={c?.lastMessageAt} unread={c?.unread}
+                onPress={() => router.push(c ? `/teachers/${c.id}?family=1`
+                  : { pathname: '/teachers/[id]', params: { id: 'new', student: k.studentId, teacher: t.id, family: '1', who: t.name } })} />
+            );
+          })}
+        </View>
+      )}
+      ListFooterComponent={own.length > 0 ? (
+        <View style={{ gap: 8, marginTop: 8 }}>
+          <SectionTitle icon="eye-outline" title="Your children's own conversations" />
+          <P muted>What your children and their teachers write to each other. You can read these; only your child and the teacher write.</P>
+          {own.map((c) => (
+            <Row key={c.id} title={c.studentId === me.id ? c.teacherName : `${c.studentName} · ${c.teacherName}`}
+              last={c.lastBody} at={c.lastMessageAt} unread={c.unread} onPress={() => router.push(`/teachers/${c.id}`)} />
+          ))}
+        </View>
+      ) : null} />
+  );
+}
+
+/** Students / Parents / My children at the top, with a dot where something's new. */
+function ViewSwitch({ views, view, onChange, dot }: { views: [View_, string][]; view: View_; onChange: (v: View_) => void; dot: (v: View_) => boolean }) {
+  return (
+    <View style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, marginBottom: 12 }}>
+      {views.map(([k, label]) => (
+        <Pressable key={k} onPress={() => onChange(k)} accessibilityRole="button" accessibilityState={{ selected: view === k }}
+          accessibilityLabel={`${label}${dot(k) ? ', new messages' : ''}`}
+          style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingVertical: 9, borderRadius: 999,
+            backgroundColor: view === k ? C.primary : 'transparent' }}>
+          <Text style={{ fontWeight: '800', color: view === k ? '#fff' : C.muted }} numberOfLines={1}>{label}</Text>
+          {dot(k) && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.accent }} />}
+        </Pressable>
+      ))}
+    </View>
   );
 }
 

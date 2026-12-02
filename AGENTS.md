@@ -178,8 +178,15 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   parents and `messages.review` holders only read (`app.reads_teacher_thread`). Checking an assignment
   off (`assignment_done`) is private to the student. Parents see their children's class assignments
   (`child_assignments`, for the Planner tab), never the student's own entries or check-offs; Family
-  accounts see none. Both tiles are students' only: teachers reach the teacher side from **Classes**
-  (a class card's *Assignments*, `?section=`, and *Messages*). Students' Main Page is the short list in
+  accounts see none. Both tiles are students' only, except that parents get Ask the Teacher too (below): teachers reach
+  the teacher side from **Classes** (a class card's *Assignments*, `?section=`, and *Messages*).
+  **Parents in Ask the Teacher** (`family_threads`, `family_messages`, `family_thread_reads`; `?family=1` on
+  `app/teachers/[id].tsx`; the tile's `parents` rule in `src/appTiles.ts`, on the Standard view): a conversation per child and
+  teacher between the child's parents (`app.is_guardian_of`, never Family accounts) and a teacher who leads one of the
+  child's sections (`app.writes_family_thread`). Either side starts it (`family_send`; teachers from `family_contacts`, only
+  where a parent is in the app), so it works for children without a login; everyone else in it is told. The child isn't in
+  it and never reads it (`app.reads_family_thread`: the parents, the teacher and `messages.review`). Each person has their own
+  read mark; a teacher's unread ones are `parentMessages` in Needs you today. The Folder's notes to a teacher stay as they are. Students' Main Page is the short list in
   `src/appTiles.ts` (`student: false` hides a tile from them), three across in the order of `STUDENT_ORDER`: a new
   tile students see goes in that list too (`tests/app-tiles.test.ts`).
   **Help sessions** (`help_sessions`, `help_session_sections`, `help_session_bookings`; `app/teachers/help.tsx`, from Ask

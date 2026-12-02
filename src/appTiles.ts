@@ -7,7 +7,8 @@
  * - `staffVersion` tiles (Car Line, Calendar, Forms, Ask the School) open in their staff version in staff view.
  * - `studentApp` tiles (Ask the Teacher, Assignments, Study, College & Career) are for students only; teachers reach the
  *   teacher side of the first two from Classes, and Study is the student's own. `minGrade` keeps one from younger
- *   students (College & Career: 9th grade up).
+ *   students (College & Career: 9th grade up). `parents` opens one to parents too, on the Standard view (Ask the
+ *   Teacher: they write to their children's teachers).
  * - `inStaffView: false` tiles (Student, News, Marketplace, Volunteer, Handbook) are left out of the
  *   staff view; staff find them on the Standard view.
  * - `announce` tiles (Announcements) show only in staff view, to people who send the school's notifications.
@@ -19,15 +20,17 @@
  */
 export type TileRules = {
   family?: false; student?: false; inStaffView?: false; staffOnly?: true; adminOnly?: true; staffVersion?: true; studentApp?: true; sub?: true; subOnly?: true; announce?: true;
-  minGrade?: number;
+  minGrade?: number; parents?: true;
 };
 
 /**
  * `staffView`: a teacher, staff member or admin with the Main Page switch on Staff.
  * `student`: a student account. `substitute`: a Substitute account. `admin`: has admin powers.
- * `announce`: sends the school's notifications (Send notifications, push.send).
+ * `announce`: sends the school's notifications (Send notifications, push.send). `parent`: has children here (a parent
+ * account, or staff who are parents too).
  */
-export type Viewer = { staffView: boolean; family: boolean; admin: boolean; student?: boolean; substitute?: boolean; announce?: boolean; grade?: number | null };
+export type Viewer = { staffView: boolean; family: boolean; admin: boolean; student?: boolean; substitute?: boolean; announce?: boolean; grade?: number | null;
+  parent?: boolean };
 
 export function visibleTiles<T extends TileRules>(tiles: T[], v: Viewer): (T & { elevated: boolean })[] {
   return tiles
@@ -36,7 +39,8 @@ export function visibleTiles<T extends TileRules>(tiles: T[], v: Viewer): (T & {
       : t.adminOnly ? v.staffView && v.admin
       : t.announce ? v.staffView && !!v.announce
       : t.staffOnly ? v.staffView
-      : t.studentApp ? !!v.student && (t.minGrade === undefined || (v.grade ?? -99) >= t.minGrade)
+      : t.studentApp ? (!!v.student && (t.minGrade === undefined || (v.grade ?? -99) >= t.minGrade))
+        || (!!t.parents && !!v.parent && !v.staffView && !v.family)
       : v.student ? t.student !== false
       : !(v.family && t.family === false)))
     .map((t) => ({ ...t, elevated: v.staffView && !!(t.staffOnly || t.adminOnly || t.staffVersion || t.announce) }))

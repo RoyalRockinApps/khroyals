@@ -227,13 +227,14 @@ test('loads, shows up for the parent, their class and the student, loads again, 
   const rest = ['personal_events', 'school_checks', 'checkout_lists', 'checkout_releases', 'campus_checks', 'campus_visitors', 'dismissals', 'extended_care',
     'sport_bulletins', 'sport_chat_messages', 'sport_event_rsvps', 'ticket_orders', 'tickets', 'assignment_files', 'feedback', 'school_questions',
     'school_question_messages', 'vehicles', 'carline_pickups', 'pickup_authorizations', 'student_details', 'posts', 'comments', 'poll_votes', 'reactions',
-    'announcements', 'announcement_views', 'sub_assignments', 'volunteer_invites', 'volunteer_messages'];
+    'announcements', 'announcement_views', 'sub_assignments', 'volunteer_invites', 'volunteer_messages', 'family_threads', 'family_messages'];
   const counts: Record<string, number> = {};
   for (const t of rest) counts[t] = await n(t);
   assert.deepEqual(counts, { personal_events: 8, school_checks: 3, checkout_lists: 3, checkout_releases: 2, campus_checks: 6, campus_visitors: 2, dismissals: 2,
     extended_care: 2, sport_bulletins: 3, sport_chat_messages: 5, sport_event_rsvps: 6, ticket_orders: 4, tickets: 11, assignment_files: 2, feedback: 5,
     school_questions: 3, school_question_messages: 4, vehicles: 5, carline_pickups: 5, pickup_authorizations: 1, student_details: 4, posts: 3, comments: 2,
-    poll_votes: 6, reactions: 4, announcements: 2, announcement_views: 20, sub_assignments: 2, volunteer_invites: 2, volunteer_messages: 4 });
+    poll_votes: 6, reactions: 4, announcements: 2, announcement_views: 20, sub_assignments: 2, volunteer_invites: 2, volunteer_messages: 4,
+    family_threads: 4, family_messages: 7 });
   // Dress-up days go only on days without the school's own: its Spirit Week has the test's days.
   assert.equal(await count(`select 1 from dress_days d join profiles p on p.id = d.created_by where p.last_name = 'Garcia'`), 0);
   assert.equal(await count(`select 1 from dress_days`), 6);
@@ -245,7 +246,10 @@ test('loads, shows up for the parent, their class and the student, loads again, 
   assert.equal(await count(`select jsonb_array_elements(my_tickets())`), 3);
   assert.deepEqual((await db.query<any>(`select status from volunteer_invites`)).rows.map((r) => r.status), ['pending']);
   assert.equal(await count(`select 1 from posts`), 3, 'the Room Parents group');
+  assert.deepEqual((await db.query<any>(`select unread, last_from_teacher from family_conversations()`)).rows.map((r) => [r.unread, r.last_from_teacher]),
+    [[true, true]], 'a note from the homeroom teacher, unread');
   await as(TEACHER);
+  assert.equal((await one(`select staff_today() as t`)).t.parentMessages, 1, "a parent's message waiting for the teacher login");
   assert.equal(await count(`select x from jsonb_array_elements(assignment_work('${JOURNAL}')) x where jsonb_array_length(x->'files') > 0`), 2);
   await pinToday(DAY);
   await as(SUB);

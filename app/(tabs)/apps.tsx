@@ -11,7 +11,7 @@ import { Image, Pressable, ScrollView, Text, View, type ImageSourcePropType } fr
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  isFamily, isSchoolStaff, isSubstitute, listAlerts, live, me, myAccess, onAuthChange, session, subscribeAlerts, type CriticalAlert, type Person,
+  isFamily, isSchoolStaff, isSubstitute, listAlerts, live, me, myAccess, myChildren, onAuthChange, session, subscribeAlerts, type CriticalAlert, type Person,
 } from '../../src/api/connect';
 import { TILES } from '@school/tiles';
 import { AdminButton } from '../../src/admin/AdminButton';
@@ -56,7 +56,7 @@ const ALL_APPS: App[] = [
   { label: 'Folder', icon: 'folder-open', color: SCHOOL.theme.dark, href: '/forms', staffOnly: true },
   { label: 'Handbook', image: TILES.handbook, icon: 'book', color: SCHOOL.theme.dark, href: '/handbook', sub: true, inStaffView: false },
   { label: 'Feedback', image: TILES.feedback, icon: 'chatbubble-ellipses', color: SCHOOL.theme.dark, href: '/feedback', sub: true },
-  { label: 'Ask the Teacher', image: TILES.teachers, icon: 'chatbubbles', color: SCHOOL.theme.dark, href: '/teachers', family: false, studentApp: true },
+  { label: 'Ask the Teacher', image: TILES.teachers, icon: 'chatbubbles', color: SCHOOL.theme.dark, href: '/teachers?show=children', family: false, studentApp: true, parents: true },
   { label: 'Assignments', image: TILES.assignments, icon: 'checkbox', color: SCHOOL.theme.dark, href: '/assignments', family: false, studentApp: true },
   // Students' own notes and flash cards (private to them).
   { label: 'Study', icon: 'library', color: SCHOOL.theme.dark, href: '/study', family: false, studentApp: true },
@@ -108,6 +108,16 @@ function useHasAdmin(staff: boolean) {
   return powers;
 }
 
+/** Whether this person is a parent here: a parent account, or staff with children (asked once). */
+function useIsParent(person: Person | null, staff: boolean) {
+  const [kids, setKids] = useState(false);
+  useEffect(() => {
+    if (!staff || !live) { setKids(false); return; }
+    myChildren().then((c) => setKids(c.length > 0)).catch(() => setKids(false));
+  }, [staff]);
+  return !!person && !person.pending && (person.schoolRole === 'parent' || kids);
+}
+
 export default function Apps() {
   const person = usePerson();
   const staff = isSchoolStaff(person);
@@ -117,9 +127,10 @@ export default function Apps() {
   const [staffSetting, setStaffSetting] = useStaffViewSetting();
   const staffView = staff && staffSetting;
   const student = !!person && !person.pending && person.schoolRole === 'student';
+  const parent = useIsParent(person, staff);
   // Until we know who's signed in (the app is still loading their profile), no tiles: never someone else's set.
   const tiles = live && !person ? [] : visibleTiles(APPS, { staffView, family: isFamily(person), admin, announce, student, substitute: isSubstitute(person),
-    grade: person?.grade });
+    grade: person?.grade, parent });
   const apps = student ? inStudentOrder(tiles) : tiles;
   // Three tiles across on phones, up to five on iPads and tablets; students' always three.
   const width = useContentWidth();

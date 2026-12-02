@@ -29,7 +29,7 @@ test('to-dos come first, then heads-ups, in words', () => {
 test('every count the database can send has a row that opens a screen', () => {
   const all: Required<StaffToday> = {
     roll: 1, subCovering: 1, absencesToday: 1, absencesToSee: 1, questionsAssigned: 1, questionsToRoute: 1, feedbackNew: 1,
-    accountsWaiting: 1, familyRequests: 1, lunchVisitors: 1, volunteerToMark: 1,
+    accountsWaiting: 1, familyRequests: 1, lunchVisitors: 1, volunteerToMark: 1, parentMessages: 1,
   };
   const rows = needsYou(all);
   assert.equal(rows.length, Object.keys(all).length);
@@ -37,7 +37,7 @@ test('every count the database can send has a row that opens a screen', () => {
   // The same keys as the database's staff_today (its latest definition).
   const dir = join(__dirname, '../supabase/migrations');
   const file = readdirSync(dir).sort().filter((f) => /function public\.staff_today\(/.test(readFileSync(join(dir, f), 'utf8'))).pop()!;
-  const body = readFileSync(join(dir, file), 'utf8').split('jsonb_build_object(')[1];
+  const body = readFileSync(join(dir, file), 'utf8').split(/function public\.staff_today\(/)[1].split('jsonb_build_object(')[1];
   const keys = [...body.matchAll(/^\s+'(\w+)',/gm)].map((m) => m[1]).sort();
   assert.deepEqual(keys, Object.keys(all).sort());
 });

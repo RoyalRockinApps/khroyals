@@ -177,7 +177,7 @@ export type VolunteerInvite = {
  */
 export type StaffToday = Partial<Record<
   'roll' | 'subCovering' | 'absencesToday' | 'absencesToSee' | 'questionsAssigned' | 'questionsToRoute' | 'feedbackNew'
-  | 'accountsWaiting' | 'familyRequests' | 'lunchVisitors' | 'volunteerToMark', number>>;
+  | 'accountsWaiting' | 'familyRequests' | 'lunchVisitors' | 'volunteerToMark' | 'parentMessages', number>>;
 
 /** Someone a leader could invite, and where they stand on the opportunity. */
 export type InvitePerson = { id: string; name: string; schoolRole: string; invite: VolunteerInvite['status'] | null; signedUp: boolean };
@@ -446,6 +446,23 @@ export type TeacherThread = {
   id: string; studentId: string; teacherId: string; studentName: string; teacherName: string;
   /** Only the student and the teacher write; parents and reviewers read. */
   canWrite: boolean; messages: TeacherMessage[];
+};
+
+/**
+ * A conversation between a child's parents and one of the child's teachers, about that child (the child isn't in it).
+ * `parents` names the child's parents; `unread` is the person's own read mark.
+ */
+export type FamilyConversation = {
+  id: string; studentId: string; studentName: string; teacherId: string; teacherName: string; parents: string | null;
+  lastMessageAt: string; lastBody: string | null; lastFromTeacher: boolean; unread: boolean;
+};
+/** For a teacher: a student in their classes whose parents are in the app. */
+export type FamilyContact = { studentId: string; studentName: string; grade: number | null; classes: string; parents: string };
+export type FamilyMessage = TeacherMessage & { authorName: string; fromTeacher: boolean };
+export type FamilyThread = {
+  id: string; studentId: string; teacherId: string; studentName: string; teacherName: string; parents: string | null;
+  /** The child's parents and the teacher write (while the teacher teaches the child); reviewers read. */
+  canWrite: boolean; messages: FamilyMessage[];
 };
 
 /** A class assignment (`rosterId`, from its teacher) or a student's own; `done` is the student's own check. */

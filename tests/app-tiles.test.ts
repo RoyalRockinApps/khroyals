@@ -9,7 +9,8 @@ const TILES: (TileRules & { label: string })[] = [
   { label: 'Student', family: false, inStaffView: false },
   { label: 'Calendar' },
   { label: 'Ask the School', family: false, student: false, staffVersion: true },
-  { label: 'Ask the Teacher', family: false, studentApp: true },
+  { label: 'Ask the Teacher', family: false, studentApp: true, parents: true },
+  { label: 'Assignments', family: false, studentApp: true },
   { label: 'Admin', adminOnly: true },
 ];
 const labels = (v: Parameters<typeof visibleTiles>[1]) => visibleTiles(TILES, v).map((t) => t.label);
@@ -31,7 +32,16 @@ test('the Staff view adds Alerts (and Admin for admins), leaves out the parent a
 test("the students' apps are theirs alone: teachers reach the teacher side from Classes", () => {
   for (const v of [{ staffView: true, family: false, admin: true }, { staffView: false, family: false, admin: false }, { staffView: false, family: true, admin: false }]) {
     assert.ok(!labels(v).includes('Ask the Teacher'));
+    assert.ok(!labels(v).includes('Assignments'));
   }
+});
+
+test("parents also get Ask the Teacher (their children's teachers), on the Standard view; never Family accounts", () => {
+  assert.deepEqual(labels({ staffView: false, family: false, admin: false, parent: true }), ['Car Line', 'Student', 'Calendar', 'Ask the School', 'Ask the Teacher']);
+  assert.ok(labels({ staffView: false, family: false, admin: true, parent: true }).includes('Ask the Teacher'), 'staff who are parents, on Standard');
+  assert.ok(!labels({ staffView: true, family: false, admin: true, parent: true }).includes('Ask the Teacher'), 'not in the Staff view');
+  assert.ok(!labels({ staffView: false, family: true, admin: false, parent: true }).includes('Ask the Teacher'));
+  assert.ok(!labels({ staffView: false, family: false, admin: false, parent: true }).includes('Assignments'), 'a students-only app stays theirs');
 });
 
 test('Family accounts keep their closed set', () => {
@@ -48,7 +58,7 @@ test('Substitutes see only their Sub Days and the public apps; nobody else sees 
 });
 
 test("students see only their apps, including Ask the Teacher", () => {
-  assert.deepEqual(labels({ staffView: false, family: false, admin: false, student: true }), ['Student', 'Calendar', 'Ask the Teacher']);
+  assert.deepEqual(labels({ staffView: false, family: false, admin: false, student: true }), ['Student', 'Calendar', 'Ask the Teacher', 'Assignments']);
   assert.deepEqual(elevated({ staffView: false, family: false, admin: false, student: true }), []);
 });
 

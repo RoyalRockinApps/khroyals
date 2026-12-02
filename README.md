@@ -482,9 +482,11 @@ Admin portal → Classes) each show the day's roll at a glance: a bar of present
 "Roll not taken yet" until it's started; tapping the card opens the roll (after dismissal, Going
 home), and *Assignments* (that class's, and assigning more) and *Bulletin* run along the bottom.
 Below them, as tiles under *More*, are *Messages* (the teacher side of Ask the Teacher, with the unread
-count), their students' reported absences, *Substitutes* and, for its staff, *Extended care*. A class's roll
+count: their students' conversations and their students' parents'), their students' reported absences, *Substitutes* and, for its staff, *Extended care*. A class's roll
 and All classes have the same navy band, with the day, the counts and, on the roll, *Roll* / *Going home*.
-Students keep Ask the Teacher and Assignments as their own apps (with Study, below). Tapping a class opens the roll: P, L or A for each student (tap again to clear) and
+Students keep Ask the Teacher and Assignments as their own apps (with Study, below); parents have Ask the Teacher too, to
+write to their children's teachers about that child (the child doesn't see those conversations), and teachers write to a
+student's parents from Ask the Teacher's *Parents* side. Tapping a class opens the roll: P, L or A for each student (tap again to clear) and
 *Mark the rest present*. The office's late arrivals and early check-outs (Check In &
 Out) show on the student's row, a late check-in counts as Late whatever the teacher
 marked, and the teacher gets a notification for each. Earlier school days are a tap

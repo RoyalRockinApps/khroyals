@@ -14,8 +14,8 @@ import { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { Stack, router, useFocusEffect } from 'expo-router';
 import {
-  isSchoolStaff, listAssignments, myAccess, myClassAttendance, session, staffToday, teacherConversations,
-  type Assignment, type ClassRollSummary, type Person, type StaffToday, type TeacherConversation,
+  familyConversations, isSchoolStaff, listAssignments, myAccess, myClassAttendance, session, staffToday, teacherConversations,
+  type Assignment, type ClassRollSummary, type FamilyConversation, type Person, type StaffToday, type TeacherConversation,
 } from '../../src/api/connect';
 import { ClassCard, ClassTool } from '../../src/attendance/parts';
 import { isPastDay, schoolToday } from '../../src/calendar/past';
@@ -27,7 +27,7 @@ import { Card, Loading, P, s } from '../../src/ui';
 
 type Data = {
   classes: ClassRollSummary[]; office: boolean; subs: boolean; messages: boolean; extendedCare: boolean;
-  assignments: Assignment[]; conversations: TeacherConversation[]; today: StaffToday;
+  assignments: Assignment[]; conversations: (TeacherConversation | FamilyConversation)[]; today: StaffToday;
 };
 
 export default function Classes() {
@@ -40,17 +40,19 @@ export default function Classes() {
     if (!isSchoolStaff(p)) return;
     const [classes, a, today] = await Promise.all([myClassAttendance().catch(() => []), myAccess().catch(() => null), staffToday().catch(() => ({}))]);
     const teaches = classes.length > 0;
-    // Ask the Teacher's teacher side: their students' messages; `messages.review` reads every conversation.
+    // Ask the Teacher's teacher side: their students' messages and their parents'; `messages.review` reads every conversation.
     const messages = teaches || mayHave(a, 'messages.review');
-    const [assignments, conversations] = await Promise.all([
+    const [assignments, conversations, families] = await Promise.all([
       teaches ? listAssignments().catch(() => []) : [],
       messages ? teacherConversations().catch(() => []) : [],
+      messages ? familyConversations().catch(() => []) : [],
     ]);
     setData({
       classes, office: !!a?.permissions.includes('checkin.manage'), subs: teaches || !!a?.permissions.includes('subs.manage'), messages,
       extendedCare: !!p?.extendedCare || mayHave(a, 'people.family') || mayHave(a, 'checkin.manage'),
       assignments: assignments.filter((x) => x.ownerId === p!.id && x.rosterId && !(x.dueOn && isPastDay(x.dueOn))),
-      conversations: [...conversations], today,
+      // Their own (as the teacher): a teacher who is also a parent sees their children's in Ask the Teacher instead.
+      conversations: [...conversations, ...families].filter((c) => !teaches || c.teacherId === p!.id), today,
     });
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -123,7 +125,7 @@ export default function Classes() {
           <ToolGrid>
             {data.messages && (
               <ToolTile icon="chatbubbles-outline" title="Messages" badge={unread} onPress={() => router.push('/teachers')}
-                sub={classes.length ? 'Ask the Teacher, with your students' : 'Every Ask the Teacher conversation'} />
+                sub={classes.length ? 'Ask the Teacher, with your students and their parents' : 'Every Ask the Teacher conversation'} />
             )}
             {classes.length > 0 && (
               <ToolTile icon="hand-left-outline" title="Help sessions" sub="Extra help your students book" onPress={() => router.push('/teachers/help')} />

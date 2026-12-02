@@ -1,6 +1,6 @@
 /** Runtime checks for JSON RPC payloads, whose shapes Postgres cannot express. */
 import { z } from 'zod';
-import type { Abilities, Access, CarlineConfig, Child, FamilyRequest, TeacherThread } from './types';
+import type { Abilities, Access, CarlineConfig, Child, FamilyRequest, FamilyThread, TeacherThread } from './types';
 import type { GroupSettings } from '../comms/types';
 
 const text = z.string(), number = z.number(), boolean = z.boolean();
@@ -52,3 +52,7 @@ export const teacherThreadSchema = z.object({
   messages: z.object({ id: text, authorId: nullableText, body: text, createdAt: text }).array(),
 }).nullable() satisfies z.ZodType<TeacherThread | null>;
 export const teacherSendSchema = z.object({ thread_id: text });
+export const familyThreadSchema = z.object({
+  id: text, studentId: text, teacherId: text, studentName: text, teacherName: text, parents: nullableText, canWrite: boolean,
+  messages: z.object({ id: text, authorId: nullableText, authorName: text, fromTeacher: boolean, body: text, createdAt: text }).array(),
+}).nullable() satisfies z.ZodType<FamilyThread | null>;

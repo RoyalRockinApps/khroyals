@@ -16,6 +16,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 const ROWS: { key: keyof StaffToday; icon: string; tone: NeedRow['tone']; href: string; title: (n: number) => string }[] = [
   { key: 'roll', icon: 'clipboard-outline', tone: 'todo', href: '/attendance', title: (n) => `Take roll for ${n === 1 ? 'your class' : `${n} classes`}` },
   { key: 'absencesToSee', icon: 'bed-outline', tone: 'todo', href: '/forms/excused-absence', title: (n) => `${plural(n, 'absence report')} to mark seen` },
+  { key: 'parentMessages', icon: 'chatbubbles-outline', tone: 'todo', href: '/teachers?show=parents',
+    title: (n) => `${n === 1 ? 'A conversation' : `${n} conversations`} with parents waiting for you` },
   { key: 'questionsAssigned', icon: 'help-circle-outline', tone: 'todo', href: '/questions', title: (n) => `${plural(n, 'question')} waiting for your answer` },
   { key: 'questionsToRoute', icon: 'git-branch-outline', tone: 'todo', href: '/questions', title: (n) => `${plural(n, 'question')} to route` },
   { key: 'accountsWaiting', icon: 'person-add-outline', tone: 'todo', href: '/admin/people?filter=pending', title: (n) => `${plural(n, 'account')} waiting for approval` },
