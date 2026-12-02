@@ -49,7 +49,7 @@ const load = (remove = false, only: string | null = null) => db.exec(buildSql({
 
 before(async () => {
   await db.exec(readFileSync(join(ROOT, 'supabase/tests/supabase_stubs.sql'), 'utf8'));
-  for (const f of readdirSync(join(ROOT, 'supabase/migrations')).sort()) await db.exec(readFileSync(join(ROOT, 'supabase/migrations', f), 'utf8'));
+  for (const f of readdirSync(join(ROOT, 'supabase/migrations')).filter((x) => x.endsWith('.sql')).sort()) await db.exec(readFileSync(join(ROOT, 'supabase/migrations', f), 'utf8'));
   // The test parent (a director who also has two children) and the student login, as on live.
   await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'me@example.test', '{"first_name":"Ben","last_name":"Nelson"}'),
     ($2, 'me+student@example.test', '{"first_name":"Sam","last_name":"Student"}'), ($3, 'me+senior@example.test', '{"first_name":"Test","last_name":"Senior"}'),

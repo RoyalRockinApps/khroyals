@@ -44,7 +44,7 @@ async function rejects(q: string, re: RegExp) {
 
 before(async () => {
   await db.exec(sql('supabase/tests/supabase_stubs.sql'));
-  for (const f of readdirSync(join(ROOT, 'supabase/migrations')).sort()) await db.exec(sql(join('supabase/migrations', f)));
+  for (const f of readdirSync(join(ROOT, 'supabase/migrations')).filter((x) => x.endsWith('.sql')).sort()) await db.exec(sql(join('supabase/migrations', f)));
   for (const u of users.users) {
     await db.query(`insert into auth.users (id, email, raw_user_meta_data) values (${id(u.id)}, $1, $2)`,
       [`${u.id}@demo.khroyals.test`, { first_name: u.firstName, last_name: u.lastName }]);
@@ -6180,7 +6180,7 @@ function notificationSenders(): string[] {
   const latest = new Map<string, string>();
   const create = /create\s+(?:or\s+replace\s+)?function\s+([\w.]+)\s*\((.*?)\)\s*returns.*?(\$\w*\$)(.*?)\3/gis;
   const drop = /drop\s+function\s+(?:if\s+exists\s+)?([\w.]+)/gi;
-  for (const f of readdirSync(join(ROOT, 'supabase/migrations')).sort()) {
+  for (const f of readdirSync(join(ROOT, 'supabase/migrations')).filter((x) => x.endsWith('.sql')).sort()) {
     const text = sql(join('supabase/migrations', f));
     const made = new Set<string>();
     const found = [...text.matchAll(create)].map((m) => ({ at: m.index!, name: m[1], body: m[4] as string | null }))

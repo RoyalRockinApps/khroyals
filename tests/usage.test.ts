@@ -9,7 +9,8 @@ const APP = join(__dirname, '../app');
 
 test('every top-level route belongs to an app (or is listed as not counted)', () => {
   const routes = [...readdirSync(APP), ...readdirSync(join(APP, '(tabs)'))]
-    .filter((f) => !/^[_+]/.test(f) && !/^\(.*\)$/.test(f))
+    // Layouts (_), special routes (+), groups and hidden files like Finder's .DS_Store aren't routes.
+    .filter((f) => !/^[_+.]/.test(f) && !/^\(.*\)$/.test(f))
     .map((f) => f.replace(/\.tsx$/, ''));
   const missing = routes.filter((r) => usageApp([r]) === null && !NOT_COUNTED.includes(r));
   assert.deepEqual(missing, [], 'add these to USAGE_APPS in src/usage/apps.ts');

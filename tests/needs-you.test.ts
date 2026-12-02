@@ -36,7 +36,7 @@ test('every count the database can send has a row that opens a screen', () => {
   for (const r of rows) assert.match(r.href, /^\/[a-z]/, r.key);
   // The same keys as the database's staff_today (its latest definition).
   const dir = join(__dirname, '../supabase/migrations');
-  const file = readdirSync(dir).sort().filter((f) => /function public\.staff_today\(/.test(readFileSync(join(dir, f), 'utf8'))).pop()!;
+  const file = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort().filter((f) => /function public\.staff_today\(/.test(readFileSync(join(dir, f), 'utf8'))).pop()!;
   const body = readFileSync(join(dir, file), 'utf8').split(/function public\.staff_today\(/)[1].split('jsonb_build_object(')[1];
   const keys = [...body.matchAll(/^\s+'(\w+)',/gm)].map((m) => m[1]).sort();
   assert.deepEqual(keys, Object.keys(all).sort());
