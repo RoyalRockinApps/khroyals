@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, Switch, Text, View, type ViewToken } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { Ionicons } from '@expo/vector-icons';
 import {
   addComment, createPost, errorText, getComments, getGroup, getUser, hideGroup, live, me, moderatePost, myFollows, recordPostViews, setPostFollow,
   subscribeGroup, toggleReaction, votePoll, type GroupView,
 } from '../../../src/api/connect';
+import { ChatComposer } from '../../../src/comms/ChatBubbles';
+import { GroupChat, QUICK_REACTIONS } from '../../../src/comms/GroupChat';
+import { MODE_LABELS } from '../../../src/comms/presets';
 import type { Comment, Post } from '../../../src/comms/types';
 import { Avatar, Button, C, Card, Chip, Input, Loading, P, s, useBottomInset } from '../../../src/ui';
-
-const QUICK_REACTIONS = ['👍', '❤️', '🎉', '🙏'];
 
 const HeaderIcon = ({ name, label, onPress }: { name: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) => (
   <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={label}>
@@ -125,6 +127,42 @@ function PostCard({ p, view, onChange, following, onFollow }: {
   );
 }
 
+/** The group's card on top: its picture, name, style and what it's about, with where you stand in it. */
+function GroupHeader({ view, onHide }: { view: GroupView; onHide: (hidden: boolean) => void }) {
+  const { group, myRole, hidden } = view;
+  const archived = !!group.archivedAt;
+  return (
+    <Card style={{ gap: 10 }}>
+      <View style={[s.row, { gap: 14, alignItems: 'center' }]}>
+        <View style={{ width: 64, height: 64, borderRadius: 18, backgroundColor: group.color + '22', borderWidth: 2, borderColor: group.color + '55',
+          alignItems: 'center', justifyContent: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Text style={{ fontSize: 34 }}>{group.icon}</Text>
+        </View>
+        <View style={{ flex: 1, gap: 6 }}>
+          <Text style={{ fontSize: 20, fontWeight: '800', color: C.ink }} accessibilityRole="header">{group.name}</Text>
+          <View style={[s.row, { flexWrap: 'wrap' }]}>
+            <Chip label={MODE_LABELS[group.settings.mode].title} color={group.color} />
+            {group.settings.locked && <Chip label="🔒 Locked" color={C.danger} />}
+            {archived && <Chip label="🗄 Archived" color={C.muted} />}
+          </View>
+        </View>
+      </View>
+      {!!group.description && <P>{group.description}</P>}
+      <View style={[s.row, { flexWrap: 'wrap' }]}>
+        <Chip label={`You: ${myRole ?? 'viewer'}`} color={C.muted} />
+        {live && <Chip label="● Live" color="#047857" />}
+      </View>
+      {archived && <P muted>Only its owners see this group. Restore it in Group settings to post again, or delete it there.</P>}
+      {!archived && hidden != null && (
+        <Text style={{ color: C.primary, fontWeight: '600' }} accessibilityRole="button" onPress={() => onHide(!hidden)}>
+          {hidden ? 'Show in my groups' : 'Hide from my groups'}
+        </Text>
+      )}
+      {hidden && <P muted>Hidden from your list. You’re still in the group.</P>}
+    </Card>
+  );
+}
+
 export default function GroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [view, setView] = useState<GroupView | null>(null);
@@ -132,7 +170,9 @@ export default function GroupScreen() {
   const [title, setTitle] = useState('');
   const [anon, setAnon] = useState(false);
   const [poll, setPoll] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(false);
   const bottomInset = useBottomInset();
+  const headerHeight = useHeaderHeight();   // so the keyboard leaves the message box showing
 
   const [follows, setFollows] = useState<Set<string>>(new Set());
   const reload = useCallback(() => getGroup(id).then((v) => {
@@ -149,7 +189,7 @@ export default function GroupScreen() {
   };
   if (!view) return <Loading />;
 
-  const { group, abilities, posts, myRole, hidden } = view;
+  const { group, abilities, posts } = view;
   const archived = !!group.archivedAt;
   const hide = (on: boolean) => hideGroup(id, on).then(reload).catch((e) => Alert.alert('Not allowed', errorText(e)));
   const mode = group.settings.mode;
@@ -158,7 +198,8 @@ export default function GroupScreen() {
   const composer = asQuestion ? abilities.askQuestion : abilities.post;
   const pollOptions = poll?.map((o) => o.trim()).filter(Boolean) ?? [];
 
-  const submit = () =>
+  const submit = () => {
+    setBusy(true);
     createPost(id, {
       kind: asQuestion ? 'question' : poll ? 'poll' : isChat ? 'message' : mode === 'broadcast' ? 'announcement' : 'thread',
       body: text, title: isChat && !poll ? undefined : title, anonymous: anon, pollOptions: poll ? pollOptions : undefined,
@@ -167,13 +208,17 @@ export default function GroupScreen() {
         setText(''); setTitle(''); setPoll(null); reload();
         if (p.status === 'pending') Alert.alert('Submitted', 'A moderator will review it before it appears.');
       })
-      .catch((e) => Alert.alert('Not allowed', e.message));
+      .catch((e) => Alert.alert('Not allowed', e.message))
+      .finally(() => setBusy(false));
+  };
+  const header = <GroupHeader view={view} onHide={hide} />;
 
   return (
-    <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+    <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={headerHeight}>
       <Stack.Screen options={{
         title: group.name,
-        headerRight: () => (
+        // Nothing there for plain members (an empty header button is drawn as a blank circle on iOS).
+        headerRight: !(live && abilities.moderate) && !abilities.editSettings ? undefined : () => (
           <View style={[s.row, { gap: 18 }]}>
             {live && abilities.moderate && <HeaderIcon name="stats-chart-outline" label="Group stats" onPress={() => router.push(`/group/${id}/stats`)} />}
             {live && abilities.moderate && <HeaderIcon name="people-outline" label="Members" onPress={() => router.push(`/group/${id}/members`)} />}
@@ -181,31 +226,19 @@ export default function GroupScreen() {
           </View>
         ),
       }} />
-      <FlatList
-        data={posts} keyExtractor={(p) => p.id} contentContainerStyle={s.pad}
-        onViewableItemsChanged={onViewable} viewabilityConfig={{ itemVisiblePercentThreshold: 60, minimumViewTime: 800 }}
-        ListHeaderComponent={
-          <View style={{ gap: 6 }}>
-            {!!group.description && <P muted>{group.description}</P>}
-            <View style={s.row}>
-              <Chip label={`You: ${myRole ?? 'viewer'}`} />
-              {group.settings.locked && <Chip label="🔒 Locked" color={C.danger} />}
-              {archived && <Chip label="🗄 Archived" color={C.muted} />}
-              {live && <Chip label="● Live" color="#047857" />}
-            </View>
-            {archived && <P muted>Only its owners see this group. Restore it in Group settings to post again, or delete it there.</P>}
-            {!archived && hidden != null && (
-              <Text style={{ color: C.primary, fontWeight: '600' }} accessibilityRole="button" onPress={() => hide(!hidden)}>
-                {hidden ? 'Show in my groups' : 'Hide from my groups'}
-              </Text>
-            )}
-            {hidden && <P muted>Hidden from your list. You’re still in the group.</P>}
-          </View>}
-        ListEmptyComponent={<P muted>Nothing here yet.</P>}
-        renderItem={({ item }) => (
-          <PostCard p={item} view={view} onChange={reload} following={follows.has(item.id)} onFollow={(on) => follow(item.id, on)} />
-        )}
-      />
+      {isChat ? (
+        <GroupChat view={view} header={header} onChange={reload} follows={follows} onFollow={follow} />
+      ) : (
+        <FlatList
+          data={posts} keyExtractor={(p) => p.id} contentContainerStyle={s.pad}
+          onViewableItemsChanged={onViewable} viewabilityConfig={{ itemVisiblePercentThreshold: 60, minimumViewTime: 800 }}
+          ListHeaderComponent={header}
+          ListEmptyComponent={<P muted>Nothing here yet.</P>}
+          renderItem={({ item }) => (
+            <PostCard p={item} view={view} onChange={reload} following={follows.has(item.id)} onFollow={(on) => follow(item.id, on)} />
+          )}
+        />
+      )}
       <View style={{ padding: 12, paddingBottom: 12 + bottomInset, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: '#fff', gap: 8 }}>
         {archived ? <P muted>🗄 This group is archived.</P> : composer.allowed ? (
           <>
@@ -222,11 +255,15 @@ export default function GroupScreen() {
                 </View>
               </View>
             )}
-            <View style={s.row}>
-              <Input value={text} onChangeText={setText} multiline placeholder={asQuestion ? 'Ask a question…' : isChat ? 'Message' : 'Write a post…'} style={{ flex: 1 }} />
-              <Button label={asQuestion ? 'Ask' : 'Post'} onPress={submit}
-                disabled={poll ? !title.trim() || pollOptions.length < 2 : !text.trim()} />
-            </View>
+            {isChat && !poll && !asQuestion ? (
+              <ChatComposer placeholder={`Message ${group.name}`} value={text} onChange={setText} onSend={submit} busy={busy} maxLength={4000} />
+            ) : (
+              <View style={s.row}>
+                <Input value={text} onChangeText={setText} multiline placeholder={asQuestion ? 'Ask a question…' : isChat ? 'Message' : 'Write a post…'} style={{ flex: 1 }} />
+                <Button label={asQuestion ? 'Ask' : 'Post'} onPress={submit}
+                  disabled={busy || (poll ? !title.trim() || pollOptions.length < 2 : !text.trim())} />
+              </View>
+            )}
             {live && !poll && !asQuestion && abilities.createPolls.allowed && (
               <Text style={{ color: C.primary, fontWeight: '600' }} onPress={() => setPoll(['', ''])}>📊 Create a poll</Text>
             )}

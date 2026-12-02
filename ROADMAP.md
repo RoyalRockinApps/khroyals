@@ -56,7 +56,6 @@ only the apps they'll have.
 | Item | Owner | Status | Notes |
 |---|---|---|---|
 | Views and app availability by user type | Ben | In progress | Set which apps and home view each user type gets (parent, student, teacher, staff, admin, family). Done: every user type has its tiles (`src/appTiles.ts`): students see Student, Calendar, News, Activities, Handbook, Ask the Teacher, Assignments and Study; staff get the Standard / Staff switch; Family accounts and substitutes see only their apps. Left: a final review, then close. |
-| Chat look and feel | Ben | Not started | Texting-style Group Chat: bubbles (yours on the right), newest at the bottom, sender and time grouped. Same style for Volunteer chat. Today messages are cards like board posts. Prompt if team agrees on path forward "In the Connect Tab within a Group, the chat feature should start with a card at the top with the title and a short summary of what the group is about along with a graphic. The texting style for Group Chat should have bubbles for each response with the User's bubble being a different color and on the right. Newest should be at the bottom. Sender and time grouped. Same style as the Volunteer chat."|
 | Proposal package | Ben | Not started | What it costs to run and who supports it: Apple Developer ($99/year), Google Play ($25 one-time), a paid Supabase plan, a possible Blackbaud SKY API fee, hosting and post-launch support. |
 
 ## Phase 2 — Full integration
@@ -177,6 +176,7 @@ Working in the app and on the server today.
 | School site | Handbook | The table of contents with each section folded until tapped; search opens and highlights every section it's in; works signed out |
 | Royals Connect | Groups | Chat, Discussion Board, Announcements and Q&A styles, each action's "who can" set separately |
 | Royals Connect | Moderation | Lock, approval queues, slow mode, quiet hours, mutes, pinning, audit log |
+| Royals Connect | Chat bubbles | Group Chat reads like texting: the group's card on top (its picture, name and what it's about), then bubbles with yours on the right and the newest at the bottom, each person's messages run together under their name and the time; reactions, polls, replies and moderating are a long press away. Volunteer, class and team chats look the same |
 | Forms | Permission slips, releases and acknowledgments | Teachers send to their classes, coaches to their activities' sign-ups and the office to grades or the school; parents sign once per child (either parent counts), senders see who has signed and send reminders, and record fees paid |
 | Forms | Excused Absence (Forms to Send to Office) | Parents report absent, late or leaving early with a reason from the Forms app; the office and teachers are told, see it on the roll and under Sent to the office, and the office marks it seen; parents attach a doctor's note (photo or PDF) that only they and the office open |
 | Families | Lunch visits | Parents and linked family pick a child by their photo and book a lunch time from a week calendar of open times after reading the allergy notes and rules; the office sets times, capacity and closed days; staff see who's coming |

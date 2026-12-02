@@ -98,6 +98,11 @@ export function getGroup(groupId: string) {
 }
 
 export const getComments = (postId: string) => delay(db.comments.filter((c) => c.postId === postId));
+export const commentCounts = (postIds: string[]) => {
+  const counts: Record<string, number> = {};
+  for (const c of db.comments) if (postIds.includes(c.postId) && c.status !== 'removed') counts[c.postId] = (counts[c.postId] ?? 0) + 1;
+  return delay(counts);
+};
 
 export function createPost(groupId: string, input: Pick<Post, 'kind' | 'body' | 'title'> & { anonymous?: boolean }) {
   const c = ctx(groupId);

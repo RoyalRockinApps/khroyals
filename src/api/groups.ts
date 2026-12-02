@@ -65,6 +65,16 @@ export async function getComments(postId: string): Promise<Comment[]> {
   return (await run(sb().from('comments').select('*').eq('post_id', postId).neq('status', 'removed').order('created_at'))).map(toComment);
 }
 
+/** How many replies each post has, for Group Chat's "N replies" (removed ones left out). */
+export async function commentCounts(postIds: string[]): Promise<Record<string, number>> {
+  if (!postIds.length) return {};
+  if (!live) return mock.commentCounts(postIds);
+  const rows = await run(sb().from('comments').select('post_id').in('post_id', postIds).neq('status', 'removed'));
+  const counts: Record<string, number> = {};
+  for (const r of rows) counts[r.post_id] = (counts[r.post_id] ?? 0) + 1;
+  return counts;
+}
+
 export async function createPost(groupId: string, input: { kind: Post['kind']; body: string; title?: string; anonymous?: boolean; pollOptions?: string[] }) {
   if (!live) return mock.createPost(groupId, input);
   return toPost(await rpc('create_post', {

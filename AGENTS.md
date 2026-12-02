@@ -100,6 +100,11 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   exist only for their owners (`app.effective_role` returns null for anyone else, mirrored in `src/comms/permissions.ts`)
   and take no new posts, comments or events (trigger `app.refuse_archived`). Only an archived group is deleted
   (`group_delete`, its name typed to confirm), logged in the school-wide audit log.
+- **Chats look one way** (`src/comms/ChatBubbles.tsx`; runs and day lines in `src/comms/chatRuns.ts`): Connect's Group
+  Chat (`src/comms/GroupChat.tsx`), a Volunteer opportunity's chat and a board's and a team's parent chats draw `ChatBubbles` /
+  `ChatRowView` and `ChatComposer` (yours on the right, newest at the bottom, a person's messages run together under one name and
+  time), so a new chat uses them too rather than its own bubbles (`tests/chat.test.ts`). Ask the Teacher's one-to-one threads keep
+  their own look. Group Chat keeps everything a post card has (reactions, polls, replies, follow, stats, moderating) behind a long press.
 - **Bulletin boards** (the Boards tab, once Connect; `app/(tabs)/connect.tsx` keeps the `/connect` route because sign-in
   links go there; `boards`, `board_items`, `board_posts`, `board_chat_messages`, `board_editors`, `academies`): a board per
   teacher (made for every `school_role = 'teacher'`, trigger `board_for_teacher`) and per academy (a school's academies are

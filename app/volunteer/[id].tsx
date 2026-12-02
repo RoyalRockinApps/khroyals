@@ -20,11 +20,12 @@ import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, Vie
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import {
-  getOpportunity, listVolunteerEvents, myAccess, setVolunteerPhoto, volunteerAddSlot, subscribeVolunteer, volunteerDelete, volunteerInvite, volunteerInviteAnswer, volunteerInviteCancel,
+  getOpportunity, getUser, listVolunteerEvents, myAccess, setVolunteerPhoto, volunteerAddSlot, subscribeVolunteer, volunteerDelete, volunteerInvite, volunteerInviteAnswer, volunteerInviteCancel,
   volunteerMark, volunteerPledge, volunteerSayYes, volunteerSend, volunteerSetEvent, volunteerWithdraw,
   type Opportunity, type Person, type Signup, type VolunteerAttendance, type VolunteerEvent, type VolunteerInvite, type VolunteerMessage,
 } from '../../src/api/connect';
 import { schoolToday } from '../../src/calendar/past';
+import { ChatBubbles, ChatComposer } from '../../src/comms/ChatBubbles';
 import { GOLD, NAVY } from '../../src/sports/ui';
 import { MyCheckIn, RollCall } from '../../src/volunteer/CheckIn';
 import { Cheer } from '../../src/volunteer/Cheer';
@@ -35,7 +36,7 @@ import { detailSections, durationLabel, pledgedTotal, sectionIcon, spotsLeft, st
 import { countLabel, isPast, longDayLabel, nameOf, timeLabel } from '../../src/volunteer/format';
 import { EventChips, GREEN, OpportunityBanner, Pill, QuantityStepper, Section, SectionTitle, SpotsBar } from '../../src/volunteer/parts';
 import { VolunteerGate } from '../../src/volunteer/VolunteerGate';
-import { Button, C, Card, Chip, Field, H, Input, Loading, P, s, ask, useBottomInset } from '../../src/ui';
+import { Button, C, Card, Chip, Field, H, Loading, P, s, ask, useBottomInset } from '../../src/ui';
 
 export default function OpportunityScreen() {
   const { id, invite } = useLocalSearchParams<{ id: string; invite?: string }>();
@@ -339,19 +340,13 @@ function Detail({ id, me, startPicking }: { id: string; me: Person; startPicking
         {!inChat ? (
           <Card><P muted>{items ? 'Pledge' : 'Say Yes!'} to join the conversation with the other {items ? 'people bringing items' : 'volunteers'} and {nameOf(o.leadId)}.</P></Card>
         ) : (
-          <View style={{ gap: 8 }}>
-            {data.messages.length === 0 && <P muted>No messages yet. Say hello!</P>}
-            {data.messages.map((m) => <Bubble key={m.id} m={m} lead={m.authorId === o.leadId} mine={m.authorId === me.id} />)}
+          <View style={{ gap: 10 }}>
+            <ChatBubbles messages={data.messages} empty="No messages yet. Say hello!" meId={me.id}
+              name={(m) => nameOf(m.authorId)} person={(m) => (m.authorId ? getUser(m.authorId) : null)}
+              leader={(m) => (m.authorId === o.leadId ? 'Volunteer Leader' : null)} />
             {o.status === 'open' && (
-              <View style={s.row}>
-                <Input style={{ flex: 1 }} placeholder={leading ? 'Message your volunteers…' : 'Message the group…'}
-                  value={draft} onChangeText={setDraft} maxLength={1000} multiline />
-                <Pressable onPress={send} disabled={busy || !draft.trim()} accessibilityRole="button" accessibilityLabel="Send"
-                  style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center',
-                    opacity: busy || !draft.trim() ? 0.4 : 1 }}>
-                  <Ionicons name="send" size={18} color="#fff" />
-                </Pressable>
-              </View>
+              <ChatComposer placeholder={leading ? 'Message your volunteers…' : 'Message the group…'} value={draft} onChange={setDraft}
+                onSend={send} busy={busy} />
             )}
           </View>
         )}
@@ -364,26 +359,3 @@ function Detail({ id, me, startPicking }: { id: string; me: Person; startPicking
 const big = { fontSize: 19, fontWeight: '800', color: NAVY } as const;
 const sub = { fontSize: 16, color: C.ink, fontWeight: '600' } as const;
 const paragraph = { fontSize: 16, lineHeight: 24, color: C.ink } as const;
-
-/** A chat message. The leader's are filled in the school color with a star, so they stand out. */
-function Bubble({ m, lead, mine }: { m: VolunteerMessage; lead: boolean; mine: boolean }) {
-  const t = new Date(m.createdAt);
-  const stamp = t.toDateString() === new Date().toDateString()
-    ? t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-    : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  return (
-    <View style={{
-      alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '88%', borderRadius: 14, padding: 10, gap: 3,
-      backgroundColor: lead ? C.primary : mine ? '#E6ECFA' : C.card, borderWidth: lead ? 0 : 1, borderColor: C.line,
-    }}>
-      <View style={[s.row, { gap: 6 }]}>
-        {lead && <Ionicons name="star" size={13} color="#FFD54A" />}
-        <Text style={{ fontWeight: '800', fontSize: 13, color: lead ? '#fff' : C.ink }}>
-          {mine ? 'You' : nameOf(m.authorId)}{lead ? ' · Volunteer Leader' : ''}
-        </Text>
-        <Text style={{ fontSize: 12, color: lead ? '#DCE3F7' : C.muted }}>{stamp}</Text>
-      </View>
-      <Text style={{ fontSize: lead ? 16 : 15, lineHeight: 21, color: lead ? '#fff' : C.ink, fontWeight: lead ? '600' : '400' }}>{m.body}</Text>
-    </View>
-  );
-}
