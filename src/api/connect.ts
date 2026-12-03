@@ -18,7 +18,7 @@ export { studentRecord, studentCourse } from './student';
 export { listQuestions, latestAnswers, getQuestion, askSchool, questionReply, questionAssign, questionClose, subscribeQuestions } from './questions';
 export { adminUpdateProfile, adminLinkGuardian, adminSetParentRelation, adminSetCarlineDuty, adminFamilyLinks, listAudit, permissionCatalog, adminListPeople, adminRoles, adminSaveRole, adminDeleteRole, adminSetAccess, adminSetDirector, adminDeleteUser, transferDirector } from './admin';
 export { NoAccountError, sendEmailCode, authRedirectUrl, completeSignInFromUrl, verifyEmailCode, ssoProviders, signInWithGoogle, signInWithApple, mfaStatus, mfaEnroll, mfaVerify } from './auth';
-export { listAlerts, myAlertAnswers, sendCriticalAlert, answerAlert, endAlert, alertStatus, shareAlertLocation, myLocationConsent, setLocationConsent, listAccessPoints, saveAccessPoint, deleteAccessPoint, importAccessPoints, subscribeAlerts } from './alerts';
+export { listAlerts, myAlertAnswers, alertReach, sendCriticalAlert, answerAlert, endAlert, alertStatus, shareAlertLocation, myLocationConsent, setLocationConsent, listAccessPoints, saveAccessPoint, deleteAccessPoint, importAccessPoints, subscribeAlerts } from './alerts';
 export { myAccess } from './access';
 export { staffToday } from './staffToday';
 export {

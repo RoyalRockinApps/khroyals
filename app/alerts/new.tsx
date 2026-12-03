@@ -1,17 +1,21 @@
 /**
  * Send a critical alert (admins with alerts.send): pick the kind, check the title and
  * instructions (each kind starts with a template), and send it to every teacher and staff
- * member at once.
+ * member at once. Above the button, how many of them have a phone set up to get it with the app closed (`alert_reach`).
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Stack, router } from 'expo-router';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { isSchoolStaff, myAccess, sendCriticalAlert, session, type Access } from '../../src/api/connect';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { alertReach, isSchoolStaff, myAccess, sendCriticalAlert, session, type Access } from '../../src/api/connect';
 import { ALERT_KINDS, alertKind, type AlertKind } from '../../src/alerts/kinds';
+import { confirmText, reachLine, type Reach } from '../../src/alerts/reach';
 import { needsCodeFor } from '../../src/comms/mfa';
 import { VerifyCard } from '../../src/comms/MfaGate';
 import { Button, C, Card, Field, Loading, P, s } from '../../src/ui';
+
+/** The reach line's color when some staff phones aren't set up. */
+const AMBER = '#B45309';
 
 export default function NewAlert() {
   const [access, setAccess] = useState<Access | null | undefined>(undefined);
@@ -19,11 +23,14 @@ export default function NewAlert() {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reach, setReach] = useState<Reach | null>(null);
 
   const loadAccess = useCallback(() => {
     session().then((p) => (isSchoolStaff(p) ? myAccess() : null)).then(setAccess).catch(() => setAccess(null));
   }, []);
   useEffect(() => { loadAccess(); }, [loadAccess]);
+  const sender = !!access?.permissions.includes('alerts.send');
+  useEffect(() => { if (sender) alertReach().then(setReach).catch(() => {}); }, [sender]);
 
   const header = <Stack.Screen options={{ title: 'Send a critical alert' }} />;
   if (access === undefined) return <>{header}<Loading /></>;
@@ -44,6 +51,7 @@ export default function NewAlert() {
     setKind(k);
   };
   const ready = !!kind && !!title.trim();
+  const line = reachLine(reach);
   const send = () => {
     const go = () => {
       setBusy(true);
@@ -52,7 +60,7 @@ export default function NewAlert() {
         .catch((e) => Alert.alert('Critical alert', e.message))
         .finally(() => setBusy(false));
     };
-    const ask = 'Every teacher and staff member gets it right away, with a loud alert on their phone.';
+    const ask = confirmText(reach);
     if (Platform.OS === 'web') { if (globalThis.confirm?.(`Send this critical alert?\n\n${ask}`)) go(); return; }
     Alert.alert('Send this critical alert?', ask, [{ text: 'Cancel', style: 'cancel' }, { text: 'Send now', style: 'destructive', onPress: go }]);
   };
@@ -87,6 +95,12 @@ export default function NewAlert() {
       )}
 
       <P muted>Goes to every teacher and staff member at once. Parents, students and family members don't get it.</P>
+      {line && (
+        <Card style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', borderColor: line.warn ? AMBER : C.line }}>
+          <Ionicons name={line.warn ? 'warning-outline' : 'phone-portrait-outline'} size={20} color={line.warn ? AMBER : C.muted} />
+          <Text style={{ flex: 1, color: C.ink }}>{line.text}</Text>
+        </Card>
+      )}
       <Pressable disabled={!ready || busy} onPress={send} accessibilityRole="button"
         style={({ pressed }) => [s.btn, { backgroundColor: kind ? alertKind(kind).color : C.danger, paddingVertical: 18 },
           (!ready || busy) && { opacity: 0.4 }, pressed && { opacity: 0.8 }]}>

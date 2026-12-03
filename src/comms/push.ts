@@ -37,6 +37,9 @@ let token: string | null = null;
 /** True once this phone is registered for the school's pushes (they ring for alerts, so the app needn't). */
 export const pushRegistered = (): boolean => token !== null;
 
+/** Whether this build can get the school's pushes at all (it has the Expo project id; DEVELOPING.md §7). */
+export const pushConfigured = (): boolean => Platform.OS !== 'web' && !!projectId();
+
 export type PushState = 'on' | 'denied' | 'unsupported' | 'not-configured' | 'error';
 export type Permission = 'granted' | 'denied' | 'undetermined' | 'unsupported';
 

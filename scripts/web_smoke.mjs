@@ -89,7 +89,9 @@ async function check(id) {
   if (build) {
     console.log(`Building ${id} on demo data…`);
     fs.rmSync(dir, { recursive: true, force: true });
-    execFileSync('npx', ['expo', 'export', '--platform', 'web', '--output-dir', dir], {
+    // --clear: Metro's cache keeps EXPO_PUBLIC_DEMO as it was inlined last time, so after a build on live data the
+    // "demo" build would talk to the server and every screen would be the welcome screen.
+    execFileSync('npx', ['expo', 'export', '--platform', 'web', '--clear', '--output-dir', dir], {
       cwd: root, stdio: ['ignore', 'ignore', 'inherit'],
       env: { ...process.env, SCHOOL: id, EXPO_PUBLIC_DEMO: '1', CI: '1' },
     });

@@ -563,6 +563,11 @@ settings or quiet hours. How loud they are on an iPhone depends on Apple:
   vibrate mode don't mute it. Ringing through Do Not Disturb needs Do Not Disturb access for the
   app (`ACCESS_NOTIFICATION_POLICY`): staff are asked once after sign-in, and Profile →
   Emergency alerts shows what's on and opens the setting.
+- The send screen shows how many of the staff an alert goes to have a phone set up for pushes (`alert_reach`), and
+  Profile → Emergency alerts tells each person whether theirs is. With none set up, an alert reaches only people with
+  the app open.
+- **Web:** no pushes. While the app is open in a tab, an alert covers the page, beeps, flashes the tab's title and shows
+  as the browser's notification once allowed (Profile → Emergency alerts). A closed tab gets nothing.
 - Phones only get any of this after the push setup in §7; until then alerts still fill
   the screen when the app is open and land on the bell page.
 

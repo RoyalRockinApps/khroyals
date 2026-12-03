@@ -4497,6 +4497,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      alert_reach: { Args: never; Returns: Json }
       critical_alert_status: { Args: { p_alert: string }; Returns: Json }
       dismiss_notifications: { Args: { p_ids: string[] }; Returns: undefined }
       dress_day_delete: { Args: { p_id: string }; Returns: undefined }

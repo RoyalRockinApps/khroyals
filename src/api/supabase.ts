@@ -28,6 +28,9 @@ export const supabase = url && key
   ? createClient<Database>(url, key, {
       auth: { storage: AsyncStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
       global: { fetch: retryingFetch((input, init) => fetch(input, init)) },
+      // A background browser tab slows its timers, and a late heartbeat drops the live connection (a critical alert
+      // arrives over it): on the web the heartbeat runs in a worker, which isn't slowed.
+      ...(Platform.OS === 'web' ? { realtime: { worker: true } } : {}),
     })
   : null;
 

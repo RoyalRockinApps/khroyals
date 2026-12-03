@@ -14,6 +14,16 @@ export async function listAlerts(limit = 20): Promise<CriticalAlert[]> {
   return (await run(sb().from('critical_alerts').select('*').order('created_at', { ascending: false }).limit(limit))).map(toAlert);
 }
 
+/**
+ * For senders (alerts.send): how many people an alert goes to now, and how many of them have a phone set up for the
+ * school's pushes, the only way an alert reaches a phone with the app in the background or closed. Null signed out or offline.
+ */
+export async function alertReach(): Promise<{ people: number; phones: number } | null> {
+  if (!live || !current) return null;
+  const r = (await rpc('alert_reach')) as { people?: unknown; phones?: unknown } | null;
+  return { people: Number(r?.people ?? 0), phones: Number(r?.phones ?? 0) };
+}
+
 export async function myAlertAnswers(): Promise<AlertAnswer[]> {
   if (!live || !current) return [];
   return (await run(sb().from('critical_alert_responses').select('*').eq('user_id', current.id))).map((r) => ({
@@ -77,5 +87,7 @@ export async function importAccessPoints(rows: ApRow[]): Promise<number> {
 }
 
 export function subscribeAlerts(onChange: () => void): () => void {
-  return subscribeChanges('subscribeAlerts', [{ event: '*', table: 'critical_alerts' }, { event: '*', table: 'critical_alert_responses' }], onChange);
+  // Again on every reconnect: an alert sent, or answered on another device, while this one was offline.
+  return subscribeChanges('subscribeAlerts', [{ event: '*', table: 'critical_alerts' }, { event: '*', table: 'critical_alert_responses' }], onChange,
+    { onConnect: true });
 }

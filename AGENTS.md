@@ -168,7 +168,14 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   clear. Anything with `data.alertId` always pushes (`app.wants_push`), and `data.level` sets
   how loud the push is (`app.alert_level()`, the `critical_alerts` setting). Alert kinds are
   in both `src/alerts/kinds.ts` and the database checks. Keep the full-screen alert
-  (`src/alerts/AlertTakeover.tsx`) mounted in `app/_layout.tsx`.
+  (`src/alerts/AlertTakeover.tsx`) mounted in `app/_layout.tsx`. Only a push reaches a phone with the app closed, so
+  never tell staff or senders an alert reaches their phone unless it's registered: the send screen shows the count
+  (`alert_reach`, counts only, `src/alerts/reach.ts`) and the Emergency alerts card checks `pushRegistered()`. The web
+  app gets no pushes: while it's open, an alert also shows as the browser's notification (when allowed), beeps and
+  flashes the tab (`src/alerts/webAlert.ts`), and its realtime heartbeat runs in a worker so a background tab stays
+  connected. `subscribeAlerts` refreshes on every reconnect, so an alert or an answer from another device missed offline
+  shows at once. One answer per person and alert (`critical_alert_respond` upserts): answering on another device
+  changes it, and the full-screen alert closes on every device once there's an answer.
   On Android they ring on the `emergency` channel (`src/alerts/loudness.ts`: alarm volume, so
   silent mode doesn't mute it; Do Not Disturb access lets it through DND); `send-push/delivery.ts`
   names the same channel. Channel sound settings can't change once made: change the id instead.

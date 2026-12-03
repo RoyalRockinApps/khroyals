@@ -1918,6 +1918,43 @@ test('critical alerts: admins send them to every teacher and staff member, who a
   await db.exec(`update app.settings set value = 'off' where key = 'critical_alerts'`);
 });
 
+test('critical alerts: answering on a second device changes the one answer, never adds another', async () => {
+  await as('u-admin', true);
+  const alert = await one(`select * from critical_alert_send('weather', 'Tornado warning', 'Go to your shelter area.')`);
+  const mine = async () => rows(`select status, note from critical_alert_responses where alert_id = '${alert.id}'`);
+  // Their phone says safe; then their laptop, which hadn't caught up yet, says they need help: one answer, the latest.
+  await as('u-sci');
+  await one(`select * from critical_alert_respond('${alert.id}', 'safe')`);
+  await one(`select * from critical_alert_respond('${alert.id}', 'help', 'Stuck in the gym')`);
+  assert.deepEqual(await mine(), [{ status: 'help', note: 'Stuck in the gym' }]);
+  await one(`select * from critical_alert_respond('${alert.id}', 'safe')`);
+  assert.deepEqual(await mine(), [{ status: 'safe', note: null }], 'safe again clears the note');
+  await as('u-admin', true);
+  const roll = (await one(`select critical_alert_status('${alert.id}') as s`)).s as any[];
+  assert.equal(roll.filter((p) => p.id === (roll.find((x) => x.status === 'safe')?.id)).length, 1, 'once on the roll call');
+  await one(`select * from critical_alert_end('${alert.id}')`);
+});
+
+test('critical alerts: senders see how many staff phones are set up to get one with the app closed', async () => {
+  await as('u-sci');
+  await rejects(`select alert_reach()`, /permission/);
+  await as('u-admin');
+  await rejects(`select alert_reach()`, /MFA_REQUIRED/);
+  await asSuper();
+  const people = Number((await one(`select count(*) as n from app.alert_staff()`)).n);
+  const reach = async () => { await as('u-admin', true); const r = (await one(`select alert_reach() as r`)).r; await asSuper(); return r; };
+  const before = await reach();
+  assert.equal(before.people, people, 'everyone an alert goes to');
+  // A teacher with two phones counts once; a parent's phone doesn't count (alerts aren't theirs).
+  await db.exec(`delete from push_tokens where user_id = ${id('u-sci')}`);
+  const without = await reach();
+  await db.exec(`insert into push_tokens (token, user_id, platform) values ('ExponentPushToken[reach-1]', ${id('u-sci')}, 'ios'),
+    ('ExponentPushToken[reach-2]', ${id('u-sci')}, 'android'), ('ExponentPushToken[reach-p]', ${id('u-p01')}, 'ios')`);
+  assert.deepEqual(await reach(), { people, phones: without.phones + 1 });
+  assert.ok(without.phones <= people);
+  await db.exec(`delete from push_tokens where token like 'ExponentPushToken[reach-%'`);
+});
+
 test("teachers see their students' activities and keep a calendar of their own", async () => {
   // `h` o'clock school time, `days` from today.
   const at = (days: number, h = 16) => `((app.school_today() + ${days})::timestamp + interval '${h} hours') at time zone 'America/Chicago'`;
