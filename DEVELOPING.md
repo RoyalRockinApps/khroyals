@@ -398,15 +398,26 @@ APK), since the handbook is built into the app.
 
 The app asks permission to show notifications after sign-in, and the school's
 notifications always reach the bell page. Making them buzz the phone needs an Expo
-project holding Apple and Google push credentials. One-time setup, by whoever owns
-the team's (free) Expo account:
+project per school holding Apple and Google push credentials. One-time setup, by whoever
+owns the team's (free) Expo account:
 
 ```bash
 npx eas-cli@latest login
-npx eas-cli@latest init                    # adds extra.eas.projectId to app.json; commit it (not a secret)
-npx eas-cli@latest credentials -p ios      # Push Notifications → set up a push key (signs in to Apple)
-npx eas-cli@latest credentials -p android  # upload the Firebase (FCM V1) service account key
+SCHOOL=<id> npx eas-cli@latest init --account <owner>   # creates @<owner>/<slug>
+SCHOOL=<id> npx eas-cli@latest credentials -p ios       # Push Notifications → set up a push key (signs in to Apple)
+SCHOOL=<id> npx eas-cli@latest credentials -p android   # upload the Firebase (FCM V1) service account key
 ```
+
+`init` writes the project id and owner into the shared `app.json`: move them to
+`schools/<id>/app.json` (`extra.eas.projectId` and `owner`; `tests/schools.test.ts`
+fails otherwise) and commit them (not secrets). KH Royals is `@b2mustangs-team/khroyals`
+(created 2026-12-03); WCA has none yet.
+
+**Order matters on iPhone:** a build with the project id registers phones for pushes
+whether or not Expo has the Apple push key, and the alert send screen and Emergency
+alerts card then count those phones as set up. So put the push key in Expo before the
+next iPhone build goes out. Android counts as set up only once the build has the
+school's `google-services.json` (`pushConfigured`).
 
 - **iPhone:** the iOS project already has the Push Notifications entitlement
   (`aps-environment`, from the expo-notifications plugin), and Xcode's automatic

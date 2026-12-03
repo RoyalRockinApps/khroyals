@@ -48,7 +48,7 @@ test('each school is its own app with its own data', () => {
 
 test('nothing shared holds a school\'s project: the app reads its school\'s app.json', () => {
   const shared = appJson.expo as Record<string, any>;
-  for (const k of ['name', 'slug', 'scheme', 'icon', 'extra']) assert.equal(shared[k], undefined, `app.json has ${k}: it belongs in schools/<id>/app.json`);
+  for (const k of ['name', 'slug', 'scheme', 'icon', 'extra', 'owner']) assert.equal(shared[k], undefined, `app.json has ${k}: it belongs in schools/<id>/app.json`);
   assert.equal(shared.ios.bundleIdentifier, undefined);
   assert.equal(shared.android.package, undefined);
   const reads: string[] = [];

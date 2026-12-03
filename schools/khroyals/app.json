@@ -23,7 +23,11 @@
     "extra": {
       "school": "khroyals",
       "supabaseUrl": "https://twmeenkvoedoryhterpf.supabase.co",
-      "supabaseKey": "sb_publishable_pcQNIbtqTwFStmRKIz1kbA_yo5XQvRX"
-    }
+      "supabaseKey": "sb_publishable_pcQNIbtqTwFStmRKIz1kbA_yo5XQvRX",
+      "eas": {
+        "projectId": "29378468-7ac7-4127-9e53-a4153256cfd0"
+      }
+    },
+    "owner": "b2mustangs-team"
   }
 }

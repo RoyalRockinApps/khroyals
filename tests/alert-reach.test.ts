@@ -33,6 +33,10 @@ test('the Emergency alerts card only says alerts arrive with the app closed once
   const card = readFileSync('src/alerts/EmergencyAlertsCard.tsx', 'utf8');
   assert.match(card, /\{registered\s*\? 'Lockdowns[^']*even when the app is closed/);
   assert.match(card, /pushConfigured\(\)/);
+  // An Android build without the school's Firebase app can't get a push token, so it isn't "set up" (no failing button).
+  const push = readFileSync('src/comms/push.ts', 'utf8');
+  assert.match(push, /pushConfigured = \(\): boolean => Platform\.OS !== 'web' && !!projectId\(\) && firebaseReady\(\)/);
+  assert.match(push, /Platform\.OS !== 'android' \|\| !!\(Constants\.expoConfig[^;]*googleServicesFile/);
   // The database's counts are the sender's only: never names.
   const sql = readFileSync('supabase/migrations/20261203000101_alert_reach.sql', 'utf8');
   assert.match(sql, /app\.require_permission\('alerts\.send'\)/);

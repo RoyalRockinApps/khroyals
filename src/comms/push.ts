@@ -38,7 +38,12 @@ let token: string | null = null;
 export const pushRegistered = (): boolean => token !== null;
 
 /** Whether this build can get the school's pushes at all (it has the Expo project id; DEVELOPING.md §7). */
-export const pushConfigured = (): boolean => Platform.OS !== 'web' && !!projectId();
+export const pushConfigured = (): boolean => Platform.OS !== 'web' && !!projectId() && firebaseReady();
+
+/** Android gets pushes through the school's Firebase app, built in from its google-services.json; without it the
+ *  phone can't get a push token, so the build counts as not set up rather than failing when someone tries. */
+const firebaseReady = (): boolean =>
+  Platform.OS !== 'android' || !!(Constants.expoConfig as { android?: { googleServicesFile?: string } } | null)?.android?.googleServicesFile;
 
 export type PushState = 'on' | 'denied' | 'unsupported' | 'not-configured' | 'error';
 export type Permission = 'granted' | 'denied' | 'undetermined' | 'unsupported';
@@ -64,6 +69,7 @@ export async function enablePush(opts: { critical?: boolean } = {}): Promise<{ s
     if (!Device.isDevice) return { state: 'unsupported', detail: 'The school\'s pushes need a real phone; simulators only show the app\'s own notifications.' };
     const id = projectId();
     if (!id) return { state: 'not-configured', detail: 'Push isn\'t set up for this build yet (missing Expo project id).' };
+    if (!firebaseReady()) return { state: 'not-configured', detail: 'Push isn\'t set up for this build yet (missing the school\'s Firebase app).' };
     token = (await Notifications.getExpoPushTokenAsync({ projectId: id })).data;
     await registerPushToken(token, Platform.OS);
     return { state: 'on' };
@@ -76,7 +82,7 @@ export async function enablePush(opts: { critical?: boolean } = {}): Promise<{ s
 export async function pushStatus(): Promise<{ permission: Permission; delivered: boolean }> {
   if (Platform.OS === 'web') return { permission: 'unsupported', delivered: false };
   const { status } = await Notifications.getPermissionsAsync();
-  return { permission: status as Permission, delivered: Device.isDevice && !!projectId() };
+  return { permission: status as Permission, delivered: Device.isDevice && pushConfigured() };
 }
 
 /** Stop notifications to this device (on sign-out), and forget its own ones. */
