@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { deleteSportChat, getUser, sendSportChat, type SportChatMessage } from '../../api/connect';
-import { ChatBubbles, ChatComposer } from '../../comms/ChatBubbles';
+import { CHAT_STRIPE, ChatBubbles, ChatComposer } from '../../comms/ChatBubbles';
 import { C, P, s } from '../../ui';
 import { confirmThen, fail, nameOf } from './parts';
 
@@ -36,7 +36,9 @@ export function TeamChat({ sportId, messages, meId, leaderIds, leader, title, le
         name={(m) => nameOf(m.authorId)} person={(m) => getUser(m.authorId)}
         leader={(m) => (leaderIds.includes(m.authorId) ? title : null)}
         action={(m) => (m.authorId === meId || leader ? { label: 'Remove', run: () => remove(m) } : null)} />
-      <ChatComposer placeholder="Message the team's parents" value={draft} onChange={setDraft} onSend={send} busy={busy} />
+      <View style={[CHAT_STRIPE, { paddingTop: 10 }]}>
+        <ChatComposer placeholder="Message the team's parents" value={draft} onChange={setDraft} onSend={send} busy={busy} />
+      </View>
     </View>
   );
 }

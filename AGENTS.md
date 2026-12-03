@@ -106,7 +106,8 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
 - **Chats look one way** (`src/comms/ChatBubbles.tsx`; runs and day lines in `src/comms/chatRuns.ts`): Connect's Group
   Chat (`src/comms/GroupChat.tsx`), a Volunteer opportunity's chat and a board's and a team's parent chats draw `ChatBubbles` /
   `ChatRowView` and `ChatComposer` (yours on the right, newest at the bottom, a person's messages run together under one name and
-  time), so a new chat uses them too rather than its own bubbles (`tests/chat.test.ts`). Ask the Teacher's one-to-one threads keep
+  time), with the gold stripe (`CHAT_STRIPE`) between the messages and the typing area, so a new chat uses them too rather than its
+  own bubbles (`tests/chat.test.ts`). Ask the Teacher's one-to-one threads keep
   their own look. Group Chat keeps everything a post card has (reactions, polls, replies, follow, stats, moderating) behind a long press;
   more to send than text (Create a poll, `src/comms/PollSheet.tsx`) goes behind the + on the message box's left
   (`ChatComposer`'s `onMore`, a `MenuSheet`), never as links under the box.

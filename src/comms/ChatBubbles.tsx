@@ -126,6 +126,9 @@ export function ChatComposer({ value, onChange, onSend, busy, placeholder, maxLe
   );
 }
 
+/** The gold stripe between a chat's messages and its typing area: every chat has it. */
+export const CHAT_STRIPE = { borderTopWidth: 3, borderTopColor: GOLD } as const;
+
 type Scrolls = { scrollToEnd: (o?: { animated?: boolean }) => void };
 
 /**

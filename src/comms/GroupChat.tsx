@@ -15,7 +15,7 @@ import {
 } from '../api/connect';
 import { confirmThen } from '../sports/team/parts';
 import { C, Chip, P, s, useBottomInset } from '../ui';
-import { ChatBubbles, ChatComposer, ChatRowView, useStickToBottom, type ChatLook } from './ChatBubbles';
+import { CHAT_STRIPE, ChatBubbles, ChatComposer, ChatRowView, useStickToBottom, type ChatLook } from './ChatBubbles';
 import { MenuSheet, type MenuItem } from './MenuSheet';
 import { chatRows, oldestFirst, type ChatRow } from './chatRuns';
 import type { Comment, Post } from './types';
@@ -261,7 +261,7 @@ function RepliesSheet({ p, view, onClose, onChange }: { p: ChatPost; view: Group
                 name={nameOf} person={personOf} heading={(c) => (c.isAnswer ? '✅ Answer' : null)} />
             )}
           </ScrollView>
-          <View style={{ padding: 12, paddingBottom: 12 + bottom, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.card }}>
+          <View style={{ padding: 12, paddingBottom: 12 + bottom, ...CHAT_STRIPE, backgroundColor: C.card }}>
             {canReply
               ? <ChatComposer placeholder="Reply…" value={draft} onChange={setDraft} onSend={send} busy={busy} />
               : <P muted>{p.commentsLocked ? 'Replies are closed.' : comment.reason ?? 'You can read the replies here.'}</P>}

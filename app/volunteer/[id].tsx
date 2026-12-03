@@ -25,7 +25,7 @@ import {
   type Opportunity, type Person, type Signup, type VolunteerAttendance, type VolunteerEvent, type VolunteerInvite, type VolunteerMessage,
 } from '../../src/api/connect';
 import { schoolToday } from '../../src/calendar/past';
-import { ChatBubbles, ChatComposer } from '../../src/comms/ChatBubbles';
+import { CHAT_STRIPE, ChatBubbles, ChatComposer } from '../../src/comms/ChatBubbles';
 import { GOLD, NAVY } from '../../src/sports/ui';
 import { MyCheckIn, RollCall } from '../../src/volunteer/CheckIn';
 import { Cheer } from '../../src/volunteer/Cheer';
@@ -345,8 +345,10 @@ function Detail({ id, me, startPicking }: { id: string; me: Person; startPicking
               name={(m) => nameOf(m.authorId)} person={(m) => (m.authorId ? getUser(m.authorId) : null)}
               leader={(m) => (m.authorId === o.leadId ? 'Volunteer Leader' : null)} />
             {o.status === 'open' && (
-              <ChatComposer placeholder={leading ? 'Message your volunteers…' : 'Message the group…'} value={draft} onChange={setDraft}
-                onSend={send} busy={busy} />
+              <View style={[CHAT_STRIPE, { paddingTop: 10 }]}>
+                <ChatComposer placeholder={leading ? 'Message your volunteers…' : 'Message the group…'} value={draft} onChange={setDraft}
+                  onSend={send} busy={busy} />
+              </View>
             )}
           </View>
         )}

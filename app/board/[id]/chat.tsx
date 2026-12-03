@@ -12,7 +12,7 @@ import {
   boardChat, boardView, deleteBoardChat, getUser, me, sendBoardChat, subscribeBoard, type Board, type BoardChatMessage,
 } from '../../../src/api/connect';
 import { boardHeading } from '../../../src/boards/decor';
-import { ChatBubbles, ChatComposer, useStickToBottom } from '../../../src/comms/ChatBubbles';
+import { CHAT_STRIPE, ChatBubbles, ChatComposer, useStickToBottom } from '../../../src/comms/ChatBubbles';
 import { confirmThen } from '../../../src/sports/team/parts';
 import { oops } from '../../../src/study/ui';
 import { C, Card, Loading, P, s, useBottomInset } from '../../../src/ui';
@@ -59,7 +59,7 @@ export default function BoardChatScreen() {
           leader={(m) => (m.authorId === board.teacherId ? 'Teacher' : null)}
           action={(m) => (m.authorId === meId || board.editor ? { label: 'Remove', run: () => remove(m) } : null)} />
       </ScrollView>
-      <View style={{ padding: 12, paddingBottom: 12 + bottom, borderTopWidth: 1, borderColor: C.line, backgroundColor: C.card }}>
+      <View style={{ padding: 12, paddingBottom: 12 + bottom, ...CHAT_STRIPE, backgroundColor: C.card }}>
         <ChatComposer placeholder="Message the class's parents" value={draft} onChange={setDraft} onSend={send} busy={busy} />
       </View>
     </KeyboardAvoidingView>

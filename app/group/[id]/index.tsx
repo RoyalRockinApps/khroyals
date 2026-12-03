@@ -7,13 +7,12 @@ import {
   addComment, createPost, errorText, getComments, getGroup, getUser, hideGroup, live, me, moderatePost, muteGroup, myFollows, recordPostViews,
   setPostFollow, subscribeGroup, toggleReaction, votePoll, type GroupView,
 } from '../../../src/api/connect';
-import { ChatComposer, PlusButton } from '../../../src/comms/ChatBubbles';
+import { CHAT_STRIPE, ChatComposer, PlusButton } from '../../../src/comms/ChatBubbles';
 import { GroupChat, QUICK_REACTIONS } from '../../../src/comms/GroupChat';
 import { MenuSheet, type MenuItem } from '../../../src/comms/MenuSheet';
 import { MUTE_CHOICES, isMuted, muteLabel } from '../../../src/comms/mute';
 import { PollSheet } from '../../../src/comms/PollSheet';
 import { MODE_LABELS } from '../../../src/comms/presets';
-import { GOLD } from '../../../src/sports/ui';
 import type { Comment, Post } from '../../../src/comms/types';
 import { Avatar, Button, C, Card, Chip, Input, Loading, P, s, useBottomInset } from '../../../src/ui';
 
@@ -262,7 +261,7 @@ export default function GroupScreen() {
         />
       )}
       {/* A gold stripe between the messages and the typing area. */}
-      <View style={{ padding: 12, paddingBottom: 12 + bottomInset, borderTopWidth: 3, borderTopColor: GOLD, backgroundColor: '#fff', gap: 8 }}>
+      <View style={{ padding: 12, paddingBottom: 12 + bottomInset, ...CHAT_STRIPE, backgroundColor: '#fff', gap: 8 }}>
         {archived ? <P muted>🗄 This group is archived.</P> : composer.allowed ? (
           <>
             {!isChat && <Input value={title} onChangeText={setTitle} placeholder={asQuestion ? 'Question title' : 'Title'} />}

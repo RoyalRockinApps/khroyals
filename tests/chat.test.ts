@@ -59,3 +59,9 @@ test('every group chat draws the same bubbles, and none draws its own', () => {
   }
   assert.match(readFileSync('app/group/[id]/index.tsx', 'utf8'), /<GroupChat\b/, 'Group Chat mode is texting style');
 });
+
+test('every chat has the gold stripe between its messages and its typing area', () => {
+  const chats = ['app/group/[id]/index.tsx', 'src/comms/GroupChat.tsx', 'app/volunteer/[id].tsx', 'app/board/[id]/chat.tsx',
+    'src/sports/team/TeamChat.tsx'];
+  for (const file of chats) assert.match(readFileSync(file, 'utf8'), /CHAT_STRIPE/, `${file} has the gold stripe`);
+});
