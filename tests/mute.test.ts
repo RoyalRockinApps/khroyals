@@ -37,7 +37,8 @@ test('mute: the choices are an hour, 8 hours, a week and until turned back on, a
 test('mute: the group screen offers it to members, and the + holds the poll', () => {
   const screen = readFileSync('app/group/[id]/index.tsx', 'utf8');
   assert.match(screen, /muteGroup\(/);
-  assert.match(screen, /MUTE_CHOICES/);
+  assert.match(screen, /<MuteSheet\b/);
+  assert.match(readFileSync('src/comms/ChatMute.tsx', 'utf8'), /MUTE_CHOICES/);
   assert.match(screen, /onMore=\{openMore\}/, 'the chat box has the +');
   assert.doesNotMatch(screen, /📊 Create a poll/, 'no poll link under the box any more');
   const migration = readFileSync('supabase/migrations/20261202000098_group_mute.sql', 'utf8');

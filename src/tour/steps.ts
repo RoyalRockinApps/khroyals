@@ -75,7 +75,7 @@ export function tileText(label: string, v: TourViewer, elevated: boolean, names:
   }
 }
 
-/** The whole tour for this person, in order: a welcome, the Main Page top to bottom, the tab bar, the bell, the end. */
+/** The whole tour for this person, in order: a welcome, the Main Page top to bottom, the tab bar, Messages, the bell, the end. */
 export function tourSteps(v: TourViewer, tiles: TourTile[], names: TourNames): TourStep[] {
   const steps: TourStep[] = [];
   const add = (id: string, title: string, text: string, target: string | null, optional?: boolean) =>
@@ -105,6 +105,7 @@ export function tourSteps(v: TourViewer, tiles: TourTile[], names: TourNames): T
       : 'Bulletin boards from teachers and academies, and the groups you\'re in.', 'tab:boards');
   }
   add('profile', 'Profile', 'Your name and photo, notifications and settings, and this tour if you want it again.', 'tab:profile');
+  add('messages', 'Messages', 'Every conversation you\'re in, in one list (groups, class, team and Volunteer chats, Ask the Teacher and Ask the School), with a red number for how many have something new.', 'messages');
   add('bell', 'Notifications', 'Everything the school sends you lands here; the red number is how many are new.', 'bell');
   add('done', "You're all set", 'Take the tour again any time from Profile.', null);
   return steps;

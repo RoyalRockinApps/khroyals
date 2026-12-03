@@ -20,6 +20,7 @@ import { GOLD, NAVY } from '../../../src/sports/ui';
 import { confirmThen, stamp } from '../../../src/sports/team/parts';
 import { oops } from '../../../src/study/ui';
 import { Button, C, Card, CONTENT_MAX, Loading, P, s } from '../../../src/ui';
+import { NewMessages, useChatStatus } from '../../../src/comms/ChatMute';
 
 type Loaded = { board: Board; items: BoardItem[]; posts: BoardPost[]; chat: BoardChatMessage[]; photos: { id: string; thumb: string }[] | null };
 
@@ -47,6 +48,7 @@ export default function BoardScreen() {
     } catch (e) { setError(errorText(e)); }
   }, [id]);
   useFocusEffect(useCallback(() => { load(); return subscribeBoard(id, load); }, [id, load]));
+  const [chatState] = useChatStatus('board', data?.board.chat ? id : undefined, false, data?.chat[data.chat.length - 1]?.id);
   // From an announcement's notification: down to the announcements once they're in.
   useEffect(() => {
     if (show !== 'news' || !data || shown.current) return;
@@ -138,6 +140,7 @@ export default function BoardScreen() {
             <View style={[s.row, { gap: 6, borderTopWidth: 1, borderColor: C.line, paddingTop: 10 }]}>
               <Ionicons name="lock-closed" size={13} color={C.muted} />
               <Text style={{ flex: 1, color: C.muted, fontSize: 13 }}>Just the class's parents and {teacherLabel ?? 'its teacher'}</Text>
+              <NewMessages n={chatState?.member ? chatState.unread : 0} />
               <Text style={{ color: C.primary, fontWeight: '800' }}>Open ›</Text>
             </View>
           </Pressable>

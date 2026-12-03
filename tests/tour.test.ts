@@ -69,7 +69,7 @@ test('each step is for the people who have that thing', () => {
   assert.ok(!family.includes('boards') && !sub.includes('boards'), 'Family accounts and subs have no boards');
   assert.ok(parent.includes('boards') && student.includes('boards'));
   for (const v of [parent, student, teacher, admin, family, sub]) {
-    for (const id of ['home', 'planner', 'share', 'profile', 'bell']) assert.ok(v.includes(id), id);
+    for (const id of ['home', 'planner', 'share', 'profile', 'messages', 'bell']) assert.ok(v.includes(id), id);
   }
 });
 
@@ -92,7 +92,7 @@ test("the tab bar's slots match the tabs' order", () => {
 
 test('every target the tour points at is marked on screen', () => {
   const src = ['app/(tabs)/_layout.tsx', 'app/(tabs)/apps.tsx', 'src/schoolForms/MainFolder.tsx'].map((f) => readFileSync(f, 'utf8')).join('\n');
-  for (const id of ['home', 'switch', 'admin', 'folder', 'bell', 'tabbar']) {
+  for (const id of ['home', 'switch', 'admin', 'folder', 'messages', 'bell', 'tabbar']) {
     assert.ok(src.includes(`registerTourTarget('${id}'`) || src.includes(`TourSpot id="${id}"`), id);
   }
   assert.ok(src.includes('TourSpot id={`tile:${a.label}`}'), 'each tile');

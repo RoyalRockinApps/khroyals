@@ -10,7 +10,8 @@ import {
 import { CHAT_STRIPE, ChatComposer, PlusButton } from '../../../src/comms/ChatBubbles';
 import { GroupChat, QUICK_REACTIONS } from '../../../src/comms/GroupChat';
 import { MenuSheet, type MenuItem } from '../../../src/comms/MenuSheet';
-import { MUTE_CHOICES, isMuted, muteLabel } from '../../../src/comms/mute';
+import { MuteSheet, useMarkRead } from '../../../src/comms/ChatMute';
+import { isMuted, muteLabel } from '../../../src/comms/mute';
 import { PollSheet } from '../../../src/comms/PollSheet';
 import { MODE_LABELS } from '../../../src/comms/presets';
 import type { Comment, Post } from '../../../src/comms/types';
@@ -192,6 +193,8 @@ export default function GroupScreen() {
     setFollows((f) => { const n = new Set(f); if (on) n.add(postId); else n.delete(postId); return n; });
     setPostFollow(postId, on).catch((e) => { Alert.alert('Not allowed', e.message); reload(); });
   };
+  // Open, it's read (for Messages), again as new posts come in.
+  useMarkRead('group', id, view?.posts.reduce<string | null>((at, p) => (!at || p.createdAt > at ? p.createdAt : at), null));
   if (!view) return <Loading />;
 
   const { group, abilities, posts } = view;
@@ -290,13 +293,7 @@ export default function GroupScreen() {
           note={composer.needsApproval ? 'A moderator reviews it before it appears.' : undefined} />
       )}
       {sheet === 'mute' && (
-        <MenuSheet title={muted ? muteLabel(view.pushMutedUntil) ?? 'Muted' : `Mute ${group.name}?`}
-          note={muted
-            ? 'Its new messages and replies aren\'t reaching your phone. They still show here and under the bell.'
-            : 'Its new messages and replies won\'t reach your phone. They still show here and under the bell.'}
-          items={muted
-            ? [{ icon: 'notifications-outline', label: 'Unmute', run: () => mute(0) }]
-            : MUTE_CHOICES.map((c) => ({ icon: 'notifications-off-outline' as const, label: c.label, run: () => mute(c.minutes) }))}
+        <MuteSheet name={group.name} until={view.pushMutedUntil} about="Its new messages and replies" onMute={mute}
           onClose={() => setSheet(null)} />
       )}
     </KeyboardAvoidingView>

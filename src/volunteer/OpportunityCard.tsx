@@ -16,6 +16,7 @@ import { countLabel, isPast, nameOf, whenLabel } from './format';
 import { inviteSummary } from './invites';
 import { GREEN, OpportunityBanner, SpotsBar } from './parts';
 import { slotsProgress } from './slots';
+import { NewMessages } from '../comms/ChatMute';
 
 /** How many said yes (or how much is pledged), out of how many, and whether it's full. */
 export function progress(o: Opportunity, signups: Signup[]) {
@@ -25,8 +26,10 @@ export function progress(o: Opportunity, signups: Signup[]) {
   return { n, goal, full: !!goal && n >= goal, left: items ? stillNeeded(n, o.quantity ?? 0) : spotsLeft(n, o.spots) };
 }
 
-export function OpportunityCard({ o, signups, me, event, invites = [], slots }: {
+export function OpportunityCard({ o, signups, me, event, invites = [], slots, newMessages = 0 }: {
   o: Opportunity; signups: Signup[]; me: Person; event?: string; invites?: VolunteerInvite[]; slots?: Opportunity[];
+  /** New messages in its chat (all its time slots'). */
+  newMessages?: number;
 }) {
   const items = o.kind === 'items';
   const times = slots && slots.length > 1 ? slots : null;
@@ -52,6 +55,7 @@ export function OpportunityCard({ o, signups, me, event, invites = [], slots }: 
           </View>
         )}
         <Text style={{ fontSize: 18, fontWeight: '800', color: C.ink }}>{o.title}</Text>
+        <NewMessages n={newMessages} />
         <P muted>{whenLabel(o)}{o.location ? ` · ${o.location}` : ''}</P>
         {!!times && (
           <View style={[s.row, { gap: 5 }]}>

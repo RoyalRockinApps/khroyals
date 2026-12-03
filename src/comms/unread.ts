@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { hasSignIn, live, onAuthChange, subscribeNotifications, unreadNotificationCount } from '../api/connect';
+import { clearMessages, refreshMessages } from './messages';
 
 let count = 0;
 let asked = 0;   // the newest request wins
@@ -19,8 +20,9 @@ function set(n: number) {
   listeners.forEach((l) => l(n));
 }
 
-/** Ask the server for the count again. */
+/** Ask the server for the count again (and Messages' list: what changes one often changes the other). */
 export function refreshUnread() {
+  refreshMessages();
   if (!live) return;
   const mine = ++asked;
   hasSignIn().then((signedIn) => (signedIn ? unreadNotificationCount() : 0))
@@ -39,6 +41,7 @@ function start() {
   const offAuth = onAuthChange(() => {
     // A new channel, so realtime sends the rows the person now signed in may see.
     offRealtime(); offRealtime = subscribeNotifications(refreshUnread);
+    clearMessages();   // never the last person's conversations, even for a moment
     refreshUnread();
   });
   const foreground = AppState.addEventListener('change', (s) => { if (s === 'active') refreshUnread(); });

@@ -32,6 +32,7 @@ import { Board } from '../../src/sports/team/Board';
 import { Roster } from '../../src/sports/team/Roster';
 import { TabBar, isTab, type TabKey } from '../../src/sports/team/TabBar';
 import { TeamChat } from '../../src/sports/team/TeamChat';
+import { useChatStatus } from '../../src/comms/ChatMute';
 import { TeamPhotos } from '../../src/sports/team/TeamPhotos';
 import { useTeamFeed } from '../../src/sports/team/useTeamFeed';
 import { EventRow, GOLD, GOLD_LIGHT, NAVY, StarButton, Tag } from '../../src/sports/ui';
@@ -93,7 +94,7 @@ export default function SportPage() {
 
   // Who's on the team decides the Board, Roster and Chat (demo builds, without the server, show them all).
   const team = live ? teamAccess(sport, access, me, regs, kids) : { leader: !!sport && canManageSport(sport, access, me), onTeam: true, inChat: true };
-  const feed = useTeamFeed(id, team.onTeam, team.inChat, me?.id ?? null);
+  const feed = useTeamFeed(id, team.onTeam, team.inChat);
   const approved = !!me && !me.pending;
   const tabs: TabKey[] = ['home', 'schedule', ...(team.onTeam ? ['board', 'roster'] as const : []),
     // The photo gallery is for approved accounts, never substitutes.
@@ -101,7 +102,9 @@ export default function SportPage() {
   const want = picked && picked.for === asked ? picked.tab : isTab(asked) ? asked : 'home';
   const tab: TabKey = tabs.includes(want) ? want : 'home';
   const chatOpen = tab === 'chat';
-  useEffect(() => { if (chatOpen) feed.markSeen(); }, [chatOpen, feed.markSeen]);
+  // What's new in the parent chat (for the people in it): reading the Chat tab marks it read.
+  const [chat, setChat] = useChatStatus('team', team.inChat ? id : undefined, chatOpen, feed.chat[feed.chat.length - 1]?.id);
+  const unread = chat?.member ? chat.unread : 0;
   // The chat opens at its newest messages, beside the box to write one.
   useEffect(() => {
     if (!chatOpen) return;
@@ -173,7 +176,7 @@ export default function SportPage() {
           {teamPhoto.busy && <Text style={{ color: GOLD_LIGHT, fontWeight: '700' }}>Uploading the team photo…</Text>}
         </View>
 
-        <TabBar tabs={tabs} value={tab} onChange={go} dot={feed.unread > 0 && !chatOpen ? 'chat' : null} />
+        <TabBar tabs={tabs} value={tab} onChange={go} dot={unread > 0 && !chatOpen ? 'chat' : null} />
 
         <View style={{ gap: 12 }}>
           {tab === 'home' && (
@@ -181,8 +184,8 @@ export default function SportPage() {
               {pending > 0 && (
                 <Nudge icon="person-add" color="#B45309" text={`${pending} sign-up${pending === 1 ? '' : 's'} waiting for you`} onPress={() => go('roster')} />
               )}
-              {team.inChat && feed.unread > 0 && (
-                <Nudge icon="chatbubbles" color={C.primary} text={`${feed.unread} new message${feed.unread === 1 ? '' : 's'} in the parent chat`} onPress={() => go('chat')} />
+              {team.inChat && unread > 0 && (
+                <Nudge icon="chatbubbles" color={C.primary} text={`${unread} new message${unread === 1 ? '' : 's'} in the parent chat`} onPress={() => go('chat')} />
               )}
 
               <Label title="Next up" />
@@ -244,7 +247,7 @@ export default function SportPage() {
           {tab === 'photos' && <TeamPhotos sportId={sport.id} name={sport.name} leader={manage} leaders={leaderWord} />}
           {tab === 'chat' && (
             <TeamChat sportId={sport.id} messages={feed.chat} meId={me?.id ?? null} leaderIds={sport.coachIds} leader={manage}
-              title={category.leader} leaders={leaderWord} onChange={feed.reload} />
+              title={category.leader} leaders={leaderWord} onChange={feed.reload} status={chat} onStatus={setChat} />
           )}
         </View>
       </ScrollView>

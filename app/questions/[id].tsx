@@ -12,6 +12,7 @@ import {
 } from '../../src/api/connect';
 import { age, ageColor, askerStatus, GREEN, nameOf, waiting, when } from '../../src/questions/format';
 import { QuestionsGate } from '../../src/questions/QuestionsGate';
+import { useMarkRead } from '../../src/comms/ChatMute';
 import { C, Card, Chip, Loading, P, ask, s } from '../../src/ui';
 import { SCHOOL } from '../../src/school';
 
@@ -46,6 +47,9 @@ function Detail({ id, me }: { id: string; me: Person }) {
     setBusy(true);
     fn().then(() => { after?.(); return load(); }).catch((e) => Alert.alert('Ask the School', e.message)).finally(() => setBusy(false));
   };
+
+  // Open, it's read (for Messages), again as new messages come in.
+  useMarkRead('question', data?.question ? id : undefined, data?.messages[data.messages.length - 1]?.id);
 
   if (!data) return <Loading />;
   const q = data.question;

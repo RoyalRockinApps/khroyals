@@ -111,6 +111,28 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   their own look. Group Chat keeps everything a post card has (reactions, polls, replies, follow, stats, moderating) behind a long press;
   more to send than text (Create a poll, `src/comms/PollSheet.tsx`) goes behind the + on the message box's left
   (`ChatComposer`'s `onMore`, a `MenuSheet`), never as links under the box.
+- **Chat notifications** (`chat_marks`; `src/api/chats.ts`, `src/comms/ChatMute.tsx`): a new message in a class, team or
+  Volunteer chat tells the people in it (`app.chat_people`: a class's teacher, the board's staff editors and its parents; a
+  team's coaches and parents; an opportunity's leader and the people who said yes; never everyone who may look in, like
+  directors), from the send functions through `app.chat_notify` (`data.chat` + `data.chatId`), never a trigger, since sample
+  data writes messages directly. They buzz the phone and open the chat, but stay off the bell page and its count
+  (`my_notifications` leaves out `data.chatId`): Messages counts them. While someone hasn't opened the chat or that
+  notification, a message within an hour of the last updates it ("3 new messages · …") instead of pushing again. Opening a
+  chat marks it read and its notifications opened (`chat_read`, `useChatStatus`), and while it's on screen its pushes don't
+  pop up (`src/comms/openChat.ts`); the "new" counts on the way in are `chat_status` / `my_chat_unread`. The bell beside a
+  chat's note mutes it on their phone like a group (`chat_mute`, `app.wants_push`); Volunteer chats also follow the
+  Volunteering switch. A new chat gets the same: a kind in `chat_marks`, `app.chat_people`, `app.reads_chat` and
+  `app.chat_unread`, and `notificationHref`.
+- **Messages** (`app/messages`, the chat icon beside every tab's bell; `my_conversations`; `src/comms/messages.ts` keeps the
+  list, `src/comms/conversations.ts` its links and labels): every conversation a person is in, newest first with what's
+  new: their groups (not hidden or archived), the class, team and Volunteer chats (`app.in_chat`, the yes/no of
+  `app.chat_people`), Ask the Teacher (`teacher`: the student and the teacher, never the student's parents; `parents`: a
+  child's parents and a teacher, never the child or Family accounts) and Ask the School (the asker and whoever it's given
+  to, not every router). The last 90 days; the last 30 count as new. Groups and questions have read marks in `chat_marks`
+  too (`useMarkRead` on their screens); Ask the Teacher keeps its own. Group previews come from published posts only and
+  name the post's author, never through `app.anonymous_authors`. The icon's count is conversations with something new,
+  leaving out muted ones. A new kind of conversation goes in `my_conversations`, `ConversationKind` and
+  `conversationHref` (`tests/messages.test.ts` compares).
 - **Bulletin boards** (the Boards tab, once Connect; `app/(tabs)/connect.tsx` keeps the `/connect` route because sign-in
   links go there; `boards`, `board_items`, `board_posts`, `board_chat_messages`, `board_editors`, `academies`): a board per
   teacher (made for every `school_role = 'teacher'`, trigger `board_for_teacher`) and per academy (a school's academies are
@@ -544,15 +566,15 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   left. Use `splitPast` with
   `isPastDay` / `isPastTime` from `src/calendar/past.ts`, which go by the school's date
   (Central time), not UTC.
-- **Every notification must reach the bell page.** The school's are rows in
-  `public.notifications` (`app.notify_user()` for one person). Ones the phone shows
+- **Every notification must reach the bell page** (except chat messages, `data.chatId`, which go to Messages instead).
+  The school's are rows in `public.notifications` (`app.notify_user()` for one person). Ones the phone shows
   by itself must use `notifyLocal()` (`src/comms/localInbox.ts`), never
   `scheduleNotificationAsync` directly (`tests/inbox.test.ts` checks). Add tap
   targets to `notificationHref()` in `src/comms/inbox.ts`. `notify_user` marks the person
   acting as the sender, and nobody is shown their own notification, so one meant for the
   person acting (a free ticket order) is inserted with no sender. The last DB test checks
   every notification the tests send (`supabase/tests/notification_log.sql`): each sender is
-  exercised, reaches someone's bell and phone, and opens something (or is listed as tell-only).
+  exercised, reaches someone's bell (or Messages) and phone, and opens something (or is listed as tell-only).
   The bell's red count (`my_unread_count`, `src/comms/unread.ts`) is the unopened ones on the
   bell page, kept live by realtime; opening the bell page clears it.
 - **Announcements** (`announcements`, `announcement_views`; the Announcements app, `app/announcements`, a Staff-view tile for

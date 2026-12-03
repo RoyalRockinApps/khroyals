@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { RUN_MINUTES, chatRows, dayLabel, oldestFirst } from '../src/comms/chatRuns';
+import { notificationHref } from '../src/comms/inbox';
+import { aboutOpenChat, setOpenChat } from '../src/comms/openChat';
 
 const at = (day: number, h: number, min: number, month = 11, year = 2026) => new Date(year, month, day, h, min).toISOString();
 const msg = (id: string, authorId: string | null, createdAt: string) => ({ id, authorId, createdAt });
@@ -64,4 +66,38 @@ test('every chat has the gold stripe between its messages and its typing area', 
   const chats = ['app/group/[id]/index.tsx', 'src/comms/GroupChat.tsx', 'app/volunteer/[id].tsx', 'app/board/[id]/chat.tsx',
     'src/sports/team/TeamChat.tsx'];
   for (const file of chats) assert.match(readFileSync(file, 'utf8'), /CHAT_STRIPE/, `${file} has the gold stripe`);
+});
+
+test("a chat's notification opens the chat itself, not the board, activity or opportunity around it", () => {
+  assert.equal(notificationHref({ chat: 'board', chatId: 'b1' }), '/board/b1/chat');
+  assert.equal(notificationHref({ chat: 'team', chatId: 's1' }), '/activities/s1?tab=chat');
+  assert.equal(notificationHref({ chat: 'volunteer', chatId: 'o1' }), '/volunteer/o1?chat=1');
+});
+
+test('the class, team and Volunteer chats mark what you read and have the mute bell for the people in them', () => {
+  for (const file of ['app/board/[id]/chat.tsx', 'app/activities/[id].tsx', 'app/volunteer/[id].tsx']) {
+    assert.match(readFileSync(file, 'utf8'), /useChatStatus\('(board|team|volunteer)'/, `${file} marks the chat read`);
+  }
+  for (const file of ['app/board/[id]/chat.tsx', 'src/sports/team/TeamChat.tsx', 'app/volunteer/[id].tsx']) {
+    assert.match(readFileSync(file, 'utf8'), /<ChatMuteButton\b/, `${file} has the mute bell`);
+  }
+  const migration = readFileSync('supabase/migrations/20261203000099_chat_notifications.sql', 'utf8');
+  for (const send of ['board_chat_send', 'sport_chat_send', 'volunteer_send']) {
+    assert.match(migration, new RegExp(`function public\\.${send}[\\s\\S]*?perform app\\.chat_notify\\(`), `${send} tells the chat`);
+  }
+});
+
+test("a push about the chat on screen stays quiet; any other still pops up", () => {
+  const leave = setOpenChat('board', 'b1');
+  assert.equal(aboutOpenChat({ chat: 'board', chatId: 'b1' }), true);
+  assert.equal(aboutOpenChat({ chat: 'board', chatId: 'b2' }), false, 'another class chat');
+  assert.equal(aboutOpenChat({ chat: 'team', chatId: 'b1' }), false, 'another kind of chat');
+  assert.equal(aboutOpenChat({ groupId: 'b1' }), false, 'not a chat');
+  assert.equal(aboutOpenChat(undefined), false);
+  const other = setOpenChat('team', 't1');
+  leave();   // leaving the first doesn't close the one opened since
+  assert.equal(aboutOpenChat({ chat: 'team', chatId: 't1' }), true);
+  other();
+  assert.equal(aboutOpenChat({ chat: 'team', chatId: 't1' }), false, 'left: it pops up again');
+  assert.match(readFileSync('src/comms/push.ts', 'utf8'), /aboutOpenChat\(n\.request\.content\.data\)/, 'the push handler asks');
 });

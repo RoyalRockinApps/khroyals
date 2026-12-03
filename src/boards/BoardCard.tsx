@@ -7,10 +7,11 @@ import { NAVY } from '../sports/ui';
 import { C, FONT_STYLE } from '../ui';
 import { Pushpin, backgroundOf, borderOf } from './Corkboard';
 import { PAPERS, PINS, boardHeading, idHash } from './decor';
+import { NewMessages } from '../comms/ChatMute';
 
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
-export function BoardCard({ board, big }: { board: Board; big?: boolean }) {
+export function BoardCard({ board, big, newMessages = 0 }: { board: Board; big?: boolean; newMessages?: number }) {
   const { title, byline } = boardHeading(board);
   const bg = backgroundOf(board.background);
   const trim = borderOf(board.border);
@@ -42,6 +43,7 @@ export function BoardCard({ board, big }: { board: Board; big?: boolean }) {
             {!!byline && <Text numberOfLines={1} style={{ fontSize: 13, color: '#5B6577', fontStyle: 'italic' }}>{byline}</Text>}
           </View>
           {!!what && <Text numberOfLines={1} style={{ color: ink, fontWeight: '700', fontSize: 13 }}>{what}</Text>}
+          <NewMessages n={newMessages} />
         </View>
         {/* A few little notes, like the real thing. */}
         <View style={{ width: 54, height: 54 }} accessible={false}>

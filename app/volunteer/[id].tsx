@@ -26,6 +26,7 @@ import {
 } from '../../src/api/connect';
 import { schoolToday } from '../../src/calendar/past';
 import { CHAT_STRIPE, ChatBubbles, ChatComposer } from '../../src/comms/ChatBubbles';
+import { ChatMuteButton, useChatStatus } from '../../src/comms/ChatMute';
 import { GOLD, NAVY } from '../../src/sports/ui';
 import { MyCheckIn, RollCall } from '../../src/volunteer/CheckIn';
 import { Cheer } from '../../src/volunteer/Cheer';
@@ -39,14 +40,14 @@ import { VolunteerGate } from '../../src/volunteer/VolunteerGate';
 import { Button, C, Card, Chip, Field, H, Loading, P, s, ask, useBottomInset } from '../../src/ui';
 
 export default function OpportunityScreen() {
-  const { id, invite } = useLocalSearchParams<{ id: string; invite?: string }>();
-  return <VolunteerGate title="Volunteer">{(me) => <Detail id={id} me={me} startPicking={invite === '1'} />}</VolunteerGate>;
+  const { id, invite, chat } = useLocalSearchParams<{ id: string; invite?: string; chat?: string }>();
+  return <VolunteerGate title="Volunteer">{(me) => <Detail id={id} me={me} startPicking={invite === '1'} toChat={chat === '1'} />}</VolunteerGate>;
 }
 
 /** Back to the Volunteer list (after denying an invite-only one, or deleting a draft, there's nothing left to see). */
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/volunteer'));
 
-function Detail({ id, me, startPicking }: { id: string; me: Person; startPicking: boolean }) {
+function Detail({ id, me, startPicking, toChat }: { id: string; me: Person; startPicking: boolean; toChat: boolean }) {
   const [data, setData] = useState<{
     opportunity: Opportunity | null; signups: Signup[]; messages: VolunteerMessage[]; attendance: VolunteerAttendance[]; invites: VolunteerInvite[];
     events: VolunteerEvent[]; slots: Opportunity[]; slotSignups: Signup[];
@@ -67,6 +68,16 @@ function Detail({ id, me, startPicking }: { id: string; me: Person; startPicking
     .catch(() => setData({ opportunity: null, signups: [], messages: [], attendance: [], invites: [], events: [], slots: [], slotSignups: [] })), [id]);
   useFocusEffect(useCallback(() => { load(); return subscribeVolunteer(load); }, [load]));
   useEffect(() => { myAccess().then((a) => setOffice(!!a?.permissions.includes('groups.manage'))).catch(() => {}); }, []);
+  // Its chat is on this page, so opening it reads the chat (for its leader and the people who said yes).
+  const chatMember = !!data?.opportunity && (data.opportunity.leadId === me.id || data.signups.some((x) => x.userId === me.id));
+  const [chat, setChat] = useChatStatus('volunteer', chatMember ? id : undefined, true, data?.messages[data.messages.length - 1]?.id);
+  // From a chat notification: down to the chat once it's in.
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (!toChat || !data || jumped.current) return;
+    jumped.current = true;
+    setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 300);
+  }, [toChat, data]);
 
   const act = (fn: () => Promise<unknown>, after?: () => void) => {
     setBusy(true);
@@ -336,7 +347,10 @@ function Detail({ id, me, startPicking }: { id: string; me: Person; startPicking
           </Pressable>
         )}
 
-        <View style={{ marginTop: 8 }}><SectionTitle icon="chatbubbles-outline" title="Chat" /></View>
+        <View style={{ marginTop: 8 }}>
+          <SectionTitle icon="chatbubbles-outline" title="Chat"
+            right={inChat ? <ChatMuteButton kind="volunteer" id={o.id} status={chat} onChange={setChat} /> : undefined} />
+        </View>
         {!inChat ? (
           <Card><P muted>{items ? 'Pledge' : 'Say Yes!'} to join the conversation with the other {items ? 'people bringing items' : 'volunteers'} and {nameOf(o.leadId)}.</P></Card>
         ) : (

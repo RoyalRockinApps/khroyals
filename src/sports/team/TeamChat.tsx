@@ -6,14 +6,17 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { deleteSportChat, getUser, sendSportChat, type SportChatMessage } from '../../api/connect';
+import { deleteSportChat, getUser, sendSportChat, type ChatStatus, type SportChatMessage } from '../../api/connect';
 import { CHAT_STRIPE, ChatBubbles, ChatComposer } from '../../comms/ChatBubbles';
+import { ChatMuteButton } from '../../comms/ChatMute';
 import { C, P, s } from '../../ui';
 import { confirmThen, fail, nameOf } from './parts';
 
 /** `title` is what one leader is called ("Coach"), `leaders` all of them ("coaches"). */
-export function TeamChat({ sportId, messages, meId, leaderIds, leader, title, leaders, onChange }: {
+export function TeamChat({ sportId, messages, meId, leaderIds, leader, title, leaders, onChange, status, onStatus }: {
   sportId: string; messages: SportChatMessage[]; meId: string | null; leaderIds: string[]; leader: boolean; title: string; leaders: string; onChange: () => void;
+  /** Its read mark and mute (the activity page keeps it, for the Chat tab's dot). */
+  status: ChatStatus | null; onStatus: (status: ChatStatus) => void;
 }) {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -31,6 +34,7 @@ export function TeamChat({ sportId, messages, meId, leaderIds, leader, title, le
       <View style={[s.row, { gap: 8, alignItems: 'flex-start' }]}>
         <Ionicons name="lock-closed" size={14} color={C.muted} style={{ marginTop: 3 }} />
         <View style={{ flex: 1 }}><P muted>{`For the team's parents and its ${leaders}. Students don't see it.`}</P></View>
+        <ChatMuteButton kind="team" id={sportId} status={status} onChange={onStatus} />
       </View>
       <ChatBubbles messages={messages} empty="No messages yet. Say hello, or ask about rides to the next game." meId={meId}
         name={(m) => nameOf(m.authorId)} person={(m) => getUser(m.authorId)}

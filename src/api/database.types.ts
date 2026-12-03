@@ -1420,6 +1420,38 @@ export type Database = {
           },
         ]
       }
+      chat_marks: {
+        Row: {
+          chat_id: string
+          kind: string
+          push_muted_until: string | null
+          read_at: string | null
+          user_id: string
+        }
+        Insert: {
+          chat_id: string
+          kind: string
+          push_muted_until?: string | null
+          read_at?: string | null
+          user_id: string
+        }
+        Update: {
+          chat_id?: string
+          kind?: string
+          push_muted_until?: string | null
+          read_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_marks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       college_dates: {
         Row: {
           created_at: string
@@ -3716,6 +3748,22 @@ export type Database = {
       board_unpin: { Args: { p_item: string }; Returns: string }
       board_view: { Args: { p_board: string }; Returns: Json }
       my_boards: { Args: never; Returns: Json }
+      my_chat_unread: { Args: never; Returns: { chat_id: string; kind: string; unread: number }[] }
+      my_conversations: {
+        Args: { p_limit?: number }
+        Returns: {
+          about: string | null
+          icon: string | null
+          id: string
+          kind: string
+          last_at: string
+          last_author: string | null
+          last_body: string | null
+          muted: boolean
+          title: string | null
+          unread: number
+        }[]
+      }
       absence_cancel: { Args: { p_id: string }; Returns: undefined }
       absence_list: {
         Args: { p_days?: number; p_from?: string }
@@ -4136,6 +4184,9 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      chat_mute: { Args: { p_chat: string; p_kind: string; p_minutes?: number }; Returns: string | null }
+      chat_read: { Args: { p_chat: string; p_kind: string }; Returns: undefined }
+      chat_status: { Args: { p_chat: string; p_kind: string }; Returns: Json }
       checkin_students: { Args: { p_query?: string }; Returns: Json }
       checkin_today: { Args: never; Returns: Json }
       checkout_event_options: { Args: never; Returns: Json }

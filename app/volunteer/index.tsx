@@ -30,6 +30,7 @@ import { bySlots, slotsProgress } from '../../src/volunteer/slots';
 import { VolunteerGate } from '../../src/volunteer/VolunteerGate';
 import { ManageButton } from '../../src/ManageButton';
 import { Button, C, Card, Chip, Loading, P, ask, s } from '../../src/ui';
+import { useChatUnread } from '../../src/comms/ChatMute';
 
 type Tab = 'open' | 'mine' | 'leading';
 type Kind = 'all' | Opportunity['kind'];
@@ -54,6 +55,7 @@ function Opportunities({ me }: { me: Person }) {
   const load = useCallback(() => listVolunteer().then(setData)
     .catch(() => setData({ opportunities: [], signups: [], events: [], attendance: [], invites: [] })), []);
   useFocusEffect(useCallback(() => { load(); return subscribeVolunteer(load); }, [load]));
+  const newIn = useChatUnread();   // its chats' new messages
   useEffect(() => { myAccess().then((a) => setDirector(!!a?.isDirector)).catch(() => {}); }, []);
   if (!data) return <Loading />;
 
@@ -157,7 +159,8 @@ function Opportunities({ me }: { me: Person }) {
         </View>}
       ListEmptyComponent={events.length ? null : <Card><P muted>{empty[tab]}</P></Card>}
       renderItem={({ item: g }) => (
-        <OpportunityCard o={g.o} slots={g.slots} signups={inGroup(data.signups, g)} me={me} event={eventOf(g.o)?.title} invites={inGroup(data.invites, g)} />
+        <OpportunityCard o={g.o} slots={g.slots} signups={inGroup(data.signups, g)} me={me} event={eventOf(g.o)?.title} invites={inGroup(data.invites, g)}
+          newMessages={g.slots.reduce((n, x) => n + newIn('volunteer', x.id), 0)} />
       )}
       ListFooterComponentStyle={{ gap: 12 }}
       ListFooterComponent={<>

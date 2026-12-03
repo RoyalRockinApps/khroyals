@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Tabs, router } from 'expo-router';
+import { Tabs, router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { bottomArc } from '../../src/arcText';
 import { useUnreadCount } from '../../src/comms/unread';
+import { loadMessages, useNewConversations } from '../../src/comms/messages';
 import { setHomeButton, watchHomeButton } from '../../src/homeShield';
 import { headerDate } from '../../src/info/today';
 import { edgeLayout, TabBarEdge } from '../../src/ScreenEdge';
@@ -53,6 +54,25 @@ function AppsTabButton({ onPress, 'aria-selected': selected }: { onPress?: (e: a
   );
 }
 
+/** Round chat button in the top bar, beside the bell; opens Messages. A red count shows how many conversations have something new. */
+function MessagesButton() {
+  const fresh = useNewConversations();
+  return (
+    <TourSpot id="messages" style={{ marginRight: 10 }}>
+      <Pressable onPress={() => router.push('/messages')} hitSlop={8}
+        accessibilityRole="button" accessibilityLabel={fresh ? `Messages, ${fresh} with new messages` : 'Messages'}
+        style={({ pressed }) => [hs.bell, pressed && { opacity: 0.6 }]}>
+        <Ionicons name={fresh ? 'chatbubbles' : 'chatbubbles-outline'} size={20} color="#fff" />
+        {fresh > 0 && (
+          <View style={hs.badge} pointerEvents="none">
+            <Text style={hs.badgeText} accessible={false}>{fresh > 9 ? '9+' : fresh}</Text>
+          </View>
+        )}
+      </Pressable>
+    </TourSpot>
+  );
+}
+
 /** Round bell in the top bar; opens the signed-in person's notifications. A red count shows how many are new. */
 function NotificationsButton() {
   const unread = useUnreadCount();
@@ -78,12 +98,19 @@ const TabBarBackground = () => (
   <TourSpot id="tabbar" style={StyleSheet.absoluteFill}><TabBarEdge /></TourSpot>
 );
 
+/** The top bar's right side: Messages, then the bell. */
+const HeaderButtons = () => (
+  <View style={{ flexDirection: 'row', alignItems: 'center' }}><MessagesButton /><NotificationsButton /></View>
+);
+
 export default function TabsLayout() {
+  // Back from a chat, a thread or a question: what's new in Messages may have changed.
+  useFocusEffect(useCallback(() => { loadMessages(); }, []));
   return (
     <Tabs screenOptions={{
       headerStyle: { backgroundColor: C.primary }, headerTintColor: '#fff', headerTitleStyle: { ...FONT_STYLE.title, fontSize: 20 },
       headerTitleAlign: 'left',
-      headerRight: () => <NotificationsButton />,
+      headerRight: () => <HeaderButtons />,
       tabBarActiveTintColor: C.primary,
       tabBarBackground: TabBarBackground,
       // The page color around the centered content column on iPads and tablets.

@@ -20,11 +20,16 @@ import { handleCarlineResponse } from '../carline/autoCheckIn';
 import { setUpChannels } from '../alerts/loudness';
 import { notificationHref } from './inbox';
 import { clearLocalNotifications } from './localInbox';
+import { aboutOpenChat } from './openChat';
 import appJson from '@school/app.json';
 import { SCHOOL } from '../school';
 
+// A push about the chat the person is reading stays quiet: the message is already on their screen.
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+  handleNotification: async (n) => {
+    const show = !aboutOpenChat(n.request.content.data);
+    return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
+  },
 });
 
 let token: string | null = null;

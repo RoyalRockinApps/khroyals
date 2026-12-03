@@ -21,6 +21,7 @@ import { GroupsSection, type GroupLists } from '../../src/comms/GroupsSection';
 import { SignIn } from '../../src/comms/SignIn';
 import { Button, C, Card, Input, Loading, P, s } from '../../src/ui';
 import { SCHOOL } from '../../src/school';
+import { useChatUnread } from '../../src/comms/ChatMute';
 
 /** Demo-data mode: view the app as any demo person to check permissions. */
 const TEST_USERS = ['u-admin', 'u-eng', 'u-vbcoach', 'u-s01', 'u-s08', 'u-p01'];
@@ -59,6 +60,7 @@ export default function Boards() {
 
   useEffect(() => onAuthChange(load), [load]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  const newIn = useChatUnread();   // the class chats' new messages
 
   if (!ready) return <Loading />;
   if (live && !person) return <SignIn onDone={load} />;
@@ -128,10 +130,10 @@ export default function Boards() {
       {!isFamily(person) && !isSubstitute(person) && (
         <>
           {own.length > 0 && <Heading icon="create" text={own.length === 1 ? 'YOUR BOARD' : 'YOUR BOARDS'} />}
-          {own.map((b) => <BoardCard key={b.id} board={b} big />)}
+          {own.map((b) => <BoardCard key={b.id} board={b} big newMessages={newIn('board', b.id)} />)}
 
           {family.length > 0 && <Heading icon="pin" text={student ? 'YOUR CLASS BOARDS' : staff ? 'YOUR CHILDREN\'S BOARDS' : 'YOUR FAMILY\'S BOARDS'} />}
-          {family.map((b) => <BoardCard key={b.id} board={b} />)}
+          {family.map((b) => <BoardCard key={b.id} board={b} newMessages={newIn('board', b.id)} />)}
 
           {own.length + family.length + rest.length === 0 && (
             <Card style={{ gap: 6 }}>
@@ -143,7 +145,7 @@ export default function Boards() {
           )}
 
           {academies.length > 0 && <Heading icon="school" text="ACADEMY BOARDS" />}
-          {academies.map((b) => <BoardCard key={b.id} board={b} />)}
+          {academies.map((b) => <BoardCard key={b.id} board={b} newMessages={newIn('board', b.id)} />)}
 
           {rest.some((b) => b.kind === 'teacher') && (
             <>
@@ -154,7 +156,7 @@ export default function Boards() {
                   <Input placeholder="Find a teacher or class" value={search} onChangeText={setSearch} style={{ flex: 1 }} autoCorrect={false} />
                 </View>
               )}
-              {teachers.map((b) => <BoardCard key={b.id} board={b} />)}
+              {teachers.map((b) => <BoardCard key={b.id} board={b} newMessages={newIn('board', b.id)} />)}
               {teachers.length === 0 && <P muted>No teacher's board matches “{search.trim()}”.</P>}
             </>
           )}

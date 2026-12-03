@@ -1,5 +1,5 @@
 /**
- * Profile → Notifications: which notifications reach this person's phone (everything still shows under the bell):
+ * Profile → Notifications: which notifications reach this person's phone (everything still shows under the bell, chat messages in Messages):
  * school announcements, group posts, replies, Marketplace and Volunteering as they apply to them, quiet hours, a level
  * per group (and unmuting a group muted from its bell icon, src/comms/mute.ts), and checking that this phone gets them.
  */
@@ -85,7 +85,7 @@ export default function NotificationSettings() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.pad}>
       {header}
-      <P muted>Choose what reaches your phone. Everything still shows under the bell in the app.</P>
+      <P muted>Choose what reaches your phone. Everything still shows in the app: under the bell, and chat messages in Messages.</P>
       <Card style={{ gap: 10, opacity: busy ? 0.7 : 1 }}>
         <Toggle label="School announcements" hint="News from the school office. Urgent ones (closures, safety) always come through."
           value={settings.pushSchool} onChange={(v) => save({ ...settings, pushSchool: v })} />
@@ -95,7 +95,7 @@ export default function NotificationSettings() {
           onChange={(v) => save({ ...settings, pushReplies: v })} />}
         {adult && <Toggle label="Marketplace" hint="Dibs, offers and sales on your items." value={settings.pushMarketplace}
           onChange={(v) => save({ ...settings, pushMarketplace: v })} />}
-        {(adult || family) && <Toggle label="Volunteering" hint="Sign-ups and changes to opportunities." value={settings.pushVolunteer}
+        {(adult || family) && <Toggle label="Volunteering" hint="Sign-ups, changes and chats for opportunities." value={settings.pushVolunteer}
           onChange={(v) => save({ ...settings, pushVolunteer: v })} />}
       </Card>
 

@@ -5709,6 +5709,272 @@ test('bulletin boards: one for each academy and teacher; its class reads it, its
     delete from storage.objects where bucket_id = 'boards'`);
 });
 
+test('chat notifications: the class, team and Volunteer chats tell the people in them (their phone, not the bell), one at a time while unread; a mute keeps them off the phone', async () => {
+  const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
+  const [rosa, jenId, luis] = [await uid('u-p01'), await uid('u-eng'), await uid('u-p05')];
+  const NOON = `'2026-10-14 12:00 America/Chicago'::timestamptz`;
+  // The person's notifications from the chat (what their phone was sent; the bell page leaves them out).
+  const bell = async (who: string, kind: string, chat: string) => {
+    await asSuper();
+    return (await rows(`select title || ' | ' || body as t from notifications n
+      where app.notification_for(n, ${who.startsWith('u-') ? id(who) : `'${who}'`}) and data->>'chat' = '${kind}' and data->>'chatId' = '${chat}'
+      order by created_at`)).map((n) => n.t as string);
+  };
+  const status = async (who: string, kind: string, chat: string) => { await as(who); return (await one(`select chat_status('${kind}', '${chat}') as s`)).s; };
+  const people = async (kind: string, chat: string) => { await asSuper(); return (await rows(`select x from app.chat_people('${kind}', '${chat}') x`)).map((r) => r.x); };
+  // Whether the person's newest notification from the chat would reach their phone (at noon, clear of quiet hours).
+  const pushes = async (who: string, kind: string, chat: string) => {
+    await asSuper();
+    return (await one(`select app.wants_push(n, '${who}', ${NOON}) as w from notifications n
+      where n.user_id = '${who}' and n.data->>'chat' = '${kind}' and n.data->>'chatId' = '${chat}' order by created_at desc limit 1`)).w;
+  };
+
+  // Earlier tests chatted too: start clean.
+  await asSuper();
+  await db.exec(`delete from notifications where data ? 'chatId'; delete from chat_marks; delete from board_chat_messages`);
+
+  // The class chat is Jennifer (the teacher) and her class's parents: not students, other staff, or admins who can open it.
+  const jen = (await one(`select id from boards where teacher_id = '${jenId}'`)).id;
+  const inClass = await people('board', jen);
+  assert.ok(inClass.includes(rosa) && inClass.includes(jenId));
+  for (const who of ['u-admin', 'u-s01', 'u-sci', 'u-gran', 'u-p07']) assert.ok(!inClass.includes(await uid(who)), who);
+
+  // Rosa writes: Jennifer is told, Rosa isn't, nor the admin.
+  await as('u-p01');
+  await one(`select board_chat_send('${jen}', 'Can I send snacks Friday?')`);
+  assert.equal((await bell('u-eng', 'board', jen)).length, 1);
+  assert.match((await bell('u-eng', 'board', jen))[0], /^💬 Jennifer Taylor · Parent chat \| Ros\w+ R\.: Can I send snacks Friday\?$/);
+  assert.deepEqual(await bell('u-p01', 'board', jen), []);
+  assert.deepEqual(await bell('u-admin', 'board', jen), []);
+  assert.deepEqual(await status('u-eng', 'board', jen), { member: true, unread: 1, mutedUntil: null });
+  assert.equal(await pushes(jenId, 'board', jen), true);
+
+  // A second message while she hasn't opened it is the same bell entry, counted (and not another push).
+  const logged = async () => { await asSuper(); return Number((await one(`select count(*) as n from test_log.notifications`)).n); };
+  const sent = await logged();
+  await as('u-p01');
+  await one(`select board_chat_send('${jen}', 'Or cupcakes?')`);
+  const entry = await bell('u-eng', 'board', jen);
+  assert.equal(entry.length, 1);
+  assert.match(entry[0], /\| 2 new messages · Ros\w+ R\.: Or cupcakes\?$/);
+  assert.equal(await logged(), sent, 'everyone told about the first message had it added to their entry; nothing new was sent');
+  assert.equal((await status('u-eng', 'board', jen)).unread, 2);
+  await as('u-p01');
+  assert.equal((await status('u-p01', 'board', jen)).unread, 0, 'your own messages are read');
+
+  // It isn't on her bell page or in its count: Messages counts it.
+  await as('u-eng');
+  assert.equal((await rows(`select 1 from my_notifications(200) where data ? 'chatId'`)).length, 0, 'not on the bell page');
+  const unopened = (await one(`select my_unread_count() as n`)).n;
+  // Opening the chat reads it (and opens its notification); the next message is a new notification.
+  await one(`select chat_read('board', '${jen}')`);
+  assert.equal((await one(`select my_unread_count() as n`)).n, unopened, 'the bell\'s count never had it');
+  await asSuper();
+  assert.equal((await rows(`select 1 from notification_opens o join notifications n on n.id = o.notification_id
+    where o.user_id = '${jenId}' and n.data->>'chatId' = '${jen}'`)).length, 1);
+  assert.equal((await status('u-eng', 'board', jen)).unread, 0);
+  await as('u-p01');
+  await one(`select board_chat_send('${jen}', 'Thanks!')`);
+  assert.equal((await bell('u-eng', 'board', jen)).length, 2);
+
+  // Jennifer mutes it until she turns it back on: off her phone, still counted in Messages. Only the people in it mute it.
+  await as('u-eng');
+  assert.equal((await one(`select chat_mute('board', '${jen}')::text as u`)).u, 'infinity');
+  assert.equal((await status('u-eng', 'board', jen)).mutedUntil, 'infinity');
+  assert.equal(await pushes(jenId, 'board', jen), false);
+  await rejects(`select chat_mute('board', '${jen}', 99999)`, /how long to mute/);
+  await as('u-admin', true);
+  await rejects(`select chat_mute('board', '${jen}', 60)`, /not in this chat/);
+  await as('u-s01');
+  assert.equal((await one(`select chat_status('board', '${jen}') as s`)).s, null, 'students can\'t open the parents\' chat');
+  await one(`select chat_read('board', '${jen}')`);
+  await asSuper();
+  assert.equal((await rows(`select 1 from chat_marks where user_id = ${id('u-s01')}`)).length, 0, 'nothing to mark');
+  await as('u-eng');
+  assert.equal((await one(`select chat_mute('board', '${jen}', 0)::text as u`)).u, null);
+  assert.equal(await pushes(jenId, 'board', jen), true);
+
+  // The team chat is the coach and the team's parents: not the student, or admins with Activities who don't coach it.
+  await as('u-admin', true);
+  const xc = await one(`select * from sport_save(null, 'Cross Country', '🏃', 'Fall running', 'sports')`);
+  await one(`select sport_set_coach('${xc.id}', ${id('u-vbcoach')}, true)`);
+  await as('u-vbcoach');
+  const season = await one(`select * from season_save(null, '${xc.id}', 'Fall 2026', app.school_today() - 1, app.school_today() + 40,
+    app.school_today() - 1, app.school_today() + 5)`);
+  await as('u-p01');
+  const reg = await one(`select * from sport_register('${season.id}', ${id('u-s01')})`);
+  await as('u-vbcoach');
+  await one(`select * from sport_decide('${reg.id}', true)`);
+  assert.deepEqual((await people('team', xc.id)).sort(), [rosa, await uid('u-vbcoach')].sort().concat(
+    (await rows(`select g.guardian_id from guardians g where g.student_id = ${id('u-s01')} and g.guardian_id <> '${rosa}'
+      and not app.is_family(g.guardian_id)`)).map((r) => r.guardian_id)).sort());
+  await as('u-vbcoach');
+  await one(`select sport_chat_send('${xc.id}', 'Vans leave at 7:15.')`);
+  assert.equal((await bell('u-p01', 'team', xc.id)).length, 1);
+  assert.match((await bell('u-p01', 'team', xc.id))[0], /^🏃 Cross Country · Parent chat \| \w+ \w\.: Vans leave at 7:15\.$/);
+  for (const who of ['u-s01', 'u-admin', 'u-vbcoach']) assert.deepEqual(await bell(who, 'team', xc.id), [], who);
+  assert.equal((await status('u-p01', 'team', xc.id)).unread, 1);
+
+  // The Volunteer chat is its leader and the people who said yes; it follows the Volunteering push setting.
+  await as('u-admin', true);
+  await one(`select admin_set_volunteer_lead(${id('u-p05')}, true)`);
+  await as('u-p05');
+  const opp = await one(`select * from volunteer_post('Carnival tickets', 'Sell tickets at the gate.', app.school_today() + 9, null, '17:00', '19:00', 'Front gate', 3)`);
+  await as('u-p01');
+  await one(`select volunteer_say_yes('${opp.id}')`);
+  await one(`select * from volunteer_send('${opp.id}', 'I can bring change.')`);
+  assert.match((await bell('u-p05', 'volunteer', opp.id))[0], /^💬 Carnival tickets \| Ros\w+ R\.: I can bring change\.$/);
+  assert.deepEqual(await bell('u-p03', 'volunteer', opp.id), []);
+  await as('u-p05');
+  assert.deepEqual((await rows(`select kind, unread from my_chat_unread() where chat_id = '${opp.id}'`)), [{ kind: 'volunteer', unread: 1 }]);
+  await as('u-p01');
+  assert.deepEqual((await rows(`select 1 from my_chat_unread() where chat_id = '${opp.id}'`)), [], 'your own message');
+  await asSuper();
+  await db.exec(`insert into user_settings (user_id, push_volunteer) values ('${luis}', false)
+    on conflict (user_id) do update set push_volunteer = false`);
+  assert.equal(await pushes(luis, 'volunteer', opp.id), false);
+  await db.exec(`update user_settings set push_volunteer = true where user_id = '${luis}'`);
+  assert.equal(await pushes(luis, 'volunteer', opp.id), true);
+
+  // Clients can't write marks; they go with the board, activity or opportunity.
+  await as('u-p01');
+  await rejects(`insert into chat_marks (kind, chat_id, user_id) values ('team', '${xc.id}', '${rosa}')`, /permission denied/);
+  await asSuper();
+  await db.exec(`delete from sports where id = '${xc.id}'; delete from volunteer_opportunities where id = '${opp.id}'; delete from board_chat_messages`);
+  assert.equal((await rows(`select 1 from chat_marks where chat_id in ('${xc.id}', '${opp.id}')`)).length, 0);
+  await db.exec(`delete from chat_marks`);
+});
+
+test('Messages: every conversation a person is in, newest first, with what is new; previews never show unpublished or anonymous names', async () => {
+  const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
+  const [ava, jen] = [await uid('u-s01'), await uid('u-eng')];
+  const list = async (who: string, mfa = false) => { await as(who, mfa); return rows(`select * from my_conversations()`); };
+  const find = async (who: string, kind: string, cid: string) => (await list(who)).find((c) => c.kind === kind && c.id === cid);
+  await asSuper();
+  await db.exec(`delete from chat_marks`);
+
+  // A group they're in: its newest published post, who wrote it, and what's new; reading it clears that.
+  const updates = (await one(`select ${id('g-eng-p3-parents')} as g`)).g as string;
+  await as('u-eng');
+  await one(`select create_post('${updates}', 'announcement', 'Reading logs are due Friday.', 'This week in English')`);
+  const g = await find('u-p01', 'group', updates);
+  assert.equal(g.title, 'English 10 · P3 Parent Updates');
+  assert.equal(g.icon, '📝');
+  assert.equal(g.last_author, 'Jennifer T.');
+  assert.equal(g.last_body, 'This week in English');
+  assert.ok(g.unread >= 1);
+  assert.equal((await find('u-eng', 'group', updates)).last_author, 'You');
+  await as('u-p01');
+  await one(`select chat_read('group', '${updates}')`);
+  assert.equal((await find('u-p01', 'group', updates)).unread, 0);
+  await one(`select group_mute('${updates}', 60)`);
+  assert.equal((await find('u-p01', 'group', updates)).muted, true);
+  await one(`select group_mute('${updates}', 0)`);
+
+  // Only published posts show, and an anonymous one names nobody, even to the person who asked it (whose own it isn't new to).
+  const qa = (await one(`select ${id('g-c2029-parents')} as g`)).g as string;
+  await as('u-eng');
+  await one(`select create_post('${qa}', 'announcement', 'Picture day is Tuesday.', 'Picture day')`);
+  await as('u-p01');
+  await one(`select chat_read('group', '${qa}')`);
+  const asked = await one(`select id from create_post('${qa}', 'question', 'Can siblings be in the picture?', 'Siblings', true)`);
+  assert.equal((await find('u-eng', 'group', qa)).last_body, 'Picture day', 'a question waiting for approval is not shown');
+  await as('u-eng');
+  const secret = await one(`select id from create_post('${qa}', 'announcement', 'Draft: not ready yet', 'Draft')`);
+  await one(`select moderate_post('${secret.id}', 'remove')`);
+  for (const who of ['u-p01', 'u-eng']) assert.equal((await find(who, 'group', qa)).last_body, 'Picture day', `${who}: a removed post is not shown`);
+  await as('u-eng');
+  await one(`select moderate_post('${asked.id}', 'approve')`);
+  const shown = await find('u-eng', 'group', qa);
+  assert.equal(shown.last_body, 'Siblings');
+  assert.equal(shown.last_author, null, 'anonymous: no name');
+  const own = await find('u-p01', 'group', qa);
+  assert.equal(own.last_author, null);
+  assert.equal(own.unread, 0, 'your own anonymous question is not new to you');
+
+  // A group they're only subscribed to, whose posts are for members, isn't listed (nor previewed).
+  const forum = (await one(`select ${id('g-eng-p3')} as g`)).g as string;
+  await asSuper();
+  await db.exec(`insert into memberships (group_id, user_id, role) values ('${forum}', ${id('u-p03')}, 'subscriber') on conflict do nothing`);
+  assert.equal((await one(`select app.can_view_content('${forum}', ${id('u-p03')}) as v`)).v, false);
+  assert.ok((await rows(`select 1 from posts where group_id = '${forum}' and status = 'published'`)).length > 0);
+  assert.equal(await find('u-p03', 'group', forum), undefined);
+  await asSuper();
+  await db.exec(`delete from memberships where group_id = '${forum}' and user_id = ${id('u-p03')}`);
+
+  // A group they've hidden isn't listed.
+  await as('u-p01');
+  await one(`select group_hide('${qa}', true)`);
+  assert.equal(await find('u-p01', 'group', qa), undefined);
+  await one(`select group_hide('${qa}', false)`);
+
+  // Ask the Teacher: the student and the teacher, never the student's parents (who only read it).
+  await as('u-s01');
+  await one(`select * from teacher_send('${ava}', '${jen}', 'Can I turn it in Monday?')`);
+  const thread = (await one(`select id from teacher_threads where student_id = '${ava}' and teacher_id = '${jen}'`)).id;
+  assert.deepEqual(await find('u-s01', 'teacher', thread).then((c) => [c.title, c.last_author, c.unread]), ['Jennifer Taylor', 'You', 0]);
+  assert.deepEqual(await find('u-eng', 'teacher', thread).then((c) => [c.title, c.unread]), ['Ava Reyes', 1]);
+  assert.equal(await find('u-p01', 'teacher', thread), undefined);
+  await as('u-eng');
+  await one(`select teacher_thread_read('${thread}')`);
+  assert.equal((await find('u-eng', 'teacher', thread)).unread, 0);
+
+  // Parents and a teacher about a child: the parents and the teacher, never the child or Family accounts.
+  await as('u-eng');
+  const about = (await one(`select family_send('${ava}', '${jen}', 'Ava read aloud today. So proud of her!') as t`)).t as string;
+  const mom = await find('u-p01', 'parents', about);
+  assert.deepEqual([mom.title, mom.about, mom.last_author, mom.unread], ['Jennifer Taylor', 'About Ava', 'Jennifer T.', 1]);
+  assert.equal((await find('u-eng', 'parents', about)).title, "Ava Reyes's parents");
+  for (const who of ['u-s01', 'u-gran']) assert.equal(await find(who, 'parents', about), undefined, who);
+
+  // Ask the School: whoever asked it and whoever it's given to, not every router.
+  await as('u-p01');
+  const q = await one(`select * from ask_school('Uniforms', 'Hats at recess?', 'Can kids wear sun hats at recess?')`);
+  assert.deepEqual(await find('u-p01', 'question', q.id).then((c) => [c.title, c.about, c.last_author, c.unread]),
+    ['Hats at recess?', null, 'You', 0]);
+  await as('u-admin', true);
+  await one(`select * from question_assign('${q.id}', ${id('u-eng')})`);
+  assert.equal((await list('u-admin', true)).find((c) => c.id === q.id), undefined, 'routing it doesn\'t put it in your messages');
+  const given = await find('u-eng', 'question', q.id);
+  assert.match(given.about, /^From Ros\w+ R\.$/);
+  assert.equal(given.unread, 1);
+  await as('u-eng');
+  await one(`select * from question_reply('${q.id}', 'Yes, school-colored ones.')`);
+  assert.equal((await find('u-p01', 'question', q.id)).unread, 1);
+  await as('u-p01');
+  await one(`select chat_read('question', '${q.id}')`);
+  assert.equal((await find('u-p01', 'question', q.id)).unread, 0);
+
+  // A class's parent chat: its teacher and parents, not admins who can open it. Newest first, all together.
+  const board = (await one(`select id from boards where teacher_id = '${jen}'`)).id;
+  await as('u-p01');
+  await one(`select board_chat_send('${board}', 'Thank you for the update!')`);
+  const jenList = await list('u-eng');
+  assert.deepEqual(jenList.slice(0, 2).map((c) => c.kind), ['board', 'question']);
+  assert.equal(jenList[0].title, 'Jennifer Taylor', 'the class board\'s name');
+  assert.equal(jenList[0].unread, 1);
+  for (let i = 1; i < jenList.length; i++) assert.ok(jenList[i - 1].last_at >= jenList[i].last_at, 'newest first');
+  assert.ok(new Set(jenList.map((c) => c.kind)).size >= 5, 'groups, the class chat, Ask the Teacher, parents and Ask the School');
+  assert.equal((await list('u-admin', true)).find((c) => c.id === board), undefined);
+
+  // Only the last 90 days are listed.
+  await asSuper();
+  await db.exec(`update teacher_messages set created_at = now() - interval '100 days' where thread_id = '${thread}';
+    update teacher_threads set last_message_at = now() - interval '100 days' where id = '${thread}'`);
+  assert.equal(await find('u-eng', 'teacher', thread), undefined);
+
+  // Read marks are the person's own, and go with the group or question.
+  await as('u-p01');
+  await rejects(`insert into chat_marks (kind, chat_id, user_id) values ('group', '${updates}', ${id('u-p01')})`, /permission denied/);
+  await as('u-s01');
+  await one(`select chat_read('question', '${q.id}')`);
+  await asSuper();
+  assert.equal((await rows(`select 1 from chat_marks where user_id = '${ava}' and kind = 'question'`)).length, 0, 'not yours to read');
+  await db.exec(`delete from school_questions where id = '${q.id}'`);
+  assert.equal((await rows(`select 1 from chat_marks where chat_id = '${q.id}'`)).length, 0);
+  await db.exec(`delete from chat_marks; delete from board_chat_messages`);
+});
+
 test("forms: once a form is past its due date it can't be signed, changed or reminded about", async () => {
   const ava = (await one(`select ${id('u-s01')} as u`)).u as string;
   const sign = (form: string, agree: boolean) => `select * from form_sign('${form}', '${ava}', ${agree}, '{}'::jsonb, 'Rosa Reyes')`;
@@ -6290,8 +6556,8 @@ test('notifications: everything the app sends reaches a bell and a phone, and op
   const seen = new Set(sent.map((n) => n.from));
   assert.deepEqual(senders.filter((n) => !seen.has(n)), [], 'notification senders no test exercises');
 
-  // Each reaches at least one person's bell (a group post, anyone it could), and their phone (the settings they
-  // start with push it).
+  // Each reaches at least one person's bell (chat messages: Messages; a group post, anyone it could), and their phone
+  // (the settings they start with push it).
   const nobody = sent.filter((n) => n.from !== '(direct)' && n.reachable === 0).map((n) => `${n.from}: ${n.title}`);
   assert.deepEqual([...new Set(nobody)], [], 'notifications that reached nobody');
   const silent = sent.filter((n) => n.from !== '(direct)' && n.recipients > 0 && n.pushes === 0).map((n) => `${n.from}: ${n.title}`);

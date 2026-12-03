@@ -54,6 +54,12 @@ export function notificationHref(data: Record<string, unknown> | null | undefine
   if (data.subSchedule) return '/subs';
   if (data.children) return '/children';
   if (data.listingId) return `/market/${data.listingId}`;
+  // A class, team or Volunteer chat's new messages open the chat.
+  if (typeof data.chatId === 'string') {
+    if (data.chat === 'board') return `/board/${data.chatId}/chat`;
+    if (data.chat === 'team') return `/activities/${data.chatId}?tab=chat`;
+    if (data.chat === 'volunteer') return `/volunteer/${data.chatId}?chat=1`;
+  }
   // An invite that was called off: the opportunity may be private again, so the Volunteer list.
   if (data.opportunityId) return data.volunteerList ? '/volunteer' : `/volunteer/${data.opportunityId}`;
   if (data.questionId) return `/questions/${data.questionId}`;

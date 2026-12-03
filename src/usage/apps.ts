@@ -39,6 +39,7 @@ export const USAGE_APPS: UsageApp[] = [
   { key: 'profile', label: 'Profile', paths: ['profile'] },
   { key: 'children', label: 'My children', paths: ['children'] },
   { key: 'notifications', label: 'Notifications', paths: ['notifications'] },
+  { key: 'messages', label: 'Messages', paths: ['messages'] },
   { key: 'announcements', label: 'Announcements', paths: ['announcements', 'announcement'] },
 ];
 
