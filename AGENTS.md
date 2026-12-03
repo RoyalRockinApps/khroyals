@@ -95,8 +95,11 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   switch them off for every screen, all or one by one (`carline_set_festive`, Car line settings; birthdays too).
   The keys are in both `FESTIVE` and `app.festive_keys()` (`tests/carline-festive.test.ts` checks). It's dark and
   full width on the web (the root layout's `skip` list and column width), so keep it out of both.
-- **Connect groups: hide, archive, delete.** A member's hide is only theirs (`memberships.hidden_at`, `group_hide`;
-  `my_groups` leaves it out). Archived groups (`groups.archived_at`, `group_archive`: owners or `groups.manage`, `app.owns_group`)
+- **Connect groups: hide, mute, archive, delete.** A member's hide is only theirs (`memberships.hidden_at`, `group_hide`;
+  `my_groups` leaves it out). So is a mute (the group's bell icon; `memberships.push_muted_until`, `group_mute`: an hour,
+  8 hours, a week, or `'infinity'` until they unmute it, also from Profile → Notifications; `src/comms/mute.ts`): the
+  group's messages and replies stay off their phone (`app.wants_push`) but still show under the bell; school announcements
+  and alerts come through. It isn't `memberships.muted_until`, a moderator stopping someone posting. Archived groups (`groups.archived_at`, `group_archive`: owners or `groups.manage`, `app.owns_group`)
   exist only for their owners (`app.effective_role` returns null for anyone else, mirrored in `src/comms/permissions.ts`)
   and take no new posts, comments or events (trigger `app.refuse_archived`). Only an archived group is deleted
   (`group_delete`, its name typed to confirm), logged in the school-wide audit log.
@@ -104,7 +107,9 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   Chat (`src/comms/GroupChat.tsx`), a Volunteer opportunity's chat and a board's and a team's parent chats draw `ChatBubbles` /
   `ChatRowView` and `ChatComposer` (yours on the right, newest at the bottom, a person's messages run together under one name and
   time), so a new chat uses them too rather than its own bubbles (`tests/chat.test.ts`). Ask the Teacher's one-to-one threads keep
-  their own look. Group Chat keeps everything a post card has (reactions, polls, replies, follow, stats, moderating) behind a long press.
+  their own look. Group Chat keeps everything a post card has (reactions, polls, replies, follow, stats, moderating) behind a long press;
+  more to send than text (Create a poll, `src/comms/PollSheet.tsx`) goes behind the + on the message box's left
+  (`ChatComposer`'s `onMore`, a `MenuSheet`), never as links under the box.
 - **Bulletin boards** (the Boards tab, once Connect; `app/(tabs)/connect.tsx` keeps the `/connect` route because sign-in
   links go there; `boards`, `board_items`, `board_posts`, `board_chat_messages`, `board_editors`, `academies`): a board per
   teacher (made for every `school_role = 'teacher'`, trigger `board_for_teacher`) and per academy (a school's academies are

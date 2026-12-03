@@ -3968,6 +3968,79 @@ test('Connect groups: members hide a group from their list; owners archive, rest
     { action: 'group.deleted', name: 'Book club', posts: '1' });
 });
 
+test('Connect groups: a member mutes a group on their phone for a while or until they unmute it; the bell keeps it', async () => {
+  // Jennifer starts a group (every message notifies) with Ava and Mia in it; they all have phones.
+  await as('u-eng');
+  const base = (await one(`select settings from groups where id = ${id('g-eng-p3')}`)).settings;
+  const settings = JSON.stringify({ ...base, notificationDefault: 'all' }).replace(/'/g, "''");
+  const g = (await one(`select id from create_group('Field trip', '', '🚌', '#00239C', 'club', '${settings}'::jsonb, '[]'::jsonb)`)).id as string;
+  await one(`select set_membership('${g}', ${id('u-s01')}, 'member')`);
+  await one(`select set_membership('${g}', ${id('u-s02')}, 'member')`);
+  await asSuper();
+  await db.exec(`insert into push_tokens (token, user_id, platform) values ('ExponentPushToken[mute-s01]', ${id('u-s01')}, 'ios'),
+                 ('ExponentPushToken[mute-eng]', ${id('u-eng')}, 'ios'), ('ExponentPushToken[mute-s02]', ${id('u-s02')}, 'ios') on conflict (token) do nothing`);
+  const [ava, jen] = [(await one(`select ${id('u-s01')} as u`)).u as string, (await one(`select ${id('u-eng')} as u`)).u as string];
+  const post = async (who: string, body: string) => {
+    await as(who);
+    const p = (await one(`select id from create_post('${g}', 'message', '${body}')`)).id as string;
+    await asSuper();
+    return { post: p, note: (await one(`select id from notifications where post_id = '${p}' and audience = 'group'`)).id as string };
+  };
+  const phones = async (n: string) => (await rows(`select user_id from app.push_targets('${n}')`)).map((r) => r.user_id as string);
+  const wants = async (n: string, at: string) => (await one(`select app.wants_push(n, '${ava}', ${at}) as w from notifications n where id = '${n}'`)).w;
+  const bell = async (n: string) => {
+    await as('u-s01');
+    const there = (await rows(`select id from my_notifications()`)).some((r) => r.id === n);
+    await asSuper();
+    return there;
+  };
+
+  const first = (await post('u-eng', 'Bus leaves at 8')).note;
+  assert.ok((await phones(first)).includes(ava), 'not muted: it reaches her phone');
+
+  // Ava mutes it for an hour: Jennifer's messages stay off her phone but are under her bell; an hour on, they'd ring again.
+  await as('u-s01');
+  assert.ok((await one(`select group_mute('${g}', 60) between now() + interval '59 minutes' and now() + interval '61 minutes' as ok`)).ok);
+  const quiet = await post('u-eng', 'Bring a lunch');
+  assert.ok(!(await phones(quiet.note)).includes(ava), 'muted: not on her phone');
+  assert.equal((await phones(quiet.note)).length, 1, 'Mia still gets it');
+  assert.ok(await bell(quiet.note), 'muted: still under her bell');
+  assert.equal(await wants(quiet.note, `now() + interval '61 minutes'`), true, 'the hour runs out');
+
+  // It's hers only: what she sends still reaches Jennifer. A reply to her in the group would stay off her phone too (checked
+  // on a reply-shaped copy: the test log wants every real notification to reach someone's phone).
+  const hers = await post('u-s01', 'Can I bring my camera?');
+  assert.ok((await phones(hers.note)).includes(jen));
+  const reply = `jsonb_populate_record(n, jsonb_build_object('audience', 'user', 'user_id', '${ava}', 'data', n.data || '{"reply": true}'))`;
+  assert.equal((await one(`select app.wants_push(${reply}, '${ava}') as w from notifications n where id = '${quiet.note}'`)).w, false,
+    'a reply in a muted group is quiet too');
+  assert.equal((await one(`select muted_until from memberships where group_id = '${g}' and user_id = '${ava}'`)).muted_until, null,
+    'not the moderators\' mute: she can still post');
+
+  // Until she turns it back on; a school announcement sent to the group's members still comes through.
+  await as('u-s01');
+  assert.ok((await one(`select group_mute('${g}') = 'infinity' as forever`)).forever);
+  await asSuper();
+  assert.equal(await wants(quiet.note, `now() + interval '1 year'`), false);
+  assert.equal((await one(`select app.wants_push(jsonb_populate_record(n, '{"data": {"announcementId": "a", "groupId": "g"}}'), '${ava}') as w
+    from notifications n where id = '${quiet.note}'`)).w, true, 'school announcements aren\'t muted');
+
+  // Unmuting brings the phone back.
+  await as('u-s01');
+  assert.equal((await one(`select group_mute('${g}', 0) as u`)).u, null);
+  await asSuper();
+  assert.ok((await phones(quiet.note)).includes(ava));
+
+  // Only members mute, and only for up to a month.
+  await as('u-s01');
+  await rejects(`select group_mute('${g}', -5)`, /how long/);
+  await rejects(`select group_mute('${g}', 60 * 24 * 40)`, /how long/);
+  await as('u-p02');
+  await rejects(`select group_mute('${g}', 60)`, /not in this group/);
+  await asSuper();
+  await db.exec(`delete from push_tokens where token like 'ExponentPushToken[mute-%'`);
+});
+
 test('calendar subscriptions: one private link each, the right events, never a student\'s name', async () => {
   const at = (days: number, h = 16) => `((app.school_today() + ${days})::timestamp + interval '${h} hours') at time zone 'America/Chicago'`;
   const ava = (await one(`select ${id('u-s01')} as u`)).u as string;

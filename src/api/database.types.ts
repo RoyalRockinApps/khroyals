@@ -1815,6 +1815,7 @@ export type Database = {
           joined_at: string
           muted_until: string | null
           notification: string | null
+          push_muted_until: string | null
           role: string
           rule_id: string | null
           source: string
@@ -1827,6 +1828,7 @@ export type Database = {
           joined_at?: string
           muted_until?: string | null
           notification?: string | null
+          push_muted_until?: string | null
           role: string
           rule_id?: string | null
           source?: string
@@ -1839,6 +1841,7 @@ export type Database = {
           joined_at?: string
           muted_until?: string | null
           notification?: string | null
+          push_muted_until?: string | null
           role?: string
           rule_id?: string | null
           source?: string
@@ -4222,6 +4225,7 @@ export type Database = {
       safety_report_update: { Args: { p_id: string; p_note?: string | null; p_status: string }; Returns: undefined }
       safety_reports_all: { Args: never; Returns: Json }
       group_hide: { Args: { p_group: string; p_hidden: boolean }; Returns: undefined }
+      group_mute: { Args: { p_group: string; p_minutes?: number }; Returns: string | null }
       lunch_allergy_notes: { Args: { p_student: string; p_window: string }; Returns: { others: string[]; own: string }[] }
       lunch_close_day: { Args: { p_closed: boolean; p_day: string; p_reason?: string }; Returns: undefined }
       lunch_my_kids: { Args: never; Returns: { avatar_url: string; first_name: string; grade: number; id: string; last_name: string }[] }

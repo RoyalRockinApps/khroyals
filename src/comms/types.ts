@@ -117,7 +117,10 @@ export interface Membership {
   role: GroupRole;
   source: 'manual' | 'rule' | 'invite' | 'request' | 'self';
   ruleId?: string;
+  /** A moderator stopped them posting until then. */
   mutedUntil?: string | null;
+  /** Their own mute of the group's notifications on their phone (src/comms/mute.ts). */
+  pushMutedUntil?: string | null;
   /** Per-member override, e.g. silence one student without removing them. */
   canPost?: boolean;
   notification?: GroupSettings['notificationDefault'];

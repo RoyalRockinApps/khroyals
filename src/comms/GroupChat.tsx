@@ -16,6 +16,7 @@ import {
 import { confirmThen } from '../sports/team/parts';
 import { C, Chip, P, s, useBottomInset } from '../ui';
 import { ChatBubbles, ChatComposer, ChatRowView, useStickToBottom, type ChatLook } from './ChatBubbles';
+import { MenuSheet, type MenuItem } from './MenuSheet';
 import { chatRows, oldestFirst, type ChatRow } from './chatRuns';
 import type { Comment, Post } from './types';
 
@@ -172,8 +173,6 @@ function Poll({ p, canVote, onChange }: { p: ChatPost; canVote: boolean; onChang
   );
 }
 
-type MenuItem = { icon: keyof typeof Ionicons.glyphMap; label: string; danger?: boolean; run: () => void };
-
 /** A message's long press: react, reply, follow, stats, and the moderators' tools. */
 function MessageMenu({ p, view, replies, following, onClose, onReact, onAct, onFollow, onReplies }: {
   p: ChatPost; view: GroupView; replies: number; following: boolean; onClose: () => void; onReact: (emoji: string) => void;
@@ -199,41 +198,29 @@ function MessageMenu({ p, view, replies, following, onClose, onReact, onAct, onF
       run: () => confirmThen('Remove this message?', 'Everyone in the group stops seeing it.', 'Remove', () => onAct('remove')) });
   }
   const canReact = live && abilities.react.allowed && published;
-  const pick = (run: () => void) => { onClose(); run(); };
-  return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }} onPress={onClose} accessibilityLabel="Close">
-        <Pressable style={[s.sheet, { backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, paddingBottom: 36, gap: 4 }]}>
-          <Text style={{ color: C.muted, marginBottom: 6 }} numberOfLines={2}>
-            <Text style={{ fontWeight: '800', color: C.ink }}>{nameOf(p)}: </Text>{p.title ? `${p.title}. ` : ''}{p.body}
-          </Text>
-          {canReact && (
-            <View style={[s.row, { gap: 10, marginBottom: 6 }]}>
-              {QUICK_REACTIONS.map((emoji) => {
-                const yours = !!myId && (p.reactions[emoji] ?? []).includes(myId);
-                return (
-                  <Pressable key={emoji} onPress={() => pick(() => onReact(emoji))} accessibilityRole="button"
-                    accessibilityLabel={yours ? `Take back ${emoji}` : `React ${emoji}`}
-                    style={({ pressed }) => ({ width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center',
-                      backgroundColor: yours ? `${C.primary}22` : C.bg, opacity: pressed ? 0.7 : 1 })}>
-                    <Text style={{ fontSize: 24 }}>{emoji}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
-          {items.map((item) => (
-            <Pressable key={item.label} onPress={() => pick(item.run)} accessibilityRole="button" accessibilityLabel={item.label}
-              style={({ pressed }) => [s.row, { gap: 12, paddingVertical: 11, paddingHorizontal: 8, borderRadius: 12 }, pressed && { backgroundColor: C.bg }]}>
-              <Ionicons name={item.icon} size={21} color={item.danger ? C.danger : C.primary} />
-              <Text style={{ fontSize: 16, fontWeight: '700', color: item.danger ? C.danger : C.ink }}>{item.label}</Text>
-            </Pressable>
-          ))}
-          {!canReact && !items.length && <P muted>Nothing to do with this message.</P>}
-        </Pressable>
-      </Pressable>
-    </Modal>
+  const top = (
+    <>
+      <Text style={{ color: C.muted, marginBottom: 6 }} numberOfLines={2}>
+        <Text style={{ fontWeight: '800', color: C.ink }}>{nameOf(p)}: </Text>{p.title ? `${p.title}. ` : ''}{p.body}
+      </Text>
+      {canReact && (
+        <View style={[s.row, { gap: 10, marginBottom: 6 }]}>
+          {QUICK_REACTIONS.map((emoji) => {
+            const yours = !!myId && (p.reactions[emoji] ?? []).includes(myId);
+            return (
+              <Pressable key={emoji} onPress={() => { onClose(); onReact(emoji); }} accessibilityRole="button"
+                accessibilityLabel={yours ? `Take back ${emoji}` : `React ${emoji}`}
+                style={({ pressed }) => ({ width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center',
+                  backgroundColor: yours ? `${C.primary}22` : C.bg, opacity: pressed ? 0.7 : 1 })}>
+                <Text style={{ fontSize: 24 }}>{emoji}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+    </>
   );
+  return <MenuSheet top={top} items={items} empty={canReact ? undefined : 'Nothing to do with this message.'} onClose={onClose} />;
 }
 
 /** A message's replies, in a sheet over the chat, with a box to reply when the group allows it. */

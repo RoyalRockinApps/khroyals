@@ -1,12 +1,13 @@
 /**
  * Profile → Notifications: which notifications reach this person's phone (everything still shows under the bell):
  * school announcements, group posts, replies, Marketplace and Volunteering as they apply to them, quiet hours, a level
- * per group, and checking that this phone gets them.
+ * per group (and unmuting a group muted from its bell icon, src/comms/mute.ts), and checking that this phone gets them.
  */
 import { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, ScrollView, Switch, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
-import { myGroupPrefs, mySettings, setNotificationPref, updateMySettings, type GroupPref, type MySettings } from '../../src/api/connect';
+import { muteGroup, myGroupPrefs, mySettings, setNotificationPref, updateMySettings, type GroupPref, type MySettings } from '../../src/api/connect';
+import { muteLabel } from '../../src/comms/mute';
 import { enablePush } from '../../src/comms/push';
 import { TimeField } from '../../src/forms/DateTimeField';
 import { useMe } from '../../src/profile/SettingsList';
@@ -69,6 +70,9 @@ export default function NotificationSettings() {
   const setGroupPref = (g: GroupPref, pref: GroupPref['pref']) => {
     setNotificationPref(g.groupId, pref).then(() => setGroups((list) => list.map((x) => (x.groupId === g.groupId ? { ...x, pref } : x)))).catch(fail);
   };
+  const unmute = (g: GroupPref) => {
+    muteGroup(g.groupId, 0).then(() => setGroups((list) => list.map((x) => (x.groupId === g.groupId ? { ...x, mutedUntil: null } : x)))).catch(fail);
+  };
   const checkDevice = () => enablePush().then((r) => {
     setDevice(r.state === 'on' ? 'Notifications are on for this phone.' : r.detail ?? 'Notifications are off for this phone.');
     if (r.state === 'denied') {
@@ -113,18 +117,27 @@ export default function NotificationSettings() {
         <Card style={{ gap: 4 }}>
           <H>Your groups</H>
           <P muted>{'"Important only" still sends announcements and urgent posts.'}</P>
-          {groups.map((g) => (
-            <View key={g.groupId} style={{ gap: 6, paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.line, opacity: settings.pushGroups ? 1 : 0.5 }}>
-              <Text style={{ fontWeight: '600', color: C.ink }}>{g.icon} {g.name}</Text>
-              <View style={[s.row, { flexWrap: 'wrap', gap: 6 }]}>
-                {LEVELS.map(([k, l]) => (
-                  <Text key={k} onPress={() => setGroupPref(g, k)} accessibilityRole="button" accessibilityState={{ selected: g.pref === k }}
-                    style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
-                      backgroundColor: g.pref === k ? C.primary : '#fff', color: g.pref === k ? '#fff' : C.ink, fontSize: 13 }}>{l}</Text>
-                ))}
+          {groups.map((g) => {
+            const muted = muteLabel(g.mutedUntil);
+            return (
+              <View key={g.groupId} style={{ gap: 6, paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.line, opacity: settings.pushGroups ? 1 : 0.5 }}>
+                <Text style={{ fontWeight: '600', color: C.ink }}>{g.icon} {g.name}</Text>
+                {!!muted && (
+                  <Text style={{ color: C.muted }}>
+                    {`🔕 ${muted}. `}
+                    <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => unmute(g)} accessibilityRole="button">Unmute</Text>
+                  </Text>
+                )}
+                <View style={[s.row, { flexWrap: 'wrap', gap: 6 }]}>
+                  {LEVELS.map(([k, l]) => (
+                    <Text key={k} onPress={() => setGroupPref(g, k)} accessibilityRole="button" accessibilityState={{ selected: g.pref === k }}
+                      style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
+                        backgroundColor: g.pref === k ? C.primary : '#fff', color: g.pref === k ? '#fff' : C.ink, fontSize: 13 }}>{l}</Text>
+                  ))}
+                </View>
               </View>
-            </View>
-          ))}
+            );
+          })}
         </Card>
       )}
 

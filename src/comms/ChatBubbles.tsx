@@ -95,13 +95,26 @@ export function ChatBubbles<M extends ChatMessage>({ messages, empty, ...look }:
   return <View>{chatRows(messages).map((row) => <ChatRowView key={row.key} row={row} look={look} />)}</View>;
 }
 
-/** The text box and the round Send button under a chat. */
-export function ChatComposer({ value, onChange, onSend, busy, placeholder, maxLength = 1000 }: {
+/** The round + on the left of a message box: more to send than text (a poll). It puts the keyboard away first. */
+export function PlusButton({ onPress, label = 'More' }: { onPress: () => void; label?: string }) {
+  return (
+    <Pressable onPress={() => { Keyboard.dismiss(); onPress(); }} accessibilityRole="button" accessibilityLabel={label} hitSlop={4}
+      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.line, backgroundColor: C.bg,
+        alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+      <Ionicons name="add" size={26} color={C.primary} />
+    </Pressable>
+  );
+}
+
+/** The text box and the round Send button under a chat, with a + on the left when there's more to send (`onMore`). */
+export function ChatComposer({ value, onChange, onSend, busy, placeholder, maxLength = 1000, onMore, moreLabel }: {
   value: string; onChange: (text: string) => void; onSend: () => void; busy?: boolean; placeholder: string; maxLength?: number;
+  onMore?: () => void; moreLabel?: string;
 }) {
   const off = !!busy || !value.trim();
   return (
     <View style={[s.row, { gap: 8, alignItems: 'flex-end' }]}>
+      {onMore && <PlusButton onPress={onMore} label={moreLabel} />}
       <Input placeholder={placeholder} value={value} onChangeText={onChange} multiline maxLength={maxLength}
         style={{ flex: 1, maxHeight: 120, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 11 }} />
       <Pressable onPress={onSend} disabled={off} accessibilityRole="button" accessibilityLabel="Send" accessibilityState={{ disabled: off }}

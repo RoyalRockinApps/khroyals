@@ -23,6 +23,7 @@ import auditDb from '../../mock-db/comms/audit-log.json';
 import type { Comment, Group, GroupSettings, Membership, Post, User } from '../comms/types';
 import type { Article, CalendarEvent, NavItem, SitePage } from '../site/types';
 import { can, canComment, canEditSettings, canModerate, type Context } from '../comms/permissions';
+import { muteUntil } from '../comms/mute';
 
 export const USE_MOCK = true;
 export const API_BASE = 'https://api.khroyals.example/v1';
@@ -87,6 +88,7 @@ export function getGroup(groupId: string) {
   return delay({
     group: c.group,
     myRole: c.membership?.role ?? (me().schoolRole === 'admin' ? 'owner' : null),
+    pushMutedUntil: c.membership ? c.membership.pushMutedUntil ?? null : undefined,
     posts,
     members: db.memberships.filter((m) => m.groupId === groupId),
     abilities: {
@@ -104,17 +106,28 @@ export const commentCounts = (postIds: string[]) => {
   return delay(counts);
 };
 
-export function createPost(groupId: string, input: Pick<Post, 'kind' | 'body' | 'title'> & { anonymous?: boolean }) {
+export function createPost(groupId: string, input: Pick<Post, 'kind' | 'body' | 'title'> & { anonymous?: boolean; pollOptions?: string[] }) {
   const c = ctx(groupId);
   const d = input.kind === 'question' ? can(c, 'askQuestion') : can(c, 'post');
   if (!d.allowed) return Promise.reject(new Error(d.reason));
+  if (input.pollOptions && !can(c, 'createPolls').allowed) return Promise.reject(new Error(can(c, 'createPolls').reason));
+  const id = `p-${Date.now()}`;
   const post: Post = {
-    id: `p-${Date.now()}`, groupId, authorId: input.anonymous && c.group.settings.allowAnonymousQuestions ? null : currentUserId,
-    kind: input.kind, title: input.title, body: input.body, attachments: [], status: d.needsApproval ? 'pending' : 'published',
+    id, groupId, authorId: input.anonymous && c.group.settings.allowAnonymousQuestions ? null : currentUserId,
+    kind: input.pollOptions ? 'poll' : input.kind, title: input.title, body: input.body, attachments: [], status: d.needsApproval ? 'pending' : 'published',
     pinned: false, commentsLocked: false, score: 0, reactions: {}, createdAt: new Date().toISOString(),
+    poll: input.pollOptions ? { question: input.title ?? '', options: input.pollOptions.map((label, i) => ({ id: `${id}-o${i}`, label, votes: [] })) } : undefined,
   };
   db.posts.push(post);
   return delay(post);
+}
+
+/** The demo's group_mute: keep a group's notifications off your phone for a while (src/comms/mute.ts). */
+export function muteGroup(groupId: string, minutes: number | null) {
+  const m = db.memberships.find((x) => x.groupId === groupId && x.userId === currentUserId);
+  if (!m) return Promise.reject(new Error("You're not in this group."));
+  m.pushMutedUntil = muteUntil(minutes);
+  return delay(m.pushMutedUntil);
 }
 
 export function addComment(postId: string, body: string) {

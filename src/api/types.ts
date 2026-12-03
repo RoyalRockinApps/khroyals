@@ -13,7 +13,10 @@ export type Abilities = {
 };
 
 /** `hidden`: the person hid it from their list (null when they aren't a member). */
-export type GroupView = { group: Group; myRole: GroupRole | null; posts: Post[]; abilities: Abilities; hidden?: boolean | null };
+/** `hidden` and `pushMutedUntil` (src/comms/mute.ts) are yours: null / undefined when you aren't in the group. */
+export type GroupView = {
+  group: Group; myRole: GroupRole | null; posts: Post[]; abilities: Abilities; hidden?: boolean | null; pushMutedUntil?: string | null;
+};
 
 /** `extendedCare`: runs extended care (the office marks extended care staff). */
 export type Person = User & { email?: string | null; pending?: boolean; carlineDuty?: boolean; volunteerLead?: boolean; extendedCare?: boolean };
@@ -349,7 +352,7 @@ export type MySettings = {
   quietStart: string | null; quietEnd: string | null;
 };
 
-export type GroupPref = { groupId: string; name: string; icon: string; pref: 'all' | 'mentions' | 'none' };
+export type GroupPref = { groupId: string; name: string; icon: string; pref: 'all' | 'mentions' | 'none'; mutedUntil: string | null };
 
 export type PostStats = {
   postId: string; groupId: string; title: string; createdAt: string;

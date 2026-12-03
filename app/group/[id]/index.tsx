@@ -4,12 +4,16 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  addComment, createPost, errorText, getComments, getGroup, getUser, hideGroup, live, me, moderatePost, myFollows, recordPostViews, setPostFollow,
-  subscribeGroup, toggleReaction, votePoll, type GroupView,
+  addComment, createPost, errorText, getComments, getGroup, getUser, hideGroup, live, me, moderatePost, muteGroup, myFollows, recordPostViews,
+  setPostFollow, subscribeGroup, toggleReaction, votePoll, type GroupView,
 } from '../../../src/api/connect';
-import { ChatComposer } from '../../../src/comms/ChatBubbles';
+import { ChatComposer, PlusButton } from '../../../src/comms/ChatBubbles';
 import { GroupChat, QUICK_REACTIONS } from '../../../src/comms/GroupChat';
+import { MenuSheet, type MenuItem } from '../../../src/comms/MenuSheet';
+import { MUTE_CHOICES, isMuted, muteLabel } from '../../../src/comms/mute';
+import { PollSheet } from '../../../src/comms/PollSheet';
 import { MODE_LABELS } from '../../../src/comms/presets';
+import { GOLD } from '../../../src/sports/ui';
 import type { Comment, Post } from '../../../src/comms/types';
 import { Avatar, Button, C, Card, Chip, Input, Loading, P, s, useBottomInset } from '../../../src/ui';
 
@@ -131,6 +135,7 @@ function PostCard({ p, view, onChange, following, onFollow }: {
 function GroupHeader({ view, onHide }: { view: GroupView; onHide: (hidden: boolean) => void }) {
   const { group, myRole, hidden } = view;
   const archived = !!group.archivedAt;
+  const muted = muteLabel(view.pushMutedUntil);
   return (
     <Card style={{ gap: 10 }}>
       <View style={[s.row, { gap: 14, alignItems: 'center' }]}>
@@ -150,6 +155,7 @@ function GroupHeader({ view, onHide }: { view: GroupView; onHide: (hidden: boole
       {!!group.description && <P>{group.description}</P>}
       <View style={[s.row, { flexWrap: 'wrap' }]}>
         <Chip label={`You: ${myRole ?? 'viewer'}`} color={C.muted} />
+        {!!muted && <Chip label={`🔕 ${muted}`} color={C.muted} />}
         {live && <Chip label="● Live" color="#047857" />}
       </View>
       {archived && <P muted>Only its owners see this group. Restore it in Group settings to post again, or delete it there.</P>}
@@ -169,8 +175,8 @@ export default function GroupScreen() {
   const [text, setText] = useState('');
   const [title, setTitle] = useState('');
   const [anon, setAnon] = useState(false);
-  const [poll, setPoll] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sheet, setSheet] = useState<'mute' | 'more' | 'poll' | null>(null);
   const bottomInset = useBottomInset();
   const headerHeight = useHeaderHeight();   // so the keyboard leaves the message box showing
 
@@ -196,30 +202,46 @@ export default function GroupScreen() {
   const isChat = mode === 'chat';
   const asQuestion = !abilities.post.allowed && abilities.askQuestion.allowed;
   const composer = asQuestion ? abilities.askQuestion : abilities.post;
-  const pollOptions = poll?.map((o) => o.trim()).filter(Boolean) ?? [];
+  // Only people in the group get its notifications, so only they mute it.
+  const member = view.pushMutedUntil !== undefined;
+  const muted = isMuted(view.pushMutedUntil);
+  const mute = (minutes: number | null) => muteGroup(id, minutes)
+    .then((until) => { setView((v) => (v ? { ...v, pushMutedUntil: until } : v)); })
+    .catch((e) => Alert.alert('Not allowed', errorText(e)));
+  // What the message box's + offers.
+  const more: MenuItem[] = [];
+  if (!asQuestion && abilities.createPolls.allowed) more.push({ icon: 'stats-chart-outline', label: 'Create a poll', run: () => setSheet('poll') });
+  const openMore = more.length ? () => setSheet('more') : undefined;
 
+  const posted = (p: Post) => {
+    reload();
+    if (p.status === 'pending') Alert.alert('Submitted', 'A moderator will review it before it appears.');
+  };
   const submit = () => {
     setBusy(true);
     createPost(id, {
-      kind: asQuestion ? 'question' : poll ? 'poll' : isChat ? 'message' : mode === 'broadcast' ? 'announcement' : 'thread',
-      body: text, title: isChat && !poll ? undefined : title, anonymous: anon, pollOptions: poll ? pollOptions : undefined,
+      kind: asQuestion ? 'question' : isChat ? 'message' : mode === 'broadcast' ? 'announcement' : 'thread',
+      body: text, title: isChat ? undefined : title, anonymous: anon,
     })
-      .then((p) => {
-        setText(''); setTitle(''); setPoll(null); reload();
-        if (p.status === 'pending') Alert.alert('Submitted', 'A moderator will review it before it appears.');
-      })
+      .then((p) => { setText(''); setTitle(''); posted(p); })
       .catch((e) => Alert.alert('Not allowed', e.message))
       .finally(() => setBusy(false));
   };
+  const sendPoll = (question: string, answers: string[]) => createPost(id, { kind: 'poll', body: '', title: question, pollOptions: answers })
+    .then((p) => { setSheet(null); posted(p); })
+    .catch((e) => Alert.alert('Not allowed', e.message));
   const header = <GroupHeader view={view} onHide={hide} />;
+  const icons = member || (live && abilities.moderate) || abilities.editSettings;
 
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={headerHeight}>
       <Stack.Screen options={{
         title: group.name,
-        // Nothing there for plain members (an empty header button is drawn as a blank circle on iOS).
-        headerRight: !(live && abilities.moderate) && !abilities.editSettings ? undefined : () => (
+        // Nothing there for people outside the group (an empty header button is drawn as a blank circle on iOS).
+        headerRight: !icons ? undefined : () => (
           <View style={[s.row, { gap: 18 }]}>
+            {member && <HeaderIcon name={muted ? 'notifications-off' : 'notifications-outline'}
+              label={muted ? `${muteLabel(view.pushMutedUntil)}. Unmute` : 'Mute notifications'} onPress={() => setSheet('mute')} />}
             {live && abilities.moderate && <HeaderIcon name="stats-chart-outline" label="Group stats" onPress={() => router.push(`/group/${id}/stats`)} />}
             {live && abilities.moderate && <HeaderIcon name="people-outline" label="Members" onPress={() => router.push(`/group/${id}/members`)} />}
             {abilities.editSettings && <HeaderIcon name="settings-outline" label="Group settings" onPress={() => router.push(`/group/${id}/settings`)} />}
@@ -239,33 +261,20 @@ export default function GroupScreen() {
           )}
         />
       )}
-      <View style={{ padding: 12, paddingBottom: 12 + bottomInset, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: '#fff', gap: 8 }}>
+      {/* A gold stripe between the messages and the typing area. */}
+      <View style={{ padding: 12, paddingBottom: 12 + bottomInset, borderTopWidth: 3, borderTopColor: GOLD, backgroundColor: '#fff', gap: 8 }}>
         {archived ? <P muted>🗄 This group is archived.</P> : composer.allowed ? (
           <>
-            {(!isChat || poll) && <Input value={title} onChangeText={setTitle} placeholder={poll ? 'Poll question' : asQuestion ? 'Question title' : 'Title'} />}
-            {poll && (
-              <View style={{ gap: 6 }}>
-                {poll.map((o, i) => (
-                  <Input key={i} value={o} placeholder={`Option ${i + 1}`}
-                    onChangeText={(t) => setPoll(poll.map((x, j) => (j === i ? t : x)))} />
-                ))}
-                <View style={s.row}>
-                  {poll.length < 6 && <Text style={{ color: C.primary, fontWeight: '600' }} onPress={() => setPoll([...poll, ''])}>+ Option</Text>}
-                  <Text style={{ color: C.muted }} onPress={() => setPoll(null)}>Cancel poll</Text>
-                </View>
-              </View>
-            )}
-            {isChat && !poll && !asQuestion ? (
-              <ChatComposer placeholder={`Message ${group.name}`} value={text} onChange={setText} onSend={submit} busy={busy} maxLength={4000} />
+            {!isChat && <Input value={title} onChangeText={setTitle} placeholder={asQuestion ? 'Question title' : 'Title'} />}
+            {isChat && !asQuestion ? (
+              <ChatComposer placeholder={`Message ${group.name}`} value={text} onChange={setText} onSend={submit} busy={busy} maxLength={4000}
+                onMore={openMore} moreLabel="More: create a poll" />
             ) : (
-              <View style={s.row}>
+              <View style={[s.row, { alignItems: 'flex-end' }]}>
+                {openMore && <PlusButton onPress={openMore} label="More: create a poll" />}
                 <Input value={text} onChangeText={setText} multiline placeholder={asQuestion ? 'Ask a question…' : isChat ? 'Message' : 'Write a post…'} style={{ flex: 1 }} />
-                <Button label={asQuestion ? 'Ask' : 'Post'} onPress={submit}
-                  disabled={busy || (poll ? !title.trim() || pollOptions.length < 2 : !text.trim())} />
+                <Button label={asQuestion ? 'Ask' : 'Post'} onPress={submit} disabled={busy || !text.trim()} />
               </View>
-            )}
-            {live && !poll && !asQuestion && abilities.createPolls.allowed && (
-              <Text style={{ color: C.primary, fontWeight: '600' }} onPress={() => setPoll(['', ''])}>📊 Create a poll</Text>
             )}
             {asQuestion && group.settings.allowAnonymousQuestions && (
               <View style={s.row}><Switch value={anon} onValueChange={setAnon} /><P muted>Ask anonymously</P></View>
@@ -276,6 +285,21 @@ export default function GroupScreen() {
           <P muted>🔒 {composer.reason}</P>
         )}
       </View>
+      {sheet === 'more' && <MenuSheet items={more} onClose={() => setSheet(null)} />}
+      {sheet === 'poll' && (
+        <PollSheet onClose={() => setSheet(null)} onSend={sendPoll}
+          note={composer.needsApproval ? 'A moderator reviews it before it appears.' : undefined} />
+      )}
+      {sheet === 'mute' && (
+        <MenuSheet title={muted ? muteLabel(view.pushMutedUntil) ?? 'Muted' : `Mute ${group.name}?`}
+          note={muted
+            ? 'Its new messages and replies aren\'t reaching your phone. They still show here and under the bell.'
+            : 'Its new messages and replies won\'t reach your phone. They still show here and under the bell.'}
+          items={muted
+            ? [{ icon: 'notifications-outline', label: 'Unmute', run: () => mute(0) }]
+            : MUTE_CHOICES.map((c) => ({ icon: 'notifications-off-outline' as const, label: c.label, run: () => mute(c.minutes) }))}
+          onClose={() => setSheet(null)} />
+      )}
     </KeyboardAvoidingView>
   );
 }

@@ -59,9 +59,9 @@ export async function updateMySettings(st: MySettings): Promise<MySettings> {
 /** Your notification level in each of your groups (the group's default when you haven't chosen). */
 export async function myGroupPrefs(): Promise<GroupPref[]> {
   if (!live || !current) return [];
-  const rows = await run(sb().from('memberships').select('group_id, notification, groups(name, icon, settings)').eq('user_id', current.id));
+  const rows = await run(sb().from('memberships').select('group_id, notification, push_muted_until, groups(name, icon, settings)').eq('user_id', current.id));
   return rows.flatMap((r) => r.groups ? [{
-    groupId: r.group_id, name: r.groups.name, icon: r.groups.icon,
+    groupId: r.group_id, name: r.groups.name, icon: r.groups.icon, mutedUntil: r.push_muted_until,
     pref: enumValue(r.notification ?? jsonObject(r.groups.settings).notificationDefault ?? 'all', ['all', 'mentions', 'digest', 'none']) === 'digest' ? 'mentions' as const : enumValue(r.notification ?? jsonObject(r.groups.settings).notificationDefault ?? 'all', ['all', 'mentions', 'none']),
   }] : []).sort((a, b) => a.name.localeCompare(b.name));
 }

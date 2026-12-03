@@ -46,7 +46,7 @@ export async function deleteGroup(groupId: string, name: string) { await rpc('gr
 export async function getGroup(id: string): Promise<GroupView> {
   if (!live) {
     const d = await mock.getGroup(id);
-    return { group: d.group, myRole: d.myRole, posts: d.posts, abilities: d.abilities as Abilities };
+    return { group: d.group, myRole: d.myRole, posts: d.posts, abilities: d.abilities as Abilities, pushMutedUntil: d.pushMutedUntil };
   }
   const me = current?.id ?? '';
   const [g, abilities, posts, membership] = await Promise.all([
@@ -54,10 +54,20 @@ export async function getGroup(id: string): Promise<GroupView> {
     rpc('group_abilities', { p_group: id }),
     run(sb().from('posts').select('*, reactions(emoji, user_id), poll_options(id, label, position, poll_votes(user_id))')
       .eq('group_id', id).neq('status', 'removed').order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(100)),
-    run(sb().from('memberships').select('hidden_at').eq('group_id', id).eq('user_id', me)),
+    run(sb().from('memberships').select('hidden_at, push_muted_until').eq('group_id', id).eq('user_id', me)),
   ]);
   const { role, ...rest } = abilitiesSchema.parse(abilities);
-  return { group: toGroup(g), myRole: role, posts: posts.map(toPost), abilities: rest, hidden: membership[0] ? !!membership[0].hidden_at : null };
+  const mine = membership[0];
+  return {
+    group: toGroup(g), myRole: role, posts: posts.map(toPost), abilities: rest,
+    hidden: mine ? !!mine.hidden_at : null, pushMutedUntil: mine ? mine.push_muted_until : undefined,
+  };
+}
+
+/** Keep the group's notifications off your phone for `minutes` (null: until you turn them back on), or unmute it (0). */
+export async function muteGroup(groupId: string, minutes: number | null): Promise<string | null> {
+  if (!live) return mock.muteGroup(groupId, minutes);
+  return rpc('group_mute', minutes === null ? { p_group: groupId } : { p_group: groupId, p_minutes: minutes });
 }
 
 export async function getComments(postId: string): Promise<Comment[]> {
