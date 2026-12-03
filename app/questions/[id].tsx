@@ -1,19 +1,21 @@
 /**
- * One question: the conversation between the person who asked and the school,
- * a reply box, closing, and (for routers) assigning it to faculty or staff.
+ * One question: the conversation between the person who asked and the school, in the app's chat bubbles
+ * (src/comms/ChatBubbles.tsx; the school's answers stand out), a reply box, closing, and (for routers) assigning it to
+ * faculty or staff.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import {
-  getQuestion, listUsers, myAccess, questionAssign, questionClose, questionReply, subscribeQuestions,
+  getQuestion, getUser, listUsers, myAccess, questionAssign, questionClose, questionReply, subscribeQuestions,
   type Person, type QuestionMessage, type SchoolQuestion,
 } from '../../src/api/connect';
-import { age, ageColor, askerStatus, GREEN, nameOf, waiting, when } from '../../src/questions/format';
+import { age, ageColor, askerStatus, nameOf, waiting, when } from '../../src/questions/format';
 import { QuestionsGate } from '../../src/questions/QuestionsGate';
+import { CHAT_STRIPE, ChatBubbles, ChatComposer, useStickToBottom } from '../../src/comms/ChatBubbles';
 import { useMarkRead } from '../../src/comms/ChatMute';
-import { C, Card, Chip, Loading, P, ask, s } from '../../src/ui';
+import { C, Card, Chip, Loading, P, ask, s, useBottomInset } from '../../src/ui';
 import { SCHOOL } from '../../src/school';
 
 export default function QuestionScreen() {
@@ -28,7 +30,9 @@ function Detail({ id, me }: { id: string; me: Person }) {
   const [find, setFind] = useState<string | null>(null);   // assign search, while open
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
-  const scroll = useRef<ScrollView>(null);
+  const { toBottom, ...stick } = useStickToBottom<ScrollView>();
+  const bottomInset = useBottomInset();
+  const headerHeight = useHeaderHeight();   // so the keyboard leaves the message box showing
 
   const load = useCallback(() => getQuestion(id).then(setData).catch(() => setData({ question: null, messages: [] })), [id]);
   useFocusEffect(useCallback(() => { load(); return subscribeQuestions(load); }, [load]));
@@ -58,12 +62,12 @@ function Detail({ id, me }: { id: string; me: Person }) {
   const st = askerStatus(q);
   const send = () => {
     const body = draft.trim();
-    if (body) act(() => questionReply(q.id, body), () => { setDraft(''); setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 300); });
+    if (body) act(() => questionReply(q.id, body), () => { setDraft(''); toBottom(); });
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={100}>
-      <ScrollView ref={scroll} style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={headerHeight}>
+      <ScrollView {...stick} style={{ flex: 1 }} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
         <Stack.Screen options={{ title: q.topic }} />
         <Card style={{ gap: 8 }}>
           <Text style={{ fontSize: 20, fontWeight: '800', color: C.ink }}>{q.subject}</Text>
@@ -105,24 +109,8 @@ function Detail({ id, me }: { id: string; me: Person }) {
           </Card>
         )}
 
-        {data.messages.map((m) => {
-          const mine = m.authorId === me.id;
-          return (
-            <View key={m.id} style={{
-              alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '88%', borderRadius: 14, padding: 12, gap: 4,
-              backgroundColor: m.fromSchool ? '#E8F5EC' : mine ? C.primary : C.card, borderWidth: m.fromSchool || mine ? 0 : 1, borderColor: C.line,
-            }}>
-              <View style={[s.row, { gap: 6 }]}>
-                {m.fromSchool && <Ionicons name="school" size={14} color={GREEN} />}
-                <Text style={{ fontSize: 13, fontWeight: '800', color: mine && !m.fromSchool ? '#fff' : m.fromSchool ? GREEN : C.ink }}>
-                  {mine ? 'You' : nameOf(m.authorId)}{m.fromSchool ? ` · ${SCHOOL.name}` : ''}
-                </Text>
-                <Text style={{ fontSize: 12, color: mine && !m.fromSchool ? '#DCE3F7' : C.muted }}>{when(m.createdAt)}</Text>
-              </View>
-              <Text style={{ fontSize: 15, lineHeight: 22, color: mine && !m.fromSchool ? '#fff' : C.ink }}>{m.body}</Text>
-            </View>
-          );
-        })}
+        <ChatBubbles messages={data.messages} meId={me.id} name={(m) => nameOf(m.authorId)}
+          person={(m) => (m.authorId ? getUser(m.authorId) : null)} leader={(m) => (m.fromSchool ? SCHOOL.name : null)} />
         {asker && waiting(q) && <P muted>The school hasn't answered yet. You'll get a notification when it does.</P>}
         {q.status === 'closed' && <P muted>This question is closed. {asker ? 'Replying opens it again.' : ''}</P>}
 
@@ -135,13 +123,9 @@ function Detail({ id, me }: { id: string; me: Person }) {
         )}
       </ScrollView>
 
-      <View style={[s.row, { padding: 12, borderTopWidth: 1, borderColor: C.line, backgroundColor: C.card }]}>
-        <TextInput style={[s.input, { flex: 1 }]} multiline maxLength={4000} value={draft} onChangeText={setDraft}
-          placeholder={asker ? 'Add a follow-up…' : 'Write an answer…'} />
-        <Pressable onPress={send} disabled={busy || !draft.trim()} accessibilityRole="button" accessibilityLabel="Send"
-          style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center', opacity: busy || !draft.trim() ? 0.4 : 1 }}>
-          <Ionicons name="send" size={18} color="#fff" />
-        </Pressable>
+      <View style={{ padding: 12, paddingBottom: 12 + bottomInset, ...CHAT_STRIPE, backgroundColor: C.card }}>
+        <ChatComposer placeholder={asker ? 'Add a follow-up…' : 'Write an answer…'} value={draft} onChange={setDraft} onSend={send}
+          busy={busy} maxLength={4000} />
       </View>
     </KeyboardAvoidingView>
   );

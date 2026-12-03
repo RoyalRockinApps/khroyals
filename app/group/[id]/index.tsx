@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, Switch, Text, View, type ViewToken } from 'react-native';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -11,6 +11,7 @@ import { CHAT_STRIPE, ChatComposer, PlusButton } from '../../../src/comms/ChatBu
 import { GroupChat, QUICK_REACTIONS } from '../../../src/comms/GroupChat';
 import { MenuSheet, type MenuItem } from '../../../src/comms/MenuSheet';
 import { MuteSheet, useMarkRead } from '../../../src/comms/ChatMute';
+import { setOpenChat } from '../../../src/comms/openChat';
 import { isMuted, muteLabel } from '../../../src/comms/mute';
 import { PollSheet } from '../../../src/comms/PollSheet';
 import { MODE_LABELS } from '../../../src/comms/presets';
@@ -193,7 +194,8 @@ export default function GroupScreen() {
     setFollows((f) => { const n = new Set(f); if (on) n.add(postId); else n.delete(postId); return n; });
     setPostFollow(postId, on).catch((e) => { Alert.alert('Not allowed', e.message); reload(); });
   };
-  // Open, it's read (for Messages), again as new posts come in.
+  // Open, it's read (for Messages), again as new posts come in, and its new posts don't pop up as pushes.
+  useFocusEffect(useCallback(() => (id ? setOpenChat('group', id) : undefined), [id]));
   useMarkRead('group', id, view?.posts.reduce<string | null>((at, p) => (!at || p.createdAt > at ? p.createdAt : at), null));
   if (!view) return <Loading />;
 

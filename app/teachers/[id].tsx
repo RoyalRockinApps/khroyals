@@ -1,20 +1,22 @@
 /**
- * One Ask the Teacher conversation, texting style (yours on the right). `id` 'new' with
+ * One Ask the Teacher conversation, in the app's chat bubbles (src/comms/ChatBubbles.tsx). `id` 'new' with
  * `student` and `teacher` starts one: the first message creates it. A student's conversation:
  * the student and the teacher write, their parents and reviewers read. With `family=1`, a
  * conversation between the child's parents and the teacher (the child isn't in it): both
  * parents and the teacher write, each message under its writer's name. `who` names the other
  * side of one not started yet.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { Ionicons } from '@expo/vector-icons';
 import {
   familySend, familyThread, familyThreadFor, familyThreadRead, getUser, live, session, subscribeTeacherMessages, teacherSend, teacherThread,
-  teacherThreadFor, teacherThreadRead, type FamilyThread, type Person, type TeacherThread,
+  teacherThreadFor, teacherThreadRead, type FamilyMessage, type FamilyThread, type Person, type TeacherMessage, type TeacherThread,
 } from '../../src/api/connect';
-import { C, Card, Input, Loading, P, s, useBottomInset } from '../../src/ui';
+import { CHAT_STRIPE, ChatBubbles, ChatComposer, useStickToBottom } from '../../src/comms/ChatBubbles';
+import { C, Card, Loading, P, s, useBottomInset } from '../../src/ui';
 
 const nameOf = (id: string) => { const p = getUser(id); return p ? `${p.firstName} ${p.lastName}`.trim() : ''; };
 
@@ -29,8 +31,9 @@ export default function Conversation() {
   const [thread, setThread] = useState<TeacherThread | FamilyThread | null | undefined>(undefined);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
-  const scroll = useRef<ScrollView>(null);
+  const { toBottom, ...stick } = useStickToBottom<ScrollView>();
   const bottomInset = useBottomInset();
+  const headerHeight = useHeaderHeight();   // so the keyboard leaves the message box showing
 
   const load = useCallback(async () => {
     if (!live) return setThread(null);
@@ -48,7 +51,6 @@ export default function Conversation() {
     if (t && !family && p && (p.id === t.studentId || p.id === t.teacherId)) teacherThreadRead(t.id).catch(() => {});
   }, [id, fresh, student, teacher, family]);
   useFocusEffect(useCallback(() => { load(); return subscribeTeacherMessages(load); }, [load]));
-  useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 100); }, [thread?.messages.length]);
 
   const studentId = thread?.studentId ?? student;
   const teacherId = thread?.teacherId ?? teacher;
@@ -67,6 +69,7 @@ export default function Conversation() {
     try {
       const threadId = await (family ? familySend : teacherSend)(studentId, teacherId, body);
       setDraft('');
+      toBottom();
       if (fresh) router.replace(at(threadId)); else await load();
     } catch (e: any) {
       Alert.alert('Ask the Teacher', e.message);
@@ -79,9 +82,9 @@ export default function Conversation() {
   const messages = thread?.messages ?? [];
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={100}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={headerHeight}>
       {header}
-      <ScrollView ref={scroll} style={s.screen} contentContainerStyle={[s.pad, { gap: 8 }]} keyboardShouldPersistTaps="handled">
+      <ScrollView {...stick} style={{ flex: 1 }} contentContainerStyle={[s.pad, { gap: 10 }]} keyboardShouldPersistTaps="handled">
         {!canWrite && thread && (
           <Card style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
             <Ionicons name="eye-outline" size={20} color={C.muted} />
@@ -102,41 +105,15 @@ export default function Conversation() {
             </Text>
           </Card>
         )}
-        {messages.length === 0 && <P muted>{canWrite ? `Write your first message${other ? ` to ${other}` : ''}.` : 'No messages yet.'}</P>}
-        {messages.map((m, i) => {
-          const mine = m.authorId === me?.id;
-          const fromTeacher = m.authorId === teacherId;
-          const day = new Date(m.createdAt).toDateString();
-          const newDay = i === 0 || new Date(messages[i - 1].createdAt).toDateString() !== day;
-          return (
-            <View key={m.id} style={{ gap: 6 }}>
-              {newDay && <Text style={{ alignSelf: 'center', color: C.muted, fontSize: 12, fontWeight: '700' }}>
-                {new Date(m.createdAt).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-              </Text>}
-              <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%', gap: 2 }}>
-                {!mine && <Text style={{ fontSize: 12, color: C.muted, fontWeight: '700', marginLeft: 4 }}>
-                  {(m as { authorName?: string }).authorName ?? (fromTeacher ? thread?.teacherName : thread?.studentName)}
-                </Text>}
-                <View style={{ borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9,
-                  backgroundColor: mine ? C.primary : '#E9EDF5', borderBottomRightRadius: mine ? 4 : 18, borderBottomLeftRadius: mine ? 18 : 4 }}>
-                  <Text style={{ fontSize: 16, lineHeight: 22, color: mine ? '#fff' : C.ink }}>{m.body}</Text>
-                </View>
-                <Text style={{ fontSize: 11, color: C.muted, alignSelf: mine ? 'flex-end' : 'flex-start', marginHorizontal: 4 }}>
-                  {new Date(m.createdAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
-                </Text>
-              </View>
-            </View>
-          );
-        })}
+        <ChatBubbles<TeacherMessage | FamilyMessage> messages={messages} meId={me?.id ?? null}
+          empty={canWrite ? `Write your first message${other ? ` to ${other}` : ''}.` : 'No messages yet.'}
+          name={(m) => ('authorName' in m && m.authorName) || (m.authorId === teacherId ? thread?.teacherName : thread?.studentName) || ''}
+          person={(m) => (m.authorId ? getUser(m.authorId) : null)}
+          leader={(m) => (m.authorId === teacherId ? 'Teacher' : null)} />
       </ScrollView>
       {canWrite && (
-        <View style={[s.row, { padding: 10, paddingBottom: 10 + bottomInset, backgroundColor: C.card, borderTopWidth: 1, borderTopColor: C.line }]}>
-          <Input style={{ flex: 1, maxHeight: 120 }} placeholder="Message…" value={draft} onChangeText={setDraft} maxLength={2000} multiline />
-          <Pressable onPress={send} disabled={busy || !draft.trim()} accessibilityRole="button" accessibilityLabel="Send"
-            style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center',
-              opacity: busy || !draft.trim() ? 0.4 : 1 }}>
-            <Ionicons name="send" size={18} color="#fff" />
-          </Pressable>
+        <View style={{ padding: 12, paddingBottom: 12 + bottomInset, ...CHAT_STRIPE, backgroundColor: C.card }}>
+          <ChatComposer placeholder="Message…" value={draft} onChange={setDraft} onSend={send} busy={busy} maxLength={2000} />
         </View>
       )}
     </KeyboardAvoidingView>

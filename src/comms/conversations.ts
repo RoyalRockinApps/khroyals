@@ -41,3 +41,27 @@ export function whenLabel(iso: string, now = new Date()): string {
   if (now.getTime() - d.getTime() < 6 * 86_400_000) return d.toLocaleDateString('en-US', { weekday: 'short' });
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' as const } : {}) });
 }
+
+/** One way to start a conversation from Messages' + (the screen that starts it). */
+export type NewMessageChoice = { key: 'teacher' | 'students' | 'parents' | 'children' | 'school'; label: string; icon: string; href: string };
+
+/**
+ * What the + on Messages offers this person: the ways they can start a conversation, each opening the screen that
+ * starts it. Students write to their teachers; teachers (people who lead a class section) to a student or a student's
+ * parents; parents to their children's teachers; anyone but Family accounts and substitutes asks the school. Nothing
+ * for Family accounts, substitutes or accounts waiting for approval.
+ */
+export function newMessageChoices(p: { schoolRole: string; pending?: boolean } | null, has: { children: number; sections: number }): NewMessageChoice[] {
+  if (!p || p.pending || p.schoolRole === 'family' || p.schoolRole === 'substitute') return [];
+  const out: NewMessageChoice[] = [];
+  if (p.schoolRole === 'student') out.push({ key: 'teacher', label: 'A teacher', icon: 'school-outline', href: '/teachers' });
+  else {
+    if (has.sections > 0) {
+      out.push({ key: 'students', label: 'A student in your classes', icon: 'person-outline', href: '/teachers?show=students' });
+      out.push({ key: 'parents', label: "A student's parents", icon: 'people-outline', href: '/teachers?show=parents' });
+    }
+    if (has.children > 0) out.push({ key: 'children', label: "Your child's teacher", icon: 'school-outline', href: '/teachers?show=children' });
+  }
+  out.push({ key: 'school', label: 'Ask the School', icon: 'help-circle-outline', href: '/questions/new' });
+  return out;
+}

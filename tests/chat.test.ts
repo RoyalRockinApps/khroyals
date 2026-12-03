@@ -52,8 +52,9 @@ test("a group's posts (pinned first, newest first) are shown oldest first, pinne
   assert.deepEqual(posts.map((p) => p.id), ['pinned-old', 'new', 'mid'], 'the list it was given stays as it was');
 });
 
-test('every group chat draws the same bubbles, and none draws its own', () => {
-  const chats = ['src/comms/GroupChat.tsx', 'app/volunteer/[id].tsx', 'app/board/[id]/chat.tsx', 'src/sports/team/TeamChat.tsx'];
+test('every chat draws the same bubbles, and none draws its own', () => {
+  const chats = ['src/comms/GroupChat.tsx', 'app/volunteer/[id].tsx', 'app/board/[id]/chat.tsx', 'src/sports/team/TeamChat.tsx',
+    'app/teachers/[id].tsx', 'app/questions/[id].tsx'];
   for (const file of chats) {
     const src = readFileSync(file, 'utf8');
     assert.match(src, /<ChatBubbles\b|<ChatRowView\b/, `${file} uses ChatBubbles`);
@@ -64,7 +65,7 @@ test('every group chat draws the same bubbles, and none draws its own', () => {
 
 test('every chat has the gold stripe between its messages and its typing area', () => {
   const chats = ['app/group/[id]/index.tsx', 'src/comms/GroupChat.tsx', 'app/volunteer/[id].tsx', 'app/board/[id]/chat.tsx',
-    'src/sports/team/TeamChat.tsx'];
+    'src/sports/team/TeamChat.tsx', 'app/teachers/[id].tsx', 'app/questions/[id].tsx'];
   for (const file of chats) assert.match(readFileSync(file, 'utf8'), /CHAT_STRIPE/, `${file} has the gold stripe`);
 });
 
@@ -100,4 +101,18 @@ test("a push about the chat on screen stays quiet; any other still pops up", () 
   other();
   assert.equal(aboutOpenChat({ chat: 'team', chatId: 't1' }), false, 'left: it pops up again');
   assert.match(readFileSync('src/comms/push.ts', 'utf8'), /aboutOpenChat\(n\.request\.content\.data\)/, 'the push handler asks');
+});
+
+test("a group on screen keeps its new posts quiet, but not replies, notices to its members, alerts or announcements", () => {
+  const leave = setOpenChat('group', 'g1');
+  assert.equal(aboutOpenChat({ groupId: 'g1', postId: 'p1' }), true, 'a new post');
+  assert.equal(aboutOpenChat({ groupId: 'g2', postId: 'p1' }), false, 'another group');
+  assert.equal(aboutOpenChat({ groupId: 'g1', postId: 'p1', commentId: 'c1', reply: true }), false, 'a reply is behind a long press');
+  assert.equal(aboutOpenChat({ groupId: 'g1' }), false, 'a notice sent to its members');
+  assert.equal(aboutOpenChat({ groupId: 'g1', postId: 'p1', announcementId: 'a1' }), false, 'an announcement');
+  assert.equal(aboutOpenChat({ groupId: 'g1', postId: 'p1', alertId: 'x1', level: 'critical' }), false, 'an alert');
+  assert.equal(aboutOpenChat({ chat: 'group', chatId: 'g1', alertId: 'x1' }), false);
+  leave();
+  assert.equal(aboutOpenChat({ groupId: 'g1', postId: 'p1' }), false, 'left: it pops up again');
+  assert.match(readFileSync('app/group/[id]/index.tsx', 'utf8'), /useFocusEffect\(useCallback\(\(\) => \(id \? setOpenChat\('group', id\)/);
 });

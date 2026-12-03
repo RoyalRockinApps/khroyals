@@ -5,7 +5,8 @@
  *   and past-due ones behind "Show past forms". With Send forms it's everyone's (the others' say who sent them).
  * - Bulletins: + Class bulletin and + Note to a family, and what they sent in the last 90 days with how many parents
  *   opened it.
- * - From parents: notes parents wrote them from their Folder in the last 90 days, New until opened.
+ * - From parents: their conversations with students' parents (Ask the Teacher's, where parents now write from the
+ *   Folder's +), unread ones marked New, then the notes parents wrote from their Folder before that (the last 90 days).
  * Only people who lead a class section (or sent or got a note) have the last two, so the rest see their forms alone.
  * Absence reports are in Classes, with the roll. `?show=forms|notes|parents` opens a tab.
  */
@@ -14,7 +15,8 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  errorText, mySections, parentNotes, sentFolderNotes, sentForms, type ParentNote, type Person, type SentFolderNote, type SentForm,
+  errorText, familyConversations, mySections, parentNotes, sentFolderNotes, sentForms, type FamilyConversation, type ParentNote, type Person,
+  type SentFolderNote, type SentForm,
 } from '../api/connect';
 import { PAST_STYLE, PastToggle, usePastToggle } from '../calendar/PastToggle';
 import { schoolToday } from '../calendar/past';
@@ -23,7 +25,7 @@ import { sentFormLists } from './folderLists';
 import { GREEN, Progress, dueText } from './parts';
 
 type Tab = 'forms' | 'notes' | 'parents';
-type Data = { forms: SentForm[]; notes: SentFolderNote[]; classes: number; fromParents: ParentNote[] };
+type Data = { forms: SentForm[]; notes: SentFolderNote[]; classes: number; fromParents: ParentNote[]; parents: FamilyConversation[] };
 
 const shortDay = (at: string) => new Date(at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
@@ -37,22 +39,23 @@ export function StaffFolder({ me }: { me: Person }) {
   const past = usePastToggle();
 
   const load = useCallback(() => {
-    Promise.all([sentForms(), sentFolderNotes(), mySections(), parentNotes()])
-      .then(([forms, notes, sections, fromParents]) => {
-        setData({ forms, notes, classes: sections.length, fromParents: fromParents.filter((n) => !n.mine) });
+    Promise.all([sentForms(), sentFolderNotes(), mySections(), parentNotes(), familyConversations().catch(() => [])])
+      .then(([forms, notes, sections, fromParents, conversations]) => {
+        setData({ forms, notes, classes: sections.length, fromParents: fromParents.filter((n) => !n.mine),
+          parents: conversations.filter((c) => c.teacherId === me.id) });
         setError(null);
       })
       .catch((e) => setError(errorText(e)));
-  }, []);
+  }, [me.id]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   if (error && !data) return <View style={[s.screen, s.pad]}><Card><P muted>{error}</P><Button label="Try again" onPress={load} /></Card></View>;
   if (!data) return <Loading />;
 
   const forms = sentFormLists(data.forms, schoolToday());
-  const fresh = data.fromParents.filter((n) => !n.readAt).length;
-  // Bulletins and notes from parents are a class teacher's; everyone else sends forms only.
-  const teaches = data.classes > 0 || data.notes.length > 0 || data.fromParents.length > 0;
+  const fresh = data.parents.filter((c) => c.unread).length + data.fromParents.filter((n) => !n.readAt).length;
+  // Bulletins and what parents write are a class teacher's; everyone else sends forms only.
+  const teaches = data.classes > 0 || data.notes.length > 0 || data.fromParents.length > 0 || data.parents.length > 0;
   const shown: Tab = teaches ? tab : 'forms';
 
   return (
@@ -95,10 +98,17 @@ export function StaffFolder({ me }: { me: Person }) {
 
       {shown === 'parents' && (
         <>
-          {data.fromParents.length === 0
-            ? <Card><P muted>When a parent writes to you from their Folder, the note shows up here, and you can answer with a note back.</P></Card>
-            : data.fromParents.map((n) => <ParentNoteCard key={n.id} n={n} />)}
-          {data.fromParents.length > 0 && <P muted>Notes from the last 90 days.</P>}
+          <Button kind="ghost" label="Write to a student's parents" onPress={() => router.push('/teachers?show=parents')} />
+          {data.parents.length === 0 && data.fromParents.length === 0 && (
+            <Card><P muted>When a parent writes to you, the conversation shows up here (and in Messages), and you answer them there.</P></Card>
+          )}
+          {data.parents.map((c) => <ParentConversationCard key={c.id} c={c} />)}
+          {data.fromParents.length > 0 && (
+            <>
+              <P muted>Earlier notes parents wrote from their Folder (the last 90 days):</P>
+              {data.fromParents.map((n) => <ParentNoteCard key={n.id} n={n} />)}
+            </>
+          )}
         </>
       )}
     </ScrollView>
@@ -156,7 +166,28 @@ function SentNoteCard({ n }: { n: SentFolderNote }) {
   );
 }
 
-/** A note a parent wrote them, New until they open it. */
+/** A conversation with a student's parents (Ask the Teacher's), New while there's something they haven't read. */
+function ParentConversationCard({ c }: { c: FamilyConversation }) {
+  const first = c.studentName.split(' ')[0];
+  return (
+    <Card onPress={() => router.push(`/teachers/${c.id}?family=1` as Href)} style={{ gap: 4 }}>
+      <View style={[s.row, { gap: 8 }]}>
+        <Ionicons name={c.unread ? 'chatbubbles' : 'chatbubbles-outline'} size={20} color={C.primary} />
+        <Text style={{ flex: 1, fontSize: 16, fontWeight: '800', color: C.ink }} numberOfLines={1}>{`${first}'s parents`}</Text>
+        {c.unread && (
+          <View style={{ paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: C.accent }}>
+            <Text style={{ color: '#fff', fontWeight: '900', fontSize: 11 }}>NEW</Text>
+          </View>
+        )}
+      </View>
+      {!!c.parents && <Text style={{ color: C.muted }} numberOfLines={1}>{c.parents}</Text>}
+      {!!c.lastBody && <Text style={{ color: C.ink }} numberOfLines={2}>{c.lastFromTeacher ? `You: ${c.lastBody}` : c.lastBody}</Text>}
+      <Text style={{ color: C.muted }}>{shortDay(c.lastMessageAt)}</Text>
+    </Card>
+  );
+}
+
+/** A note a parent wrote them from their Folder (before parents wrote in Ask the Teacher), New until they open it. */
 function ParentNoteCard({ n }: { n: ParentNote }) {
   return (
     <Card onPress={() => router.push(`/forms/from-parent/${n.id}` as Href)} style={{ gap: 4 }}>

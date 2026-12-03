@@ -4,7 +4,7 @@
  * folder in the school's colors saying what's new inside. Tapping it blurs the page behind, brings the Folder
  * (src/schoolForms/Folder.tsx) up from where the card was, as tall as the screen allows, and swings its cover open;
  * tapping anywhere outside it (or the × on its bottom left corner) swings it shut and puts it back. The + on its bottom
- * right corner offers a note to a teacher (app/forms/to-teacher.tsx) or an Excused Absence. Under it, Done & removed
+ * right corner offers a message to a teacher (Ask the Teacher's parent conversations) or an Excused Absence. Under it, Done & removed
  * (the Folder screen, app/forms). Tapping a paper or one of those closes the folder and opens it. Android dims the page instead of blurring it (a pop-up window can't blur what's behind
  * it there).
  */
@@ -149,17 +149,18 @@ export function MainFolder({ person, staffView }: { person: Person | null; staff
                     <Ionicons name="close" size={22} color="#fff" />
                   </Pressable>
                 ),
-                // + writes to a teacher or tells the office about an absence; its choices open above it (parents only).
+                // + messages a teacher (Ask the Teacher's parent conversations) or tells the office about an absence; its
+                // choices open above it (parents only).
                 right: !readOnly && (
                   <>
                     {menu && (
                       <View style={styles.menu}>
-                        <Choice icon="create-outline" label="Note to a teacher" onPress={() => go('/forms/to-teacher' as Href)} />
+                        <Choice icon="chatbubbles-outline" label="Message a teacher" onPress={() => go('/teachers?show=children' as Href)} />
                         <Choice icon="bed-outline" label="Excused Absence" onPress={() => go('/forms/excused-absence')} />
                       </View>
                     )}
                     <Pressable onPress={() => setMenu(!menu)} accessibilityRole="button" accessibilityState={{ expanded: menu }} hitSlop={8}
-                      accessibilityLabel={menu ? 'Close the menu' : 'Write a note to a teacher or report an absence'}
+                      accessibilityLabel={menu ? 'Close the menu' : 'Message a teacher or report an absence'}
                       style={({ pressed }) => [styles.round, styles.plus, pressed && { transform: [{ scale: 0.94 }] }]}>
                       <Ionicons name={menu ? 'close' : 'add'} size={24} color="#fff" />
                     </Pressable>

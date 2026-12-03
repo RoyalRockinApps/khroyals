@@ -12,9 +12,10 @@ export async function unreadNotificationCount(): Promise<number> {
   return Number(await rpc('my_unread_count'));
 }
 
-/** New notifications this person can see (row-level security sends only theirs). */
+/** New or changed notifications this person can see (row-level security sends only theirs). */
 export function subscribeNotifications(onChange: () => void): () => void {
-  return subscribeChanges('subscribeNotifications', [{ event: 'INSERT', table: 'notifications' }], onChange);
+  // Updates too: messages close together in a chat update its one notification, and Messages should show them.
+  return subscribeChanges('subscribeNotifications', [{ event: 'INSERT', table: 'notifications' }, { event: 'UPDATE', table: 'notifications' }], onChange);
 }
 
 /** Every notification this person may see (admin portal history). */

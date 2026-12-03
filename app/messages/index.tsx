@@ -2,13 +2,15 @@
  * Messages (the chat icon beside the bell): every conversation the person is in, newest first, with how many messages
  * are new in each: their groups, the class, team and Volunteer chats, Ask the Teacher (with a student, or with a
  * child's parents) and Ask the School. A tap opens the conversation itself; opening it marks it read. The last 90 days.
+ * The + in the header starts a new one, with the ways this person can (`newMessageChoices`).
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { Stack, router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import type { Conversation } from '../../src/api/connect';
-import { KIND_ICON, KIND_LABEL, conversationHref, whenLabel } from '../../src/comms/conversations';
+import { live, me, myChildren, mySections, type Conversation } from '../../src/api/connect';
+import { KIND_ICON, KIND_LABEL, conversationHref, newMessageChoices, whenLabel } from '../../src/comms/conversations';
+import { MenuSheet } from '../../src/comms/MenuSheet';
 import { loadMessages, useConversations } from '../../src/comms/messages';
 import { C, Card, H, Loading, P, s } from '../../src/ui';
 
@@ -52,11 +54,33 @@ export default function MessagesScreen() {
   const list = useConversations();
   const [onlyNew, setOnlyNew] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [has, setHas] = useState<{ children: number; sections: number } | null>(null);
+  const [writing, setWriting] = useState(false);
   useFocusEffect(useCallback(() => { loadMessages(); }, []));
+  useEffect(() => {
+    if (!live) return;
+    Promise.all([myChildren().catch(() => []), mySections().catch(() => [])])
+      .then(([children, sections]) => setHas({ children: children.length, sections: sections.length }));
+  }, []);
   const refresh = () => { setRefreshing(true); loadMessages().finally(() => setRefreshing(false)); };
+  const choices = has ? newMessageChoices(me(), has) : [];
 
-  const header = <Stack.Screen options={{ title: 'Messages' }} />;
-  if (!list) return <>{header}<Loading /></>;
+  const header = (
+    <Stack.Screen options={{
+      title: 'Messages',
+      headerRight: choices.length ? () => (
+        <Pressable onPress={() => setWriting(true)} accessibilityRole="button" accessibilityLabel="New message" hitSlop={8}
+          style={({ pressed }) => ({ paddingHorizontal: 8, opacity: pressed ? 0.6 : 1 })}>
+          <Ionicons name="create-outline" size={24} color="#fff" />
+        </Pressable>
+      ) : undefined,
+    }} />
+  );
+  const sheet = writing && (
+    <MenuSheet title="New message" note="Who do you want to write to?" onClose={() => setWriting(false)}
+      items={choices.map((c) => ({ icon: c.icon as keyof typeof Ionicons.glyphMap, label: c.label, run: () => router.push(c.href as never) }))} />
+  );
+  if (!list) return <>{header}<Loading />{sheet}</>;
   const shown = onlyNew ? list.filter((c) => c.unread > 0) : list;
   const fresh = list.filter((c) => c.unread > 0).length;
 
@@ -68,7 +92,7 @@ export default function MessagesScreen() {
     </Pressable>
   );
 
-  return (
+  return (<>
     <FlatList
       style={s.screen} contentContainerStyle={s.pad} data={shown} keyExtractor={(c) => `${c.kind}:${c.id}`}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={C.primary} />}
@@ -85,5 +109,6 @@ export default function MessagesScreen() {
       ListFooterComponent={list.length > 0 ? <P muted>Conversations from the last 90 days.</P> : null}
       renderItem={({ item }) => <Row c={item} />}
     />
-  );
+    {sheet}
+  </>);
 }

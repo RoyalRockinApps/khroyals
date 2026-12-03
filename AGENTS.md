@@ -104,11 +104,12 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   and take no new posts, comments or events (trigger `app.refuse_archived`). Only an archived group is deleted
   (`group_delete`, its name typed to confirm), logged in the school-wide audit log.
 - **Chats look one way** (`src/comms/ChatBubbles.tsx`; runs and day lines in `src/comms/chatRuns.ts`): Connect's Group
-  Chat (`src/comms/GroupChat.tsx`), a Volunteer opportunity's chat and a board's and a team's parent chats draw `ChatBubbles` /
+  Chat (`src/comms/GroupChat.tsx`), a Volunteer opportunity's chat, a board's and a team's parent chats, Ask the Teacher's
+  conversations and Ask the School's questions draw `ChatBubbles` /
   `ChatRowView` and `ChatComposer` (yours on the right, newest at the bottom, a person's messages run together under one name and
   time), with the gold stripe (`CHAT_STRIPE`) between the messages and the typing area, so a new chat uses them too rather than its
-  own bubbles (`tests/chat.test.ts`). Ask the Teacher's one-to-one threads keep
-  their own look. Group Chat keeps everything a post card has (reactions, polls, replies, follow, stats, moderating) behind a long press;
+  own bubbles (`tests/chat.test.ts`). A leader's messages stand out (`leader`: the teacher, a coach, the school's answers
+  in Ask the School). Group Chat keeps everything a post card has (reactions, polls, replies, follow, stats, moderating) behind a long press;
   more to send than text (Create a poll, `src/comms/PollSheet.tsx`) goes behind the + on the message box's left
   (`ChatComposer`'s `onMore`, a `MenuSheet`), never as links under the box.
 - **Chat notifications** (`chat_marks`; `src/api/chats.ts`, `src/comms/ChatMute.tsx`): a new message in a class, team or
@@ -119,7 +120,8 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   (`my_notifications` leaves out `data.chatId`): Messages counts them. While someone hasn't opened the chat or that
   notification, a message within an hour of the last updates it ("3 new messages · …") instead of pushing again. Opening a
   chat marks it read and its notifications opened (`chat_read`, `useChatStatus`), and while it's on screen its pushes don't
-  pop up (`src/comms/openChat.ts`); the "new" counts on the way in are `chat_status` / `my_chat_unread`. The bell beside a
+  pop up (`src/comms/openChat.ts`; a group's new posts too, never replies, alerts or announcements); the "new" counts on the
+  way in are `chat_status` / `my_chat_unread`. The bell beside a
   chat's note mutes it on their phone like a group (`chat_mute`, `app.wants_push`); Volunteer chats also follow the
   Volunteering switch. A new chat gets the same: a kind in `chat_marks`, `app.chat_people`, `app.reads_chat` and
   `app.chat_unread`, and `notificationHref`.
@@ -131,8 +133,9 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   to, not every router). The last 90 days; the last 30 count as new. Groups and questions have read marks in `chat_marks`
   too (`useMarkRead` on their screens); Ask the Teacher keeps its own. Group previews come from published posts only and
   name the post's author, never through `app.anonymous_authors`. The icon's count is conversations with something new,
-  leaving out muted ones. A new kind of conversation goes in `my_conversations`, `ConversationKind` and
-  `conversationHref` (`tests/messages.test.ts` compares).
+  leaving out muted ones. The + in its header starts one (`newMessageChoices`: only the ways this person can, each opening
+  the screen that starts it; none for Family accounts or substitutes). A new kind of conversation goes in
+  `my_conversations`, `ConversationKind` and `conversationHref` (`tests/messages.test.ts` compares).
 - **Bulletin boards** (the Boards tab, once Connect; `app/(tabs)/connect.tsx` keeps the `/connect` route because sign-in
   links go there; `boards`, `board_items`, `board_posts`, `board_chat_messages`, `board_editors`, `academies`): a board per
   teacher (made for every `school_role = 'teacher'`, trigger `board_for_teacher`) and per academy (a school's academies are
@@ -219,7 +222,7 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   child's sections (`app.writes_family_thread`). Either side starts it (`family_send`; teachers from `family_contacts`, only
   where a parent is in the app), so it works for children without a login; everyone else in it is told. The child isn't in
   it and never reads it (`app.reads_family_thread`: the parents, the teacher and `messages.review`). Each person has their own
-  read mark; a teacher's unread ones are `parentMessages` in Needs you today. The Folder's notes to a teacher stay as they are. Students' Main Page is the short list in
+  read mark; a teacher's unread ones are `parentMessages` in Needs you today. This is where parents write to a teacher from the Folder too (below). Students' Main Page is the short list in
   `src/appTiles.ts` (`student: false` hides a tile from them), three across in the order of `STUDENT_ORDER`: a new
   tile students see goes in that list too (`tests/app-tiles.test.ts`).
   **Help sessions** (`help_sessions`, `help_session_sections`, `help_session_bookings`; `app/teachers/help.tsx`, from Ask
@@ -388,12 +391,13 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   **The Folder** (`src/schoolForms/Folder.tsx`) sits closed at the top of the Main Page for parents, and for staff with
   children here on the Standard view (`src/schoolForms/MainFolder.tsx`); tapping it blurs the page (Android dims it: a
   Modal can't blur what's behind it there), brings it up and swings it open, and a tap outside closes it. The Folder tile
-  is the senders' side, in Staff view only (`src/schoolForms/StaffFolder.tsx`: tabs Forms, Bulletins and From parents,
+  is the senders' side, in Staff view only (`src/schoolForms/StaffFolder.tsx`: tabs Forms, Bulletins and From parents (the
+  teacher's conversations with students' parents, then older notes),
   `?show=forms|notes|parents`; past-due and closed forms behind `PastToggle`, `sentFormLists`; the last two tabs only for
   people who lead a section). Absence reports stay in Classes, not here. On the Standard view `app/forms` keeps Done &
   removed and the Forms to Send to Office. The open
-  folder fills the screen's height; a × on its pocket's bottom left closes it, and a + on the bottom right offers a note
-  to a teacher or an Excused Absence. Its papers
+  folder fills the screen's height; a × on its pocket's bottom left closes it, and a + on the bottom right offers
+  Message a teacher (Ask the Teacher's parent conversations) or an Excused Absence. Its papers
   are a stack: the newsletter's latest issue always first, then teachers' notes and class bulletins, then forms to sign.
   Signed, expired (past due or closed) and removed forms leave it and stay under Done & removed for 30 days
   (`src/schoolForms/folderLists.ts`, `tests/folder.test.ts`). A parent removes a form (swipe it up, or Remove, after
@@ -417,11 +421,11 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   `app.folder_note_attach`). Only the author and the note's readers open the files (`app.reads_folder_files`). Pictures
   open full screen; PDFs and links in the in-app browser. Never raw HTML. Types and size in both the bucket and
   `attachments.ts` (`tests/folder-attachments.test.ts`).
-  **Notes to teachers** (`parent_notes`; the open Class Folder's + button → Note to a teacher, `app/forms/to-teacher.tsx`;
-  teachers read them in the Folder's From parents tab, `app/forms/from-parent/[id].tsx`): a child's parent (never
-  Family accounts) writes to one of the teachers of the child's sections (`parent_note_teachers`, `parent_note_send`,
-  `app.teaches`); the teacher is told, and opening it shows the parent Seen (`parent_note_read`). Only that parent and
-  that teacher read it (`parent_notes_list`). The teacher answers with a note into the parents' Folder (Reply).
+  **Notes to teachers** are parent–teacher conversations in Ask the Teacher now: the Folder's + → Message a teacher opens
+  `/teachers?show=children` (`app/forms/to-teacher.tsx` redirects there). The notes parents wrote before that (`parent_notes`;
+  `parent_note_send` stays for older app versions) still show in the From parents tab for 90 days
+  (`app/forms/from-parent/[id].tsx`, opening one shows the parent Seen, `parent_note_read`; only that parent and that teacher
+  read it, `parent_notes_list`), and the teacher's Reply opens the conversation with the child's parents.
 - **Car line vehicles** (`vehicles`, `carline_pickups.vehicle`): the types and colors are
   listed in both `src/carline/vehicles.ts` and the database checks, so change them together.
   A pickup stores a snapshot of the vehicle, so editing or deleting one never rewrites the line.

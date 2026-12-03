@@ -1,9 +1,10 @@
 /**
- * Chat bubbles: the one look for every group chat in the app (Connect's Group Chat, a Volunteer opportunity's chat, a
- * class's and a team's parent chats). Yours are on the right in light blue, everyone else's on the left, the newest at
- * the bottom. A person's messages sent close together are one run (chatRuns.ts): their name and the time show once on
- * top, their picture and the bubble's tail beside the last one. A leader's messages (the volunteer leader, the coaches,
- * the teacher) are filled in the school color with a star. A new chat uses these rather than drawing its own.
+ * Chat bubbles: the one look for every chat in the app (Connect's Group Chat, a Volunteer opportunity's chat, a class's
+ * and a team's parent chats, Ask the Teacher and Ask the School). Yours are on the right in light blue, everyone else's
+ * on the left, the newest at the bottom. A person's messages sent close together are one run (chatRuns.ts): their name
+ * and the time show once on top, their picture and the bubble's tail beside the last one. A leader's messages (the
+ * volunteer leader, the coaches, the teacher, the school's answers) are filled in the school color with a star. A new
+ * chat uses these rather than drawing its own.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Keyboard, Platform, Pressable, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
