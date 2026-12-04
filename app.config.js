@@ -43,11 +43,22 @@ function merge(base, over) {
 /** Every string in the plugins' settings (permission prompts) with {appName} as this school's app name. */
 const renamePlugins = (plugins, name) => JSON.parse(JSON.stringify(plugins).split('{appName}').join(name));
 
+const pluginName = (p) => (Array.isArray(p) ? p[0] : p);
+const pluginProps = (p) => (Array.isArray(p) ? p[1] ?? {} : {});
+/** The shared plugins with the school's own settings for them on top (its Android notification icon and color). */
+const schoolPlugins = (shared, own = []) => [
+  ...shared.map((p) => {
+    const mine = own.find((o) => pluginName(o) === pluginName(p));
+    return mine ? [pluginName(p), { ...pluginProps(p), ...pluginProps(mine) }] : p;
+  }),
+  ...own.filter((o) => !shared.some((p) => pluginName(p) === pluginName(o))),
+];
+
 /** The shared settings with the school's on top. */
 function forSchool(config, env = process.env) {
   const school = JSON.parse(readFileSync(join(schoolDir(schoolId(env)), 'app.json'), 'utf8')).expo;
   const out = merge(config, school);
-  out.plugins = renamePlugins(config.plugins ?? [], school.name);
+  out.plugins = renamePlugins(schoolPlugins(config.plugins ?? [], school.plugins), school.name);
   return out;
 }
 

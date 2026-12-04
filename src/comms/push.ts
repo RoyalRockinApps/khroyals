@@ -45,6 +45,10 @@ export const pushConfigured = (): boolean => Platform.OS !== 'web' && !!projectI
 const firebaseReady = (): boolean =>
   Platform.OS !== 'android' || !!(Constants.expoConfig as { android?: { googleServicesFile?: string } } | null)?.android?.googleServicesFile;
 
+/** Whether this device can get a push token: a real phone, or an Android emulator (one with Google Play gets FCM
+ *  pushes like a phone, which is how Android pushes are tested; DEVELOPING.md §7). iPhone simulators can't. */
+const getsPushes = (): boolean => Device.isDevice || Platform.OS === 'android';
+
 export type PushState = 'on' | 'denied' | 'unsupported' | 'not-configured' | 'error';
 export type Permission = 'granted' | 'denied' | 'undetermined' | 'unsupported';
 
@@ -66,7 +70,7 @@ export async function enablePush(opts: { critical?: boolean } = {}): Promise<{ s
       perm = await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: true, allowSound: true, allowCriticalAlerts: true } });
     }
     if (perm.status !== 'granted') return { state: 'denied', detail: `Notifications are turned off for ${SCHOOL.appName} in your phone's Settings.` };
-    if (!Device.isDevice) return { state: 'unsupported', detail: 'The school\'s pushes need a real phone; simulators only show the app\'s own notifications.' };
+    if (!getsPushes()) return { state: 'unsupported', detail: 'The school\'s pushes need a real phone; simulators only show the app\'s own notifications.' };
     const id = projectId();
     if (!id) return { state: 'not-configured', detail: 'Push isn\'t set up for this build yet (missing Expo project id).' };
     if (!firebaseReady()) return { state: 'not-configured', detail: 'Push isn\'t set up for this build yet (missing the school\'s Firebase app).' };
@@ -82,7 +86,7 @@ export async function enablePush(opts: { critical?: boolean } = {}): Promise<{ s
 export async function pushStatus(): Promise<{ permission: Permission; delivered: boolean }> {
   if (Platform.OS === 'web') return { permission: 'unsupported', delivered: false };
   const { status } = await Notifications.getPermissionsAsync();
-  return { permission: status as Permission, delivered: Device.isDevice && pushConfigured() };
+  return { permission: status as Permission, delivered: getsPushes() && pushConfigured() };
 }
 
 /** Stop notifications to this device (on sign-out), and forget its own ones. */

@@ -15,7 +15,7 @@ const { SCHOOLS, schoolId } = require('../schools') as { SCHOOLS: string[]; scho
 const FILES = [
   'app.json', 'school.ts', 'menu.ts', 'carline.ts', 'carlineMap.ts', 'uniform.ts', 'uniformImages.ts', 'handbook.ts', 'handbookOutline.ts', 'tiles.ts', 'fonts.ts',
   'content/site/site.json', 'content/site/home.json', 'content/site/news.json', 'content/site/calendar.json', 'content/site/pages.ts',
-  'content/site/pages/index.json', 'assets/icon.png', 'assets/favicon.png', 'assets/adaptive-icon.png',
+  'content/site/pages/index.json', 'assets/icon.png', 'assets/favicon.png', 'assets/adaptive-icon.png', 'assets/notification-icon.png',
 ];
 const configFor = (school: string) => {
   const saved = process.env.SCHOOL;
@@ -43,6 +43,41 @@ test('each school is its own app with its own data', () => {
     assert.ok(c.icon.startsWith(`./schools/${c.extra.school}/`), `${c.name}: its own icon`);
     const prompts = JSON.stringify(c.plugins);
     for (const other of apps.filter((o) => o !== c)) assert.ok(!prompts.includes(`${other.name} uses`), `${c.name}'s prompts name ${other.name}`);
+  }
+});
+
+test("a school's Firebase app (Android pushes) is its own, and only its client config is in the repo", () => {
+  assert.equal((appJson.expo as any).android?.googleServicesFile, undefined, 'google-services.json belongs in schools/<id>/');
+  for (const s of SCHOOLS) {
+    const c = configFor(s);
+    const file: string | undefined = c.android?.googleServicesFile;
+    if (!file) continue;  // no Firebase app yet: the build counts as not set up for pushes (src/comms/push.ts)
+    assert.ok(file.startsWith(`./schools/${s}/`), `${s}: its own google-services.json`);
+    const json = JSON.parse(readFileSync(join(ROOT, file), 'utf8'));
+    assert.ok(json.client.some((x: any) => x.client_info.android_client_info.package_name === c.android.package), `${s}: google-services.json is for ${c.android.package}`);
+  }
+  // The Firebase service-account key (what Expo sends Android pushes with) goes only into Expo.
+  const keys: string[] = [];
+  const walk = (dir: string) => {
+    for (const f of readdirSync(join(ROOT, dir))) {
+      const p = join(dir, f);
+      if (statSync(join(ROOT, p)).isDirectory()) walk(p);
+      else if (f.endsWith('.json') && /"private_key"|"type":\s*"service_account"/.test(readFileSync(join(ROOT, p), 'utf8'))) keys.push(p);
+    }
+  };
+  walk('schools');
+  assert.deepEqual(keys, [], 'a service-account key in the repo');
+});
+
+test("Android shows each school's own notification icon: a white shape on transparent (scripts/notification_icon.py)", () => {
+  for (const s of SCHOOLS) {
+    const plugin = configFor(s).plugins.find((p: any) => Array.isArray(p) && p[0] === 'expo-notifications');
+    assert.ok(plugin, `${s}: its notification icon and color`);
+    const { icon, color } = plugin[1];
+    assert.equal(icon, `./schools/${s}/assets/notification-icon.png`, `${s}: its own icon`);
+    assert.match(color, /^#[0-9A-F]{6}$/i, `${s}: its color`);
+    const png = readFileSync(join(ROOT, icon));
+    assert.ok([4, 6].includes(png[25]), `${s}: the icon has transparency (Android uses only its shape)`);
   }
 });
 

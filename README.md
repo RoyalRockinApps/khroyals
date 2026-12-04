@@ -25,10 +25,11 @@ SCHOOL=wca npx expo start      # Westminster
 ```
 schools/index.js        the list of schools and SCHOOL → folder (read by app.config.js and metro.config.js)
 schools/<id>/
-  app.json              app name, app IDs, link scheme, icons, web address, its Supabase project
+  app.json              app name, app IDs, link scheme, icons, web address, its Supabase project,
+                        its Android notification icon and color (plugins: expo-notifications)
   school.ts             names (app, school, community, newsletter), website, colors and fonts
   content/site/         the website's imported content
-  assets/               icon, tiles, uniform pictures, car line map
+  assets/               icon, notification icon (scripts/notification_icon.py), tiles, uniform pictures, car line map
   menu.ts uniform.ts uniformImages.ts handbook.ts handbookOutline.ts carline.ts carlineMap.ts tiles.ts fonts.ts
 supabase/schools/<id>/  database changes for that school only (its names and settings)
 ```

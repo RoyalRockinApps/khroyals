@@ -6,4 +6,5 @@ dist/
 /android/
 /ios/
 modules/**/.gradle/
+modules/**/android/build/
 .web-smoke/

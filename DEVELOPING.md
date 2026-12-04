@@ -416,7 +416,8 @@ it lists the bundle ID's credentials, including the push key, before its menu (t
 `init` writes the project id and owner into the shared `app.json`: move them to
 `schools/<id>/app.json` (`extra.eas.projectId` and `owner`; `tests/schools.test.ts`
 fails otherwise) and commit them (not secrets). KH Royals is `@b2mustangs-team/khroyals`
-(created 2026-12-03, with its Apple push key; no Firebase yet); WCA has none yet.
+(created 2026-12-03, with its Apple push key and its Firebase project `kh-royals`); WCA has
+none yet.
 
 **Order matters on iPhone:** a build with the project id registers phones for pushes
 whether or not Expo has the Apple push key, and the alert send screen and Emergency
@@ -429,8 +430,24 @@ school's `google-services.json` (`pushConfigured`).
   signing turns the capability on for the app ID. Expo stores push credentials per
   bundle ID, so a developer test build (`IOS_BUNDLE_ID=com.khroyals.app.dev`) needs
   `credentials -p ios` run with that variable set too; it can reuse the same key.
-- **Android:** also needs `google-services.json` from a Firebase project
-  (`android.googleServicesFile` in `app.json`).
+- **Android:** a Firebase project per school (console.firebase.google.com; Analytics and
+  Gemini can stay off) with an Android app for the school's package. Its
+  `google-services.json` goes in `schools/<id>/`, named by `android.googleServicesFile` in
+  the school's `app.json`; it's client config that every APK carries, so it's committed
+  (`tests/schools.test.ts` checks it's the school's own). The **service-account key**
+  (Project settings → Service accounts → Generate new private key) is a secret: it goes
+  only into Expo (`credentials -p android` → Google Service Account → *Manage your Google
+  Service Account Key for Push Notifications (FCM V1)* → *Set up…* → its path), then into
+  your keys folder, never the repo. An Android emulator gets real pushes if its system
+  image has Google Play (`google_apis_playstore`), so `push.ts` registers it like a phone
+  (an iPhone simulator never does). Build a local APK (`SCHOOL=<id> CI=1 npx expo prebuild
+  --platform android --no-install`, then `./gradlew assembleRelease` in `android/`) and
+  `adb install` it. Set `hw.keyboard=yes` in the emulator's `config.ini` before it starts,
+  so your keyboard types into it.
+  A notification's small icon is drawn from the shape alone, so each school has a white
+  silhouette of its logo (`schools/<id>/assets/notification-icon.png`, made from its adaptive
+  icon by `python3 scripts/notification_icon.py schools/<id>`, needs Pillow) and the logo's
+  color, both set for `expo-notifications` in the school's `app.json` (`tests/schools.test.ts`).
 
 Then rebuild the app, sign in and allow notifications. Test by sending an announcement
 (Announcements, or the bell page → *Send an announcement*), or with another account (Dibs on a Marketplace post). Until

@@ -14,6 +14,15 @@
       }
     },
     "icon": "./schools/wca/assets/icon.png",
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "icon": "./schools/wca/assets/notification-icon.png",
+          "color": "#B0202E"
+        }
+      ]
+    ],
     "web": {
       "favicon": "./schools/wca/assets/favicon.png"
     },

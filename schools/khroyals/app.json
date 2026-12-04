@@ -8,12 +8,22 @@
     },
     "android": {
       "package": "com.khroyals.app",
+      "googleServicesFile": "./schools/khroyals/google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./schools/khroyals/assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
       }
     },
     "icon": "./schools/khroyals/assets/icon.png",
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "icon": "./schools/khroyals/assets/notification-icon.png",
+          "color": "#2C328C"
+        }
+      ]
+    ],
     "web": {
       "favicon": "./schools/khroyals/assets/favicon.png"
     },

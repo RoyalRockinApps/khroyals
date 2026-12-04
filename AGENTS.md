@@ -50,7 +50,10 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
 
 - **Never commit secrets.** Only the Supabase URL and *publishable* key belong in
   the repo (`app.json → expo.extra`). Service-role keys, `sb_secret_…` keys and
-  `sbp_…` access tokens go in environment variables. The repo is public.
+  `sbp_…` access tokens go in environment variables. The repo is public. A school's
+  Firebase client config (`schools/<id>/google-services.json`, for Android pushes) is in
+  the repo too, since every APK carries it; its service-account key goes only into
+  Expo (DEVELOPING §7; `tests/schools.test.ts` checks).
 - **Sign-in is passwordless**: email → 6-digit code (`sendEmailCode` /
   `verifyEmailCode`), or Continue with Apple / Google (`signInWithApple`, `signInWithGoogle`;
   `src/comms/SsoButtons.tsx` shows only the providers switched on in Supabase, `ssoProviders`).
