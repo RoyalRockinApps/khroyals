@@ -617,7 +617,15 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   `supabase/seed.sql` + `supabase/setup_all.sql` with `python3 scripts/gen_seed.py`.
 - `tests/db.test.ts` runs every migration + the seed in PGlite with stubs
   (`supabase/tests/supabase_stubs.sql`). If you use a new Supabase feature
-  (schema, extension, function), add a stub there.
+  (schema, extension, function), add a stub there **and** to `aws/db/compat.sql`.
+- **The AWS move** ([aws/README.md](aws/README.md); not deployed): `tests/aws-db.test.ts` runs every migration on
+  `aws/db/compat.sql` (plain Postgres) and the AWS API against the real schema, so keep migrations free of new
+  Supabase-only pieces. A migration that adds, changes or drops a `cron.schedule` job changes `aws/db/jobs.ts` too; a
+  new `subscribeChanges` filter needs its column in both `realtime.routes` (compat.sql) and `ROUTES`
+  (`aws/api/realtime.ts`); a table query with a filter or select the AWS API doesn't read yet (`aws/api/rest.ts`) is
+  better as a function. The tests check all three. The infrastructure (`aws/infra`, CDK) has its own `package.json`
+  and isn't in `npm test`: after changing it or `aws/lambda/`, run `npm install && npm run typecheck && npm run synth`
+  there. A new school is picked up from `schools/index.js`.
 - All writes go through `SECURITY DEFINER` functions that call `app.can()` /
   `app.require_permission()`; tables are read-only to clients (except `events`).
   Keep it that way — new write paths need a function + a DB test.

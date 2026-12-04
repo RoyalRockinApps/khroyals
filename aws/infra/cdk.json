@@ -1,0 +1,7 @@
+{
+  "app": "npx tsx bin/platform.ts",
+  "context": {
+    "region": "us-east-1",
+    "webOrigin": "https://royalrockinapps.github.io"
+  }
+}

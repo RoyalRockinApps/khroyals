@@ -118,6 +118,7 @@ Ongoing after release; bugs reported in beta and after release go here too.
 
 | Item | Owner | Status | Notes |
 |---|---|---|---|
+| Move from Supabase to AWS | Ben | Needs a decision | The plan is for the app to run on AWS in the end. The database moves as it is (plain Postgres on RDS or Aurora, with its functions and row-level security), but its 800+ `auth.uid()` checks assume Supabase's sign-in tokens, and sign-in, the data API, realtime (car line, alerts, chats), storage (10 buckets), the 7 Edge Functions and pg_cron jobs all come from Supabase. The move rebuilds those on AWS's own services, not Supabase's open-source stack hosted on AWS (Ben, Dec 4, 2026): Aurora PostgreSQL, Cognito, API Gateway and Lambda, AppSync Events, S3, SES and EventBridge Scheduler, set up with the AWS CDK; a rewrite behind `src/api/`. Built for 20–30 schools: each school keeps its own database (several to an Aurora cluster; a big school can have its own), Cognito user pool, files and live channels, behind one shared API and set of Lambdas that pick the school from the address and accept only that school's sign-ins. Data never mixes, and one school can be restored, moved or removed without touching the others. Migrations go to every school's database in turn, a test school first. Car line time is the peak, since most schools dismiss in the same hour: load test them together. **Started Dec 4, 2026** ([aws/README.md](aws/README.md)): every migration and the seed run unchanged on plain Postgres (`aws/db/compat.sql`); the API core answers like Supabase's data API (functions, table reads, files, live-update pokes, step-up MFA, Cognito linking, the scheduler for the 12 pg_cron jobs) and is tested end to end in `npm test`; the infrastructure is written as code (`aws/infra`, one CDK stack that builds a valid template); nothing is deployed. Next: an AWS account (Ben), the 7 Edge Functions as Lambdas, and the app's AWS backend in `src/api/`. When to switch is an open decision (below). |
 | CarPlay | Ben | Waiting on Apple | Built; needs Apple's CarPlay entitlement and a first look at the car screen in the simulator ([DEVELOPING §8](DEVELOPING.md#8-carplay)). |
 | File and photo attachments in Connect posts | — | Not started | The storage bucket and "attach files" permission exist, but the app has no upload button. |
 | Better graphics for the car line's festive touches | Ben | Not started | The big screen's holiday and break scenes (`src/carline/SeasonScene.tsx`) are built from emoji piles and pop-out emoji characters, which look a little different on each TV and computer. Replace them with custom artwork: drawn piles and characters for each break and holiday, matched to the school's look. |
@@ -135,6 +136,8 @@ Ongoing after release; bugs reported in beta and after release go here too.
 
 ## Open decisions
 
+- [ ] When does the app move to AWS's own services (Phase 5): before launch, so production starts there instead of
+  on a paid Supabase plan (Production setup), or after?
 - [ ] How do Apple's reviewers get in? The app opens only for approved accounts, so App Review (and
   Beta App Review for a new version) needs a working sign-in. They can't read an emailed code; options
   are a reviewer account the team watches and approves on request, or Sign in with Apple (once

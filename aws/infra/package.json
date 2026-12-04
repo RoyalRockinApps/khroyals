@@ -1,0 +1,24 @@
+{
+  "name": "school-apps-infra",
+  "private": true,
+  "description": "The school apps' AWS platform as code (aws/README.md). Not deployed yet.",
+  "scripts": {
+    "build": "node build.mjs",
+    "synth": "node build.mjs && cdk synth",
+    "diff": "node build.mjs && cdk diff",
+    "deploy": "node build.mjs && cdk deploy",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "2.278.0",
+    "constructs": "^10.8.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "aws-cdk": "^2.1149.0",
+    "esbuild": "^0.25.12",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}
