@@ -42,7 +42,7 @@ const ALL_APPS: App[] = [
   { label: 'Alerts', icon: 'warning', color: '#B42318', href: '/alerts', staffOnly: true },
   // Push and bell notifications and splash pages, for people who send the school's notifications.
   { label: 'Announcements', image: TILES.announcements, icon: 'megaphone', color: SCHOOL.theme.dark, href: '/announcements', announce: true },
-  { label: 'Student', image: TILES.student, icon: 'school', color: SCHOOL.theme.dark, href: '/student', family: false, inStaffView: false },
+  { label: 'Student', image: TILES.student, icon: 'school', color: SCHOOL.theme.dark, href: '/student', family: false, inStaffView: false, withChildren: true },
   { label: 'Car Line', image: TILES.carline, icon: 'car', color: SCHOOL.theme.dark, href: '/carline', staffVersion: true, student: false },
   // Teachers' classes: roll, assignments, messages from students, subs and check-out lists.
   { label: 'Classes', image: TILES.classes, icon: 'easel', color: SCHOOL.theme.dark, href: '/attendance', staffOnly: true },

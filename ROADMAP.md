@@ -20,12 +20,12 @@ are in [DEVELOPING.md](DEVELOPING.md).
 ## Phases
 
 The work follows the program timeline: build for the school's RFI, present for
-approval, integrate with the school, field a beta, then release. Approval is the
-gate: Phase 1 needs only Ben, and everything that depends on the school's systems,
-documents or accounts waits for Phase 2.
+approval, integrate with the school, field a beta, then release. Phase 1 is done:
+Kingdom Heights saw the app and wants it, so the work now is Phase 2, which depends
+on the school's systems, documents and accounts.
 
-1. **[RFI development](#phase-1--rfi-development)** — the app as presented
-2. **[Full integration](#phase-2--full-integration)** — starts at approval; connects the school's systems
+1. **[RFI development](#phase-1--rfi-development)** — the app as presented (done)
+2. **[Full integration](#phase-2--full-integration)** — next; connects the school's systems
 3. **[Beta fielding](#phase-3--beta-fielding)** — a group of families and staff use it
 4. **[Full release](#phase-4--full-release)** — the app stores, for every family
 5. **[Future features and bug fixes](#phase-5--future-features-and-bug-fixes)** — ongoing
@@ -49,18 +49,12 @@ has every migration; nobody has an account yet.
 
 ## Phase 1 — RFI development
 
-What the presentation should show. All of it can be built and demoed without the
-school. Build in table order: the tutorial comes last so it can show each user type
-only the apps they'll have.
-
-| Item | Owner | Status | Notes |
-|---|---|---|---|
-| Views and app availability by user type | Ben | In progress | Set which apps and home view each user type gets (parent, student, teacher, staff, admin, family). Done: every user type has its tiles (`src/appTiles.ts`): students see Student, Calendar, News, Activities, Handbook, Ask the Teacher, Assignments and Study; staff get the Standard / Staff switch; Family accounts and substitutes see only their apps. Left: a final review, then close. |
-| Proposal package | Ben | Not started | What it costs to run and who supports it: Apple Developer ($99/year), Google Play ($25 one-time), a paid Supabase plan, a possible Blackbaud SKY API fee, hosting and post-launch support. |
+Done. The app was presented to Kingdom Heights, and the school wants it, so no proposal package was
+needed. What the presentation showed is under [Already built](#already-built).
 
 ## Phase 2 — Full integration
 
-Starts at approval. Most items need the school's systems, documents or sign-off.
+Starts now that Kingdom Heights wants the app. Most items need the school's systems, documents or sign-off.
 The first three come first: the agreement, the school's developer accounts (slow to
 set up) and a private repo. Do the data review before real grades come into the app (from Blackbaud, 2027–28).
 
@@ -258,6 +252,7 @@ Working in the app and on the server today.
 | Staff | Checking in at school | Teachers, staff and substitutes check in on their Planner when they arrive (only at school) and out when they leave |
 | Staff | Going home | The class roll's Going home view: how each student left (car line, office, check-out lists and extended care fill in by themselves; the teacher marks Walked, Drove, Bus or Other) |
 | Staff | Extended care | The office sets which students stay which days and who runs it; extended care staff release each child from a daily check-out list, only to someone on the pickup list |
+| Accounts | Apps by user type | Each kind of account gets its own Main Page: parents; students (their own set, three across, College & Career from 9th grade); Family accounts and substitutes (only their apps); teachers and staff (the Standard / Staff switch). The Student tile is only for students and people with children here |
 | Staff | Standard / Staff view | Teachers, staff and admins switch the Main Page to Staff: Alerts, Classes, the Admin portal and the staff versions of Car Line, Calendar, Forms and Ask the School, marked in gold; coaches add Activities events and post in Volunteer. Everyone else has a thin gold bar across the screen in the switch's place |
 | Staff | Classes | One app for a teacher's classes: each class's roll and assignments, messages from students (Ask the Teacher), substitutes and check-out lists; the office's every-class roll, check in and out, and reported absences at the top |
 | Admin tools | In their apps | Sending a notification is on the bell page, routing questions in Ask the School (All questions), the Alert map in Alerts; each asks for the authenticator code right there, and the Admin portal (people and access) lists the ones an admin holds |

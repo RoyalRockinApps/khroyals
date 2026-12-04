@@ -13,7 +13,7 @@ function pageTiles(): (TileRules & { label: string })[] {
   return [...src.matchAll(/\{ label: '([^']+)'([^}]*)\}/g)].map(([, label, rest]) => {
     const t: TileRules & { label: string } = { label };
     for (const k of ['family', 'student', 'inStaffView'] as const) if (new RegExp(`\\b${k}: false`).test(rest)) (t as Record<string, unknown>)[k] = false;
-    for (const k of ['staffOnly', 'adminOnly', 'staffVersion', 'studentApp', 'sub', 'subOnly', 'announce', 'parents'] as const) {
+    for (const k of ['staffOnly', 'adminOnly', 'staffVersion', 'studentApp', 'sub', 'subOnly', 'announce', 'parents', 'withChildren'] as const) {
       if (new RegExp(`\\b${k}: true`).test(rest)) (t as Record<string, unknown>)[k] = true;
     }
     const grade = rest.match(/minGrade: (\d+)/);

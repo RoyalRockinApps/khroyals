@@ -6,7 +6,7 @@ import { STUDENT_ORDER, inStudentOrder, visibleTiles, type TileRules } from '../
 const TILES: (TileRules & { label: string })[] = [
   { label: 'Alerts', staffOnly: true },
   { label: 'Car Line', staffVersion: true, student: false },
-  { label: 'Student', family: false, inStaffView: false },
+  { label: 'Student', family: false, inStaffView: false, withChildren: true },
   { label: 'Calendar' },
   { label: 'Ask the School', family: false, student: false, staffVersion: true },
   { label: 'Ask the Teacher', family: false, studentApp: true, parents: true },
@@ -17,10 +17,18 @@ const labels = (v: Parameters<typeof visibleTiles>[1]) => visibleTiles(TILES, v)
 const elevated = (v: Parameters<typeof visibleTiles>[1]) => visibleTiles(TILES, v).filter((t) => t.elevated).map((t) => t.label);
 
 test('parents, and staff on the Standard view, see the standard apps', () => {
-  const standard = ['Car Line', 'Student', 'Calendar', 'Ask the School'];
-  assert.deepEqual(labels({ staffView: false, family: false, admin: false }), standard);
-  assert.deepEqual(labels({ staffView: false, family: false, admin: true }), standard, 'an admin on Standard sees no admin tile');
-  assert.deepEqual(elevated({ staffView: false, family: false, admin: true }), []);
+  const standard = ['Car Line', 'Student', 'Calendar', 'Ask the School', 'Ask the Teacher'];
+  assert.deepEqual(labels({ staffView: false, family: false, admin: false, parent: true }), standard);
+  assert.deepEqual(labels({ staffView: false, family: false, admin: true, parent: true }), standard, 'an admin on Standard sees no admin tile');
+  assert.deepEqual(elevated({ staffView: false, family: false, admin: true, parent: true }), []);
+});
+
+test('the Student app is for students and people with children here: staff without children get no Student tile', () => {
+  assert.deepEqual(labels({ staffView: false, family: false, admin: false }), ['Car Line', 'Calendar', 'Ask the School'], 'staff without children');
+  assert.ok(labels({ staffView: false, family: false, admin: true, parent: true }).includes('Student'), 'staff who are parents too');
+  assert.ok(labels({ staffView: false, family: false, admin: false, student: true }).includes('Student'), 'students');
+  assert.ok(!labels({ staffView: true, family: false, admin: true, parent: true }).includes('Student'), 'not in the Staff view');
+  assert.ok(!labels({ staffView: false, family: true, admin: false, parent: true }).includes('Student'), 'never Family accounts');
 });
 
 test('the Staff view adds Alerts (and Admin for admins), leaves out the parent apps, and puts the staff versions first', () => {

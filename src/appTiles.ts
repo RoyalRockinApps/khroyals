@@ -3,6 +3,8 @@
  * so tests run it.
  *
  * - `family: false` keeps a tile off Family accounts' page; `student: false` off students'.
+ * - `withChildren` tiles (Student) are for students and people with children here: parents, and staff who are parents
+ *   too; other staff don't get them.
  * - `staffOnly` tiles (Alerts) and `adminOnly` tiles (the admin portal) show only in staff view.
  * - `staffVersion` tiles (Car Line, Calendar, Forms, Ask the School) open in their staff version in staff view.
  * - `studentApp` tiles (Ask the Teacher, Assignments, Study, College & Career) are for students only; teachers reach the
@@ -20,7 +22,7 @@
  */
 export type TileRules = {
   family?: false; student?: false; inStaffView?: false; staffOnly?: true; adminOnly?: true; staffVersion?: true; studentApp?: true; sub?: true; subOnly?: true; announce?: true;
-  minGrade?: number; parents?: true;
+  minGrade?: number; parents?: true; withChildren?: true;
 };
 
 /**
@@ -42,7 +44,7 @@ export function visibleTiles<T extends TileRules>(tiles: T[], v: Viewer): (T & {
       : t.studentApp ? (!!v.student && (t.minGrade === undefined || (v.grade ?? -99) >= t.minGrade))
         || (!!t.parents && !!v.parent && !v.staffView && !v.family)
       : v.student ? t.student !== false
-      : !(v.family && t.family === false)))
+      : !(v.family && t.family === false) && !(t.withChildren && !v.parent)))
     .map((t) => ({ ...t, elevated: v.staffView && !!(t.staffOnly || t.adminOnly || t.staffVersion || t.announce) }))
     .sort((a, b) => Number(b.elevated) - Number(a.elevated));
 }
