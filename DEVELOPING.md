@@ -408,10 +408,15 @@ SCHOOL=<id> npx eas-cli@latest credentials -p ios       # Push Notifications →
 SCHOOL=<id> npx eas-cli@latest credentials -p android   # upload the Firebase (FCM V1) service account key
 ```
 
+`credentials` needs the repo's `eas.json` (its one `production` profile is only for these
+commands; the apps are built locally and in GitHub Actions, never on EAS). To see what Expo
+holds without changing anything, run `credentials -p ios` and answer No to the Apple sign-in:
+it lists the bundle ID's credentials, including the push key, before its menu (then Exit).
+
 `init` writes the project id and owner into the shared `app.json`: move them to
 `schools/<id>/app.json` (`extra.eas.projectId` and `owner`; `tests/schools.test.ts`
 fails otherwise) and commit them (not secrets). KH Royals is `@b2mustangs-team/khroyals`
-(created 2026-12-03); WCA has none yet.
+(created 2026-12-03, with its Apple push key; no Firebase yet); WCA has none yet.
 
 **Order matters on iPhone:** a build with the project id registers phones for pushes
 whether or not Expo has the Apple push key, and the alert send screen and Emergency
