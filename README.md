@@ -43,6 +43,10 @@ supabase/schools/<id>/  database changes for that school only (its names and set
   own (`@school/app.json`). The same migrations (`supabase/migrations/`) run on every project,
   and read the school's names from `app.settings` (`app.brand('app_name')`, …); a school's own
   values and data are in `supabase/schools/<id>/`, applied once after the shared migrations.
+- **One app per school in the stores.** Each school publishes its own app under its own Apple and
+  Google developer accounts: Apple rejects template apps a developer sends in for its clients (App
+  Review guideline 4.2.6), and its other way, one app with a school picker, would give every school
+  the same name and icon. Planned for up to 20–30 schools ([ROADMAP](ROADMAP.md) → Move from Supabase to AWS).
 - **CI builds both:** an APK per school, both web apps (WCA under `/khroyals/wca/`), and the
   database deploy for each school's project.
 - **Adding a school:** copy `schools/wca` and `supabase/schools/wca`, change the values, add
