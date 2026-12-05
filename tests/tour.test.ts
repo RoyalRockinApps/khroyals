@@ -67,9 +67,10 @@ test('each step is for the people who have that thing', () => {
   assert.ok(parent.includes('folder') && student.includes('folder') && teacher.includes('folder'));
   assert.ok(!sub.includes('folder') && !admin.includes('folder'), 'no Folder for subs, nor on the Staff view');
   assert.ok(!family.includes('boards') && !sub.includes('boards'), 'Family accounts and subs have no boards');
-  assert.ok(parent.includes('boards') && student.includes('boards'));
+  assert.ok(!family.includes('connect') && !sub.includes('connect'), 'nor groups');
+  assert.ok(parent.includes('boards') && student.includes('boards') && parent.includes('connect') && student.includes('connect'));
   for (const v of [parent, student, teacher, admin, family, sub]) {
-    for (const id of ['home', 'planner', 'share', 'profile', 'messages', 'bell']) assert.ok(v.includes(id), id);
+    for (const id of ['home', 'planner', 'profile', 'messages', 'bell']) assert.ok(v.includes(id), id);
   }
 });
 
@@ -87,7 +88,7 @@ test("the tab bar's slots match the tabs' order", () => {
   const layout = readFileSync('app/(tabs)/_layout.tsx', 'utf8');
   const tabs = [...layout.matchAll(/<Tabs\.Screen name="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(tabs.length, TAB_COUNT);
-  assert.deepEqual(TAB_SLOTS, { planner: tabs.indexOf('index'), share: tabs.indexOf('share'), boards: tabs.indexOf('connect'), profile: tabs.indexOf('profile') });
+  assert.deepEqual(TAB_SLOTS, { planner: tabs.indexOf('index'), connect: tabs.indexOf('groups'), boards: tabs.indexOf('connect'), profile: tabs.indexOf('profile') });
 });
 
 test('every target the tour points at is marked on screen', () => {

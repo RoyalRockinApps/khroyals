@@ -98,7 +98,9 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   switch them off for every screen, all or one by one (`carline_set_festive`, Car line settings; birthdays too).
   The keys are in both `FESTIVE` and `app.festive_keys()` (`tests/carline-festive.test.ts` checks). It's dark and
   full width on the web (the root layout's `skip` list and column width), so keep it out of both.
-- **Connect groups: hide, mute, archive, delete.** A member's hide is only theirs (`memberships.hidden_at`, `group_hide`;
+- **Connect groups: hide, mute, archive, delete.** Groups have their own tab, **Connect** (`app/(tabs)/groups.tsx`,
+  `src/comms/GroupsList.tsx`; it took the Share tab's place, and Share the app is in My profile, `app/share.tsx`). The
+  route is `/groups` because `/connect` is the Boards tab. A member's hide is only theirs (`memberships.hidden_at`, `group_hide`;
   `my_groups` leaves it out). So is a mute (the group's bell icon; `memberships.push_muted_until`, `group_mute`: an hour,
   8 hours, a week, or `'infinity'` until they unmute it, also from Profile → Notifications; `src/comms/mute.ts`): the
   group's messages and replies stay off their phone (`app.wants_push`) but still show under the bell; school announcements

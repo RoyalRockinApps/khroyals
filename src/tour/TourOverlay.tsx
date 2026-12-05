@@ -23,7 +23,7 @@ import {
 } from './tour';
 
 /** The tabs' own addresses: the tour starts by itself only when someone is on one (not a screen a link opened). */
-const TAB_PATHS = new Set(['/', '/apps', '/share', '/connect', '/profile']);
+const TAB_PATHS = new Set(['/', '/groups', '/apps', '/connect', '/profile']);
 const NAMES = { app: SCHOOL.appName, news: SCHOOL.newsName };
 const NOBODY: TourViewer = { staff: false, staffView: false, student: false, family: false, substitute: false, parent: false };
 const PAD = 6;

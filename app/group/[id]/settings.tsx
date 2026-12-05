@@ -33,7 +33,7 @@ export default function GroupSettingsScreen() {
   };
   const remove = () => ask('Delete this group for good?', `${group.name}, its posts, comments, events and members go, and can't be brought back.`, 'Delete', () => {
     setBusy(true);
-    deleteGroup(id, name).then(() => router.replace('/connect')).catch(fail).finally(() => setBusy(false));
+    deleteGroup(id, name).then(() => router.replace('/groups')).catch(fail).finally(() => setBusy(false));
   });
   const archived = !!group.archivedAt;
 

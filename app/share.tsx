@@ -1,21 +1,22 @@
 /**
- * Share: a pass in the school's colors with a QR code (the shield in its middle) that anyone can scan with their
- * phone's camera. Chips pick what it opens: the app (src/share/targets.ts: its web address), the website, the school
- * calendar and the latest Royal News issue, each only with a public link. Share sends the link, Copy puts it on the
- * clipboard, and Save image makes a picture of the pass for a flyer or the newsletter (react-native-view-shot; the
- * share sheet's Save Image on phones, a download on the web).
+ * Share the app (My profile → Share the app; once its own tab): a pass in the school's colors with a QR code (the
+ * shield in its middle) that anyone can scan with their phone's camera. Chips pick what it opens: the app
+ * (src/share/targets.ts: its web address), the website, the school calendar and the latest Royal News issue, each only
+ * with a public link. Share sends the link, Copy puts it on the clipboard, and Save image makes a picture of the pass
+ * for a flyer or the newsletter (react-native-view-shot; the share sheet's Save Image on phones, a download on the web).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, Share as ShareSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
-import { errorText, listNewsletters } from '../../src/api/connect';
-import { SCHOOL } from '../../src/school';
-import { Pass } from '../../src/share/Pass';
-import { shareTargets, type ShareKey } from '../../src/share/targets';
-import { C, P, s } from '../../src/ui';
+import { errorText, listNewsletters } from '../src/api/connect';
+import { SCHOOL } from '../src/school';
+import { Pass } from '../src/share/Pass';
+import { shareTargets, type ShareKey } from '../src/share/targets';
+import { C, P, s } from '../src/ui';
 
 // The web app can only share where the browser supports it (phones, Safari).
 const canShare = Platform.OS !== 'web' || (typeof navigator !== 'undefined' && 'share' in navigator);
@@ -76,6 +77,7 @@ export default function Share() {
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={[s.pad, { gap: 16 }]}>
+      <Stack.Screen options={{ title: 'Share the app' }} />
       <View style={[s.row, { flexWrap: 'wrap', gap: 8, justifyContent: 'center' }]} accessibilityRole="tablist">
         {targets.map((t) => {
           const on = t.key === target.key;

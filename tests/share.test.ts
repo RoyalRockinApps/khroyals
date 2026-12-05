@@ -1,4 +1,4 @@
-/** src/share/qr.ts: the Share tab's QR code for the school website. */
+/** src/share/qr.ts: the Share the app QR code for the school website. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { qrRows, SCHOOL_WEBSITE } from '../src/share/qr';

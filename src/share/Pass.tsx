@@ -1,5 +1,5 @@
 /**
- * The Share tab's pass: in the school's colors, its name in the newsletter masthead's script, the QR code with the
+ * Share the app's pass: in the school's colors, its name in the newsletter masthead's script, the QR code with the
  * shield in the middle, what scanning it does and the address, like a ticket. A slow shine crosses it now and then
  * (not with Reduce Motion on, and never in a saved image).
  */

@@ -1,23 +1,21 @@
 /**
  * Boards (the tab once called Connect; its route stays /connect, where sign-in links go): the school's bulletin boards.
  * A teacher's own board first, then the boards for the person's family (their children's academies and teachers, or a
- * student's own), then, for staff, every academy's and teacher's board. The groups people are in are folded at the
- * bottom. Family and Substitute accounts have no boards or groups.
+ * student's own), then, for staff, every academy's and teacher's board. Groups have their own tab, Connect
+ * (app/(tabs)/groups.tsx). Family and Substitute accounts have no boards.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  isFamily, isSchoolStaff, isSubstitute, listArchivedGroups, listDiscoverableGroups, listHiddenGroups, listMyGroups, listUsers, live, myBoards,
-  onAuthChange, session, setMockUser, signOut, type Board, type Person,
+  isFamily, isSchoolStaff, isSubstitute, listUsers, live, myBoards, onAuthChange, session, setMockUser, signOut, type Board, type Person,
 } from '../../src/api/connect';
 import { BoardCard } from '../../src/boards/BoardCard';
 import { boardHeading } from '../../src/boards/decor';
 import { forgetCarPass } from '../../src/carline/carPass';
 import { disableAutoCheckIn } from '../../src/carline/autoCheckIn';
 import { disablePush } from '../../src/comms/push';
-import { GroupsSection, type GroupLists } from '../../src/comms/GroupsSection';
 import { SignIn } from '../../src/comms/SignIn';
 import { Button, C, Card, Input, Loading, P, s } from '../../src/ui';
 import { SCHOOL } from '../../src/school';
@@ -25,13 +23,11 @@ import { useChatUnread } from '../../src/comms/ChatMute';
 
 /** Demo-data mode: view the app as any demo person to check permissions. */
 const TEST_USERS = ['u-admin', 'u-eng', 'u-vbcoach', 'u-s01', 'u-s08', 'u-p01'];
-const NO_GROUPS: GroupLists = { mine: [], discover: [], hidden: [], archived: [] };
 
 export default function Boards() {
   const [ready, setReady] = useState(false);
   const [person, setPerson] = useState<Person | null>(null);
   const [boards, setBoards] = useState<Board[] | null>(null);
-  const [groups, setGroups] = useState<GroupLists>(NO_GROUPS);
   const [people, setPeople] = useState<Person[]>([]);
   const [search, setSearch] = useState('');
 
@@ -41,14 +37,8 @@ export default function Boards() {
       setPerson(p);
       if (isFamily(p) || isSubstitute(p) || !p || p.pending) {
         setBoards([]);
-        setGroups(NO_GROUPS);
       } else {
-        const [b, mine, discover, hidden, archived] = await Promise.all([
-          myBoards().catch(() => [] as Board[]), listMyGroups(), listDiscoverableGroups(),
-          listHiddenGroups().catch(() => []), listArchivedGroups().catch(() => []),
-        ]);
-        setBoards(b);
-        setGroups({ mine, discover, hidden, archived });
+        setBoards(await myBoards().catch(() => [] as Board[]));
         if (!live) setPeople(await listUsers());
       }
     } catch (e: any) {
@@ -160,10 +150,6 @@ export default function Boards() {
               {teachers.length === 0 && <P muted>No teacher's board matches “{search.trim()}”.</P>}
             </>
           )}
-
-          <View style={{ marginTop: 10 }}>
-            <GroupsSection person={person} lists={groups} onChange={load} />
-          </View>
         </>
       )}
     </ScrollView>

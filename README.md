@@ -126,13 +126,13 @@ src/attendance/       Classes: marks, a class's roll in words, school-day steppi
 src/checkin/          checking students in and out: reasons, pickup-list picker, field trip lists
 src/handbook/         Handbook reader: pages, paragraphs, sections, search
 src/questions/        Ask the School gate and helpers
-src/share/            the Share tab's pass and what it shares; QR codes drawn with plain views (qrcode-generator)
+src/share/            My profile → Share the app: the pass and what it shares; QR codes drawn with plain views (qrcode-generator)
 src/calendar/         past events: the school's date, "Show past events", greyed-out style
 src/ScreenEdge.tsx    the thin red line around every light screen (navigators' screenLayout)
 src/sports/           Activities: categories, season and sign-up rules, sample data, shared pieces
 src/carplay/          what the CarPlay screen shows and does (car line check-in)
 modules/carplay/      local Expo module: the CarPlay scene and templates (Swift)
-app/                  expo-router screens (tabs: Planner · Share · Home · Boards · Profile;
+app/                  expo-router screens (tabs: Planner · Connect · Home · Boards · Profile;
                       Home is the shield button, labeled along its curve, which opens
                       the Apps page: Car Line, Student, Calendar, News, …)
 tests/                permission engine tests
@@ -768,7 +768,7 @@ The tab once called Connect (its route is still `/connect`, where sign-in links 
 a main board for each academy (Kingdom Heights: Early Learning K2–K4, Formation K–5th, Presence 6th–8th, Kingdom
 9th–12th; a school's academies are in `supabase/schools/<id>/`, table `academies`) and a board for every teacher. A
 teacher sees their own board first; parents see their children's teachers' and academies' boards (with the child's name
-on each), students their own; staff see every board. The groups people are in are folded at the bottom (*Groups*).
+on each), students their own; staff see every board. Groups have their own tab, Connect (below).
 
 A board (`app/board/[id]`, drawn by `src/boards/Corkboard.tsx`) reads top to bottom like the classroom one: the board
 itself, its title on a strip of paper (a teacher's class grade or name and their name under it, until they name it),
@@ -784,10 +784,15 @@ substitutes have no boards. Student work photos are in the private `boards` buck
 
 ## Royals Connect — how groups work
 
+Groups are on the **Connect** tab (`app/(tabs)/groups.tsx`, the tab where Share used to be; Share the app is in My
+profile now): the groups someone is in, each with how many messages are new (from Messages), *+ New group* for staff,
+*More groups* to join, and the ones they hid or archived, folded at the bottom. Family and Substitute accounts get a
+short note there instead. A group's new messages also show in Messages.
+
 Every group is one primitive with a **style preset** plus fully overridable settings.
 
 **Hide, archive, delete.** Any member hides a group from their own list (*Hide from my groups* on
-the group; it comes back under *Hidden from my list* in Groups on the Boards tab), which matters for groups
+the group; it comes back under *Hidden from my list* on the Connect tab), which matters for groups
 the school put them in and they can't leave (`group_hide`, `memberships.hidden_at`). A group's owners
 (and `groups.manage`) **archive** it in Group settings: it's gone for everyone else (lists, its posts,
 events and members) and takes nothing new, until they restore it (`group_archive`; `app.effective_role`

@@ -2,8 +2,8 @@
  * The Profile tab (My profile): who you are at the top (photo, name, role; tap to change), then a short menu like a
  * phone's Settings (src/profile/SettingsList.tsx), each row saying what's set now and opening its own screen:
  * You (Name & photo, My children, My vehicles), Notifications (what reaches your phone; Emergency alerts for staff),
- * School (About the school's website pages, Send feedback), then Sign out, Delete my account and the app's version.
- * Demo builds (no server) show the demo person; saving needs the server.
+ * School (About the school's website pages, Share the app, Send feedback, Take the tour), then Sign out, Delete my
+ * account and the app's version. Demo builds (no server) show the demo person; saving needs the server.
  */
 import { useCallback, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
@@ -42,8 +42,11 @@ export default function Profile() {
   if (!me) {
     return (
       <ScrollView style={s.screen} contentContainerStyle={s.pad}>
-        <Card><P>Log in on the Connect tab to set up your profile.</P><Button label="Go to Connect" onPress={() => router.replace('/connect')} /></Card>
-        <Group><Row first icon="school" tint={C.primary} title={`About ${SCHOOL.name}`} sub="Website pages, contact details" onPress={() => router.push('/about')} /></Group>
+        <Card><P>Log in to set up your profile.</P><Button label="Log in" onPress={() => router.replace('/connect')} /></Card>
+        <Group>
+          <Row first icon="school" tint={C.primary} title={`About ${SCHOOL.name}`} sub="Website pages, contact details" onPress={() => router.push('/about')} />
+          <Row icon="share-social" tint="#0891B2" title="Share the app" sub="A QR code for another family" onPress={() => router.push('/share')} />
+        </Group>
       </ScrollView>
     );
   }
@@ -92,6 +95,7 @@ export default function Profile() {
 
       <Group title={SCHOOL.name}>
         <Row first icon="school" tint={C.primary} title={`About ${SCHOOL.name}`} sub="Website and contact details" onPress={() => router.push('/about')} />
+        <Row icon="share-social" tint="#0891B2" title="Share the app" sub="A QR code for another family" onPress={() => router.push('/share')} />
         {!me.pending && <Row icon="chatbubble-ellipses" tint="#059669" title="Send feedback" sub="A problem or an idea" onPress={() => router.push('/feedback')} />}
         {!me.pending && <Row icon="compass" tint="#CA8A04" title="Take the tour" sub="Where everything is in the app" onPress={startTour} />}
       </Group>

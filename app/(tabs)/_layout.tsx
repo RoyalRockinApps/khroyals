@@ -120,7 +120,8 @@ export default function TabsLayout() {
       screenLayout={edgeLayout({ bottom: false })}>
       {/* Today's date; the Info screen keeps it current. */}
       <Tabs.Screen name="index" options={{ title: 'Planner', headerTitle: headerDate(), tabBarIcon: icon('🗓️') }} />
-      <Tabs.Screen name="share" options={{ title: 'Share', tabBarIcon: icon('📲') }} />
+      {/* Connect: the school's groups (Share moved to My profile → Share the app). */}
+      <Tabs.Screen name="groups" options={{ title: 'Connect', headerTitle: SCHOOL.connectName, tabBarIcon: icon('👥') }} />
       <Tabs.Screen name="apps" options={{ title: 'Apps', headerTitle: SCHOOL.tagline, tabBarButton: (props) => <AppsTabButton {...props} /> }} />
       {/* Bulletin boards (once Connect; the route stays /connect, where sign-in links go). */}
       <Tabs.Screen name="connect" options={{ title: 'Boards', headerTitle: 'Bulletin Boards', tabBarIcon: icon('📌') }} />

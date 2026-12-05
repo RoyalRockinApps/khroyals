@@ -1,6 +1,6 @@
 /**
- * What the Share tab can share: the app (its web address until it's in the app stores), the school's website, the
- * school calendar and the latest newsletter issue, each only when there's a public link for it. Never anything behind
+ * What Share the app (My profile) can share: the app (its web address until it's in the app stores), the school's
+ * website, the school calendar and the latest newsletter issue, each only when there's a public link for it. Never anything behind
  * a sign-in or with people in it. No app imports, so tests run it.
  */
 export type ShareKey = 'app' | 'website' | 'calendar' | 'news';

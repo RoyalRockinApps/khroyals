@@ -7,10 +7,11 @@ export type UsageApp = { key: string; label: string; paths: string[] };
 
 export const USAGE_APPS: UsageApp[] = [
   { key: 'planner', label: 'Planner', paths: ['', 'index'] },
-  // Once Connect; the key stays so earlier counts carry on.
-  { key: 'connect', label: 'Bulletin Boards', paths: ['connect', 'board', 'group', 'post-stats'] },
+  // Once Connect; the key stays so earlier counts carry on (they include groups until the Connect tab came back).
+  { key: 'connect', label: 'Bulletin Boards', paths: ['connect', 'board'] },
+  { key: 'groups', label: 'Connect', paths: ['groups', 'group', 'post-stats'] },
   { key: 'main', label: 'Main Page', paths: ['apps'] },
-  { key: 'share', label: 'Share', paths: ['share'] },
+  { key: 'share', label: 'Share the app', paths: ['share'] },
   // Once the More tab; the key stays so earlier counts carry on.
   { key: 'more', label: 'About the school (website pages)', paths: ['about', 'page', 'video'] },
   { key: 'carline', label: 'Car Line', paths: ['carline', 'carline-board', 'carline-settings', 'carline-transfer', 'vehicle'] },

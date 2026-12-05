@@ -29,7 +29,9 @@ test('routes find their app', () => {
   assert.equal(usageApp(['(tabs)']), 'planner');
   assert.equal(usageApp(['(tabs)', 'index']), 'planner');
   assert.equal(usageApp(['(tabs)', 'connect']), 'connect');
-  assert.equal(usageApp(['group', '[id]', 'members']), 'connect');
+  assert.equal(usageApp(['(tabs)', 'groups']), 'groups');
+  assert.equal(usageApp(['group', '[id]', 'members']), 'groups');
+  assert.equal(usageApp(['share']), 'share');
   assert.equal(usageApp(['volunteer', '[id]']), 'volunteer');
   assert.equal(usageApp(['checkout', '[id]']), 'classes');
   assert.equal(usageApp(['auth']), null);

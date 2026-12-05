@@ -6,7 +6,7 @@
 import qrcode from 'qrcode-generator';
 import { SCHOOL } from '../school';
 
-/** The school's website, which the Share tab's QR code opens. */
+/** The school's website, which the Share the app QR code opens. */
 export const SCHOOL_WEBSITE = SCHOOL.website.url;
 
 export type Run = { dark: boolean; length: number };

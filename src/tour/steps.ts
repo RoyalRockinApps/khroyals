@@ -32,7 +32,7 @@ export type TourNames = { app: string; news: string };
 export const onMainPage = (target: string) => ['switch', 'admin', 'folder'].includes(target) || target.startsWith('tile:');
 
 /** Where each tab sits in the tab bar, out of `TAB_COUNT` (the Home shield is in the middle, slot 2). */
-export const TAB_SLOTS = { planner: 0, share: 1, boards: 3, profile: 4 } as const;
+export const TAB_SLOTS = { planner: 0, connect: 1, boards: 3, profile: 4 } as const;
 export const TAB_COUNT = 5;
 
 /** One sentence for a Main Page tile, for this person (a staff version reads differently). */
@@ -98,13 +98,13 @@ export function tourSteps(v: TourViewer, tiles: TourTile[], names: TourNames): T
   add('planner', 'Planner', v.student
     ? 'Your day: today\'s verse, your next class, missing work and what\'s coming up.'
     : 'Your day at a glance: what\'s happening, what to wear and what\'s coming up in the next two weeks.', 'tab:planner');
-  add('share', 'Share', 'A QR code for the app, the website or the calendar, to pass on to another family.', 'tab:share');
   if (!v.family && !v.substitute) {
+    add('connect', 'Connect', 'The groups you\'re in, like clubs and teams, and more groups to join.', 'tab:connect');
     add('boards', 'Boards', v.student
-      ? 'Your teachers\' and academy\'s bulletin boards, and the groups you\'re in.'
-      : 'Bulletin boards from teachers and academies, and the groups you\'re in.', 'tab:boards');
+      ? 'Your teachers\' and academy\'s bulletin boards.'
+      : 'Bulletin boards from teachers and academies, with notes, student work and class photos.', 'tab:boards');
   }
-  add('profile', 'Profile', 'Your name and photo, notifications and settings, and this tour if you want it again.', 'tab:profile');
+  add('profile', 'Profile', 'Your name and photo, notifications and settings, a QR code to share the app, and this tour again.', 'tab:profile');
   add('messages', 'Messages', 'Every conversation you\'re in, in one list (groups, class, team and Volunteer chats, Ask the Teacher and Ask the School), with a red number for how many have something new.', 'messages');
   add('bell', 'Notifications', 'Everything the school sends you lands here; the red number is how many are new.', 'bell');
   add('done', "You're all set", 'Take the tour again any time from Profile.', null);

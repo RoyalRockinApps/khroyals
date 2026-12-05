@@ -1,4 +1,4 @@
-/** src/share/targets.ts: what the Share tab offers, only with public links. */
+/** src/share/targets.ts: what Share the app offers, only with public links. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { shareTargets, shortUrl } from '../src/share/targets';
