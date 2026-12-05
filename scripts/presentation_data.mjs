@@ -7,7 +7,8 @@
  * opportunities on their own, and two school years of past shifts with who came, for the volunteer
  * analytics: steady helpers, ordinary ones and ones who often don't show), and the Student app's records for the
  * test children and the student login (what the school's system will send: information, attendance, and grades for
- * each class this school year). The grade albums are the school's own (made each year), not sample data. It centers on one real test account: their children are in the
+ * each class this school year). The grade albums and grade chats are the school's own (made each year), not sample data
+ * (the sample parents' messages in the chats are). It centers on one real test account: their children are in the
  * classes and get the forms, they teach one class themselves (the Staff view), and a second
  * login can become a 6th grader in two of the classes (the student view). The school's real
  * activities stay as they are; the younger child (and two made-up classmates) join Royals
@@ -801,7 +802,8 @@ export function buildSql({ day, today = day, me, children, student = null, volle
   ];
 
   // --- The rest of the apps: My calendar, the office's check-ins, check-out lists, On-Site, activity teams, tickets,
-  // turned-in work, Feedback, Ask the School, the car line, allergies and a birthday, a Connect group, announcements,
+  // turned-in work, Feedback, Ask the School, the car line, allergies and a birthday, a Connect group and grade chat messages,
+  // announcements,
   // dress-up days and substitutes. (Volunteer invites and chat are with the volunteering.) Rows that would notify
   // someone are written with that trigger off, in the same transaction.
   const here = (k) => FAMILIES.some((f) => f.key === k && (f.set === 'a' ? older : younger));
@@ -924,6 +926,16 @@ export function buildSql({ day, today = day, me, children, student = null, volle
   const pollOptions = ['Wednesday, December 16', 'Thursday, December 17', 'Friday, December 18'];
   const votes = [['rivera', 1], ['patel', 2], ['kim', 1], ['chen', 1], ['moore', 0], ['johnson', 1]];
   const reactions = [['party', 'rivera', '❤️'], ['party', 'kim', '👍'], ['party', 'chen', '🙏'], ['jacket', 'thompson', '👀']];
+  // The grade chats (made by the school's database for every grade): a few messages between the sample parents, each in
+  // the chat for their own child's grade, so the test parent sees both of theirs.
+  const gradeChat = [
+    ['volcano', 'patel', 'Is anyone else making a volcano for the science fair? We bought baking soda in bulk and are happy to share.', at(sd(-2), '19:05')],
+    ['volcano-yes', 'kim', 'Yes, please! Grace would love some.', at(sd(-2), '19:12')],
+    ['party', 'johnson', 'Caleb is having his birthday at the park on Saturday at 2. The whole class is invited!', at(sd(-1), '18:40')],
+    ['party-yes', 'bennett', 'We’ll be there. Thank you for including everyone!', at(sd(-1), '19:02')],
+    ['recorder', 'chen', 'Does anyone have a spare recorder for music? Lily left hers at her grandparents’.', at(sd(-1), '20:15')],
+    ['recorder-yes', 'moore', 'We have an extra one. I’ll send it with Jackson tomorrow.', at(sd(-1), '20:31')],
+  ];
   // Announcements already sent (a push and the bell, no splash page), with who saw them; dress-up days (only on days
   // without a real one).
   const announcements = [
@@ -968,6 +980,7 @@ export function buildSql({ day, today = day, me, children, student = null, volle
     `delete from public.feedback_workshops where id = ${lit(WORKSHOP)};`,
     `delete from public.school_questions where id in ${inList(questions.map((q) => uid(`question:${q.key}`)))};`,
     `delete from public.groups where id = ${lit(GROUP)};`,
+    `delete from public.posts where id in ${inList(gradeChat.map(([k]) => uid(`gradechat:${k}`)))};`,
     `delete from public.announcements where id in ${inList(announcements.map((a) => uid(`announcement:${a.key}`)))};`,
     `delete from public.dress_days where id in ${inList(dressDays.map(([k]) => uid(`dress:${k}`)))};`,
     `delete from public.sub_assignments where id in ${inList(['lowe', 'login'].map((k) => uid(`subday:${k}`)))};`,
@@ -1041,6 +1054,12 @@ export function buildSql({ day, today = day, me, children, student = null, volle
       posts.map(([k, by, kind, title, body, pinned, when]) => [POST(k), GROUP, person(by), kind, title, body, pinned, when])),
     insert('comments', ['id', 'post_id', 'author_id', 'body', 'is_answer', 'created_at'],
       comments.map(([k, post, by, body, answer, when]) => [uid(`comment:${k}`), POST(post), person(by), body, answer, when])),
+    gradeChat.some(([, by]) => here(by)) ? `insert into public.posts (id, group_id, author_id, kind, body, created_at)
+      select v.id::uuid, g.id, v.author::uuid, 'message', v.body, v.at from (values ${gradeChat.filter(([, by]) => here(by))
+        .map(([k, by, body, when]) => row([uid(`gradechat:${k}`), parent(by), kid(by), body, when])).join(', ')}) v(id, author, child, body, at)
+      join public.profiles c on c.id = v.child::uuid
+      join public.groups g on g.grade is not null and g.archived_at is null and g.school_year = app.grade_chat_year()
+        and g.school_year + 12 - g.grade = c.class_of;` : '',
     'alter table public.posts enable trigger notify_post;',
     'alter table public.comments enable trigger notify_reply;',
     insert('poll_options', ['id', 'post_id', 'label', 'position'], pollOptions.map((label, i) => [uid(`poll:${i}`), POST('christmas'), label, i])),

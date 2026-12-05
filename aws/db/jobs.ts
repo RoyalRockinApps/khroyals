@@ -15,6 +15,7 @@ export const JOBS: Job[] = [
   { name: 'purge-alert-locations', schedule: '30 7 * * *', command: 'select app.purge_alert_locations()' },
   { name: 'purge-app-usage', schedule: '45 7 * * *', command: 'select app.purge_app_usage()' },
   { name: 'grade-albums', schedule: '20 6 * * *', command: 'select app.make_grade_albums()' },
+  { name: 'grade-chats', schedule: '25 6 * * *', command: 'select app.roll_grade_chats()' },
   { name: 'send-announcements', schedule: '* * * * *', command: 'select app.send_due_announcements()' },
   { name: 'volunteer-reminders', schedule: '*/5 * * * *', command: 'select app.volunteer_check_in_reminders()' },
   { name: 'student-alerts', schedule: '20 * * * *', command: "select app.kick_student_records('sweep')" },

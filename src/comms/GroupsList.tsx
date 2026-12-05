@@ -1,6 +1,7 @@
 /**
  * Groups, on the Connect tab: + New group (staff), the groups someone is in with what's new in each (from Messages), more
- * groups to join, and the ones they hid or archived, folded at the bottom.
+ * groups to join, and, folded at the bottom, this year's grade chats for the people who moderate them and the groups
+ * someone hid or archived. A parent's grade chat is just one of their groups.
  */
 import { useState } from 'react';
 import { Alert, Text, View } from 'react-native';
@@ -23,7 +24,10 @@ function GroupRow({ g, onPress, action, fresh = 0 }: { g: Group; onPress?: () =>
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={{ fontWeight: '700', color: C.ink }}>{g.name}{g.settings.locked ? '  🔒' : ''}</Text>
         {!!g.description && <P muted>{g.description}</P>}
-        <View style={s.row}><Chip label={MODE_LABELS[g.settings.mode].title} color={g.color} /><Chip label={g.settings.visibility} color={C.muted} /></View>
+        <View style={s.row}>
+          <Chip label={MODE_LABELS[g.settings.mode].title} color={g.color} />
+          <Chip label={g.grade != null ? 'grade parents' : g.settings.visibility} color={C.muted} />
+        </View>
         <NewMessages n={fresh} />
       </View>
       {action ?? (onPress && <Ionicons name="chevron-forward" size={20} color={C.muted} />)}
@@ -40,12 +44,12 @@ function Heading({ icon, text }: { icon: React.ComponentProps<typeof Ionicons>['
   );
 }
 
-export type GroupLists = { mine: Group[]; discover: Group[]; hidden: Group[]; archived: Group[] };
+export type GroupLists = { mine: Group[]; discover: Group[]; hidden: Group[]; archived: Group[]; grades: Group[] };
 
 export function GroupsList({ person, lists, onChange }: { person: Person; lists: GroupLists; onChange: () => void }) {
-  const [more, setMore] = useState<'hidden' | 'archived' | null>(null);
+  const [more, setMore] = useState<'grades' | 'hidden' | 'archived' | null>(null);
   const conversations = useConversations();
-  const { mine, discover, hidden, archived } = lists;
+  const { mine, discover, hidden, archived, grades } = lists;
   const fresh = (id: string) => conversations?.find((c) => c.kind === 'group' && c.id === id)?.unread ?? 0;
   return (
     <View style={{ gap: 10 }}>
@@ -75,7 +79,11 @@ export function GroupsList({ person, lists, onChange }: { person: Person; lists:
         </>
       )}
 
-      {([['hidden', 'HIDDEN FROM MY LIST', hidden], ['archived', 'ARCHIVED (ONLY OWNERS SEE THEM)', archived]] as const).map(([key, label, list]) =>
+      {([
+        ['grades', 'GRADE CHATS (YOU MODERATE THEM)', grades],
+        ['hidden', 'HIDDEN FROM MY LIST', hidden],
+        ['archived', 'ARCHIVED (ONLY OWNERS SEE THEM)', archived],
+      ] as const).map(([key, label, list]) =>
         list.length > 0 && (
           <View key={key} style={{ gap: 8 }}>
             <Text onPress={() => setMore(more === key ? null : key)} accessibilityRole="button" accessibilityState={{ expanded: more === key }}
@@ -86,7 +94,7 @@ export function GroupsList({ person, lists, onChange }: { person: Person; lists:
               <GroupRow key={g.id} g={g} onPress={() => router.push(`/group/${g.id}`)}
                 action={key === 'hidden'
                   ? <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => hideGroup(g.id, false).then(onChange).catch((e) => Alert.alert('Not allowed', e.message))}>Show</Text>
-                  : <Text style={{ color: C.muted, fontSize: 12 }}>Restore or delete in its settings</Text>} />
+                  : key === 'archived' ? <Text style={{ color: C.muted, fontSize: 12 }}>Restore or delete in its settings</Text> : undefined} />
             ))}
           </View>
         ))}

@@ -786,7 +786,7 @@ substitutes have no boards. Student work photos are in the private `boards` buck
 
 Groups are on the **Connect** tab (`app/(tabs)/groups.tsx`, the tab where Share used to be; Share the app is in My
 profile now): the groups someone is in, each with how many messages are new (from Messages), *+ New group* for staff,
-*More groups* to join, and the ones they hid or archived, folded at the bottom. Family and Substitute accounts get a
+*More groups* to join, and, folded at the bottom, the grade chats they moderate and the groups they hid or archived. Family and Substitute accounts get a
 short note there instead. A group's new messages also show in Messages.
 
 Every group is one primitive with a **style preset** plus fully overridable settings.
@@ -799,6 +799,16 @@ events and members) and takes nothing new, until they restore it (`group_archive
 and a trigger on posts, comments and events). Only an archived group can be **deleted**, by typing its
 name; its posts, comments, events and members go with it, and the school's activity log keeps who
 deleted it (`group_delete`).
+
+**Grade chats.** Every grade, K2 to 12th, has a Group Chat for its parents, one per school year (*3rd Grade
+Parents*, 2026–27). On June 1 the new year's chats open and every parent is in the chat for their children's new
+grade (a parent of two is in two); last year's chats are archived, read-only, for a year, then deleted. Membership
+follows the children all year: linking a parent or changing a child's class puts them in the right chat. Teachers
+are never in a grade chat, even when their own child is in that grade (they're reached through Ask the Teacher), and
+neither are Family accounts or substitutes; staff and administrators who are parents are. Nobody joins, leaves, adds
+or removes anyone; parents can hide or mute their chat, and admins with Groups moderate every grade chat without being
+in it (*Grade chats* at the bottom of the Connect tab). Opening the chats doesn't notify anyone (`app.roll_grade_chats`,
+daily).
 
 | Style | Feels like | Default |
 |---|---|---|

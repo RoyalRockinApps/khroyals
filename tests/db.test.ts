@@ -12,6 +12,7 @@ import users from '../mock-db/comms/users.json';
 import { accessSchema } from '../src/api/schemas';
 import { notificationHref } from '../src/comms/inbox';
 import { REMOVAL_REASONS } from '../src/gallery/removal';
+import { groupSettingsSchema } from '../src/api/schemas';
 
 const ROOT = join(__dirname, '..');
 const sql = (p: string) => readFileSync(join(ROOT, p), 'utf8');
@@ -6571,6 +6572,136 @@ function notificationSenders(): string[] {
   const helpers = ['app.notify_user', 'app.notify_parents', 'app.question_note', 'app.alerts_reach_subs'];
   return [...latest].filter(([name, body]) => sends.test(body) && !helpers.includes(name)).map(([name]) => name).sort();
 }
+
+test("grade chats: each grade's parents (never teachers) in their children's grade's chat; every June the new year's open and last year's go", async () => {
+  await asSuper();
+  const y = (await one('select app.grade_chat_year() as y')).y as number;
+  const label = (yr: number) => `${yr - 1}–${String(yr).slice(2)}`;
+  const chat = async (g: number, yr = y) => {
+    await asSuper();
+    return (await one(`select id from groups where grade = ${g} and school_year = ${yr}`))?.id as string | undefined;
+  };
+  const people = async (g: string) => {
+    await asSuper();
+    return (await rows(`select p.first_name || ' ' || p.last_name as n from memberships m join profiles p on p.id = m.user_id
+      where m.group_id = '${g}' order by 1`)).map((r) => r.n as string);
+  };
+  const mine = async (u: string, mfa = false) => {
+    await as(u, mfa);
+    return (await rows(`select name, school_year from my_groups() where grade is not null`)).map((r) => `${r.name} ${label(r.school_year)}`);
+  };
+  const sees = async (u: string, g: string, mfa = false) => {
+    await as(u, mfa);
+    return (await rows(`select 1 from groups where id = '${g}'`)).length === 1;
+  };
+
+  // This school year's chats, K2–12th: a Group Chat nobody else sees, joins or leaves.
+  const made = await rows(`select grade, name, description, category, settings from groups where school_year = ${y} order by grade`);
+  assert.deepEqual(made.map((c) => c.grade), [-3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.deepEqual([made[2].name, made[3].name, made[12].name], ['K4 Parents', 'Kindergarten Parents', '9th Grade Parents']);
+  assert.match(made[12].description, new RegExp(`^For parents of 9th graders, ${label(y)}\\. Teachers aren't in this chat`));
+  for (const c of made) {
+    assert.equal(c.category, 'grade');
+    const s = groupSettingsSchema.parse(c.settings);
+    assert.deepEqual([s.mode, s.visibility, s.joinPolicy, s.membersCanLeave], ['chat', 'hidden', 'assigned', false]);
+  }
+  const [ninth, tenth, twelfth] = [await chat(9), await chat(10), await chat(12)] as string[];
+  // Parents only: Priya (Emma, 9th) in 9th; Sun Kim (Noah, 10th) in 10th; never the students or June (Family, picks up Ava).
+  assert.deepEqual(await people(ninth), ['Priya Shah']);
+  assert.ok((await people(tenth)).includes('Sun Kim'));
+  assert.deepEqual(await rows(`select distinct p.school_role from memberships m join profiles p on p.id = m.user_id
+    join groups g on g.id = m.group_id where g.grade is not null and p.school_role not in ('parent', 'staff', 'admin')`), []);
+  assert.deepEqual(await mine('u-p07'), [`9th Grade Parents ${label(y)}`]);
+  assert.deepEqual(await mine('u-admin'), [], "an admin who isn't a parent there doesn't get every grade chat in their list");
+  assert.equal(await sees('u-p04', ninth), false, "another grade's parents don't see it");
+  assert.equal(await sees('u-eng', ninth), false, 'nor teachers');
+  assert.equal(await sees('u-admin', ninth), false, 'admins need groups.manage with the authenticator');
+  assert.equal(await sees('u-admin', ninth, true), true);
+  await as('u-p07');
+  assert.equal((await rows('select 1 from grade_chats()')).length, 0);
+  await as('u-admin');
+  assert.equal((await rows('select 1 from grade_chats()')).length, 0);
+  await as('u-admin', true);
+  assert.equal((await rows('select 1 from grade_chats()')).length, 16, 'groups.manage holders find them to moderate');
+
+  // A teacher with a child in the grade isn't put in it; a staff member who's a parent is; a parent linked during the
+  // year is in at once and out again when the link goes.
+  for (const [u, inIt] of [['u-eng', ['Priya Shah']], ['u-libr', ['Grace Okafor', 'Priya Shah']], ['u-p02', ['Priya Shah', 'Wei Chen']]] as const) {
+    await asSuper();
+    await db.exec(`insert into guardians (guardian_id, student_id) values (${id(u)}, ${id('u-s09')})`);
+    assert.deepEqual(await people(ninth), inIt, u);
+    await asSuper();
+    await db.exec(`delete from guardians where student_id = ${id('u-s09')} and guardian_id = ${id(u)}`);
+    assert.deepEqual(await people(ninth), ['Priya Shah']);
+  }
+  // A child moved to another grade takes their parents along.
+  await asSuper();
+  await db.exec(`update profiles set class_of = class_of + 1 where id = ${id('u-s09')}`);
+  assert.deepEqual([await people(ninth), (await people((await chat(8))!)).includes('Priya Shah')], [[], true]);
+  await asSuper();
+  await db.exec(`update profiles set class_of = class_of - 1 where id = ${id('u-s09')}`);
+  assert.deepEqual(await people(ninth), ['Priya Shah']);
+
+  // Parents chat (the other parents are told); teachers can't read it; groups.manage holders can.
+  await asSuper();
+  await db.exec(`insert into guardians (guardian_id, student_id) values (${id('u-p02')}, ${id('u-s09')})`);
+  await as('u-p07');
+  await one(`select id from create_post('${ninth}', 'message', 'Does anyone have the reading list for the summer?')`);
+  await asSuper();
+  assert.deepEqual(await one(`select bool_or(app.notification_for(n, ${id('u-p02')})) as parent, bool_or(app.notification_for(n, ${id('u-eng')})) as teacher
+    from notifications n where n.group_id = '${ninth}'`), { parent: true, teacher: false });
+  await db.exec(`delete from guardians where student_id = ${id('u-s09')} and guardian_id = ${id('u-p02')}`);
+  await as('u-eng');
+  assert.equal((await rows(`select 1 from posts where group_id = '${ninth}'`)).length, 0);
+  await as('u-admin', true);
+  assert.equal((await rows(`select 1 from posts where group_id = '${ninth}'`)).length, 1);
+  // Nobody leaves or is taken out (they hide it or are stopped posting), and nobody is added by hand.
+  await as('u-p07');
+  await rejects(`select leave_group('${ninth}')`, /can't leave/);
+  await one(`select group_hide('${ninth}', true)`);
+  assert.deepEqual(await mine('u-p07'), []);
+  await as('u-p07');
+  await one(`select group_hide('${ninth}', false)`);
+  await as('u-admin', true);
+  await rejects(`select set_membership('${ninth}', ${id('u-eng')})`, /only for the grade's parents/);
+  await rejects(`select set_membership('${ninth}', ${id('u-p07')}, p_remove => true)`, /nobody is taken out by hand/);
+  await one(`select set_membership('${ninth}', ${id('u-p07')}, p_muted_until => now() + interval '1 day')`);
+  await one(`select set_membership('${ninth}', ${id('u-p07')}, p_role => 'moderator')`);
+  await asSuper();
+  assert.deepEqual(await one(`select role, source, muted_until > now() as muted from memberships where group_id = '${ninth}' and user_id = ${id('u-p07')}`),
+    { role: 'moderator', source: 'grade', muted: true });
+  await rejects(`insert into memberships (group_id, user_id, role, source) values ('${ninth}', ${id('u-eng')}, 'member', 'manual')`, /only for the grade's parents/);
+  // A rule would stop every roster, guardian and profile change in the school (its sync runs on all of them).
+  await rejects(`insert into assignment_rules (group_id, school_roles, assign_as) values ('${ninth}', '{teacher}', 'member')`, /no assignment rules/);
+
+  // May 31: nothing changes. June 1: next year's chats open with everyone a grade up, and this year's are archived.
+  await asSuper();
+  assert.equal((await one(`select app.roll_grade_chats(make_date(${y}, 5, 31)) as n`)).n, 0);
+  assert.equal((await one(`select app.roll_grade_chats(make_date(${y}, 6, 1)) as n`)).n, 16);
+  assert.equal((await one(`select app.roll_grade_chats(make_date(${y}, 6, 2)) as n`)).n, 0, 'once');
+  assert.deepEqual(await mine('u-p07'), [`10th Grade Parents ${label(y + 1)}`]);
+  assert.equal(await sees('u-p07', ninth), false, "last year's is gone for parents");
+  assert.ok((await people((await chat(11, y + 1))!)).includes('Sun Kim'));
+  assert.ok(!(await people((await chat(12, y + 1))!)).includes('Mark Diaz'), "a senior's parents have no chat once they graduate");
+  await as('u-admin', true);
+  assert.ok((await rows(`select 1 from archived_groups() where id = '${ninth}'`)).length === 1, 'kept a year for groups.manage');
+  assert.equal((await rows(`select 1 from posts where group_id = '${ninth}'`)).length, 1);
+  await rejects(`select create_post('${ninth}', 'message', 'Still here?')`, /archived/);
+
+  // A year later the archived ones are deleted with their posts; the activity log keeps that they were.
+  await asSuper();
+  assert.equal((await one(`select app.roll_grade_chats(make_date(${y + 1}, 6, 1)) as n`)).n, 16);
+  assert.equal(Number((await one(`select count(*) as n from groups where school_year = ${y}`)).n), 0);
+  assert.equal(Number((await one(`select count(*) as n from groups where school_year = ${y + 1} and archived_at is not null`)).n), 16);
+  assert.equal((await rows(`select 1 from posts where group_id = '${ninth}'`)).length, 0);
+  assert.equal((await rows(`select 1 from audit_log where action = 'group.deleted' and target_id = '${twelfth}' and detail->>'schoolYear' = '${y}'`)).length, 1);
+  assert.deepEqual(await mine('u-p07'), [`11th Grade Parents ${label(y + 2)}`]);
+
+  // Back to this year for the tests that follow.
+  await asSuper();
+  await db.exec(`delete from groups where grade is not null; delete from app.grade_chat_years; select app.roll_grade_chats();`);
+  assert.deepEqual(await mine('u-p07'), [`9th Grade Parents ${label(y)}`]);
+});
 
 // Notifications that only tell (the bell shows the whole message) and have no screen to open: the admin portal's
 // announcements to everyone or to roles.

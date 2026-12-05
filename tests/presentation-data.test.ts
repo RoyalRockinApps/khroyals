@@ -243,7 +243,7 @@ test('loads, shows up for the parent, their class and the student, loads again, 
   for (const t of rest) counts[t] = await n(t);
   assert.deepEqual(counts, { personal_events: 8, school_checks: 3, checkout_lists: 3, checkout_releases: 2, campus_checks: 6, campus_visitors: 2, dismissals: 2,
     extended_care: 2, sport_bulletins: 3, sport_chat_messages: 5, sport_event_rsvps: 6, ticket_orders: 4, tickets: 11, assignment_files: 2, feedback: 5,
-    school_questions: 3, school_question_messages: 4, vehicles: 5, carline_pickups: 5, pickup_authorizations: 1, student_details: 4, posts: 3, comments: 2,
+    school_questions: 3, school_question_messages: 4, vehicles: 5, carline_pickups: 5, pickup_authorizations: 1, student_details: 4, posts: 9, comments: 2,
     poll_votes: 6, reactions: 4, announcements: 2, announcement_views: 20, sub_assignments: 2, volunteer_invites: 2, volunteer_messages: 4,
     family_threads: 4, family_messages: 7 });
   // Dress-up days go only on days without the school's own: its Spirit Week has the test's days.
@@ -256,7 +256,9 @@ test('loads, shows up for the parent, their class and the student, loads again, 
   await as(ME);
   assert.equal(await count(`select jsonb_array_elements(my_tickets())`), 3);
   assert.deepEqual((await db.query<any>(`select status from volunteer_invites`)).rows.map((r) => r.status), ['pending']);
-  assert.equal(await count(`select 1 from posts`), 3, 'the Room Parents group');
+  assert.equal(await count(`select 1 from posts`), 9, 'the Room Parents group, and the 6th and 2nd grade chats');
+  assert.deepEqual((await db.query<any>(`select g.name, count(*)::int as n from posts p join groups g on g.id = p.group_id where g.grade is not null
+    group by g.name order by 1`)).rows.map((r) => [r.name, r.n]), [['2nd Grade Parents', 2], ['6th Grade Parents', 4]]);
   assert.deepEqual((await db.query<any>(`select unread, last_from_teacher from family_conversations()`)).rows.map((r) => [r.unread, r.last_from_teacher]),
     [[true, true]], 'a note from the homeroom teacher, unread');
   await as(TEACHER);
@@ -275,12 +277,16 @@ test('loads, shows up for the parent, their class and the student, loads again, 
   for (const t of ['forms', 'market_listings', 'volunteer_opportunities', 'volunteer_events', 'assignments', 'rosters', 'teacher_threads', 'sport_events', 'sport_registrations',
     'sis_students', 'section_meetings', 'help_sessions', 'class_attendance', 'folder_notes',
     'folder_note_attachments', 'parent_notes', 'absence_reports', 'lunch_visits', 'study_decks', 'study_notes', 'daily_verses', 'college_dates', 'transcript_requests', 'sis_alerts_sent',
-    'ticketed_events', 'ticket_types', 'feedback_workshops', 'groups', 'memberships', ...rest]) {
+    'ticketed_events', 'ticket_types', 'feedback_workshops', ...rest]) {
     assert.equal(await count(`select 1 from ${t}`), 0, t);
   }
   assert.equal(await count(`select 1 from sports`), 3, 'the real activities stay');
   assert.equal(await count(`select 1 from gallery_albums where grade is null`), 0, "Harvest Fest's album is gone");
   assert.equal(await count(`select 1 from gallery_albums where grade is not null and school_year = app.school_year_end()`), 16, 'the grade albums stay');
+  assert.equal(await count(`select 1 from groups where grade is null`), 0, 'the Room Parents group is gone');
+  assert.equal(await count(`select 1 from groups where grade is not null and archived_at is null`), 16, 'the grade chats stay');
+  assert.equal(await count(`select 1 from memberships m join groups g on g.id = m.group_id where g.grade is null or m.user_id <> '${ME}'`), 0,
+    "only the test parent's place in their children's grade chats");
   assert.equal(await count(`select 1 from sport_follows`), 0);
   assert.equal(await count(`select 1 from profiles where id in ('${ME}', '${STUDENT}', '${OLDER}', '${YOUNGER}', '${SENIOR}', '${TEACHER}', '${OUTSIDER}')`), 7);
 });

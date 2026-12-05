@@ -34,6 +34,12 @@ export async function listArchivedGroups(): Promise<Group[]> {
   return (await rpc('archived_groups')).map(toGroup);
 }
 
+/** This school year's grade chats, for groups.manage holders, who moderate them without being in them (empty for anyone else). */
+export async function listGradeChats(): Promise<Group[]> {
+  if (!live) return [];
+  return (await rpc('grade_chats')).map(toGroup);
+}
+
 /** Take a group out of your own list, or put it back. */
 export async function hideGroup(groupId: string, hidden: boolean) { await rpc('group_hide', { p_group: groupId, p_hidden: hidden }); }
 

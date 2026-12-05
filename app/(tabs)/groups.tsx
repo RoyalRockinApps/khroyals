@@ -1,13 +1,14 @@
 /**
- * Connect (the tab where Share was): the school's groups. The groups someone is in, with what's new in each, + New group
- * for staff, more groups to join, and the ones they hid or archived (src/comms/GroupsList.tsx). Their messages also show
- * in Messages. Family and Substitute accounts have no groups, so they get a short note instead.
+ * Connect (the tab where Share was): the school's groups. The groups someone is in, with what's new in each (a parent's
+ * grade chats among them), + New group for staff, more groups to join, this year's grade chats for the people who
+ * moderate them, and the ones they hid or archived (src/comms/GroupsList.tsx). Their messages also show in Messages.
+ * Family and Substitute accounts have no groups, so they get a short note instead.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import {
-  isFamily, isSubstitute, listArchivedGroups, listDiscoverableGroups, listHiddenGroups, listMyGroups, live, onAuthChange, session, type Person,
+  isFamily, isSubstitute, listArchivedGroups, listDiscoverableGroups, listGradeChats, listHiddenGroups, listMyGroups, live, onAuthChange, session, type Person,
 } from '../../src/api/connect';
 import { GroupsList, type GroupLists } from '../../src/comms/GroupsList';
 import { SignIn } from '../../src/comms/SignIn';
@@ -25,10 +26,13 @@ export default function Connect() {
       setPerson(p);
       if (!p || p.pending || isFamily(p) || isSubstitute(p)) setGroups(null);
       else {
-        const [mine, discover, hidden, archived] = await Promise.all([
+        const [mine, discover, hidden, archived, grades] = await Promise.all([
           listMyGroups(), listDiscoverableGroups(), listHiddenGroups().catch(() => []), listArchivedGroups().catch(() => []),
+          listGradeChats().catch(() => []),
         ]);
-        setGroups({ mine, discover, hidden, archived });
+        // Nobody joins a grade chat (the app puts the grade's parents in), so they're never under More groups.
+        const inMine = new Set(mine.map((g) => g.id));
+        setGroups({ mine, discover: discover.filter((g) => g.grade == null), hidden, archived, grades: grades.filter((g) => !inMine.has(g.id)) });
       }
     } catch (e: any) {
       Alert.alert('Could not load the groups', e.message);

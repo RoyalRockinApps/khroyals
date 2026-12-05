@@ -1180,10 +1180,12 @@ export type Database = {
           created_at: string
           created_by: string | null
           description: string
+          grade: number | null
           icon: string
           id: string
           name: string
           parent_group_id: string | null
+          school_year: number | null
           settings: Json
           slug: string | null
           tags: string[]
@@ -1196,10 +1198,12 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string
+          grade?: number | null
           icon?: string
           id?: string
           name: string
           parent_group_id?: string | null
+          school_year?: number | null
           settings: Json
           slug?: string | null
           tags?: string[]
@@ -1212,10 +1216,12 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string
+          grade?: number | null
           icon?: string
           id?: string
           name?: string
           parent_group_id?: string | null
+          school_year?: number | null
           settings?: Json
           slug?: string | null
           tags?: string[]
@@ -4212,6 +4218,7 @@ export type Database = {
         Args: { p_day?: string; p_section: string }
         Returns: Json
       }
+      grade_chats: { Args: never; Returns: Database["public"]["Tables"]["groups"]["Row"][] }
       group_archive: { Args: { p_archived: boolean; p_group: string }; Returns: Database["public"]["Tables"]["groups"]["Row"] }
       group_delete: { Args: { p_group: string; p_name: string }; Returns: undefined }
       help_session_book: { Args: { p_book?: boolean; p_id: string }; Returns: undefined }

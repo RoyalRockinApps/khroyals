@@ -109,13 +109,16 @@ export interface Group {
   tags: string[];
   /** When its owners archived it: gone for everyone else, restorable, and deletable for good. */
   archivedAt?: string | null;
+  /** A grade chat: its grade (K2 = -3, Kindergarten = 0) and the year its school year ends in (2027 = 2026–27). */
+  grade?: number | null;
+  schoolYear?: number | null;
 }
 
 export interface Membership {
   groupId: string;
   userId: string;
   role: GroupRole;
-  source: 'manual' | 'rule' | 'invite' | 'request' | 'self';
+  source: 'manual' | 'rule' | 'invite' | 'request' | 'self' | 'grade';
   ruleId?: string;
   /** A moderator stopped them posting until then. */
   mutedUntil?: string | null;

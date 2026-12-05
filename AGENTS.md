@@ -108,6 +108,17 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   exist only for their owners (`app.effective_role` returns null for anyone else, mirrored in `src/comms/permissions.ts`)
   and take no new posts, comments or events (trigger `app.refuse_archived`). Only an archived group is deleted
   (`group_delete`, its name typed to confirm), logged in the school-wide audit log.
+- **Grade chats** (`groups.grade` + `school_year`; `app.roll_grade_chats`, daily cron `grade-chats`): every grade (K2–12th)
+  has a parents' Group Chat per school year. On June 1 (`app.grade_chat_year`: the year flips a month before
+  `app.school_year_end`'s July 1) the new year's 16 chats open, every parent is in their children's new grade's chat
+  (`app.grade_chat_parents`: guardians, by `class_of`, only `school_role` parent, staff or admin, so **never teachers**,
+  even ones who are parents, nor Family accounts or substitutes), last year's are archived, and the year before's are
+  deleted (audited). Membership follows `guardians` and `profiles` all year (`app.sync_grade_chat`, statement triggers);
+  nobody joins, leaves or is added or removed by hand (`app.grade_chat_members_only`, `set_membership`), and they take no
+  assignment rules (`app.no_rules_on_grade_chats`: the rule sync runs on every roster change, so one would stop them all), but members hide
+  and mute them and moderators stop someone posting. Only members and `groups.manage` see one (the discoverable groups
+  policy; `my_groups` leaves them out of admins' catch-all); `groups.manage` holders moderate without being in them
+  (`grade_chats()`, folded on the Connect tab). Opening the chats sends nothing.
 - **Chats look one way** (`src/comms/ChatBubbles.tsx`; runs and day lines in `src/comms/chatRuns.ts`): Connect's Group
   Chat (`src/comms/GroupChat.tsx`), a Volunteer opportunity's chat, a board's and a team's parent chats, Ask the Teacher's
   conversations and Ask the School's questions draw `ChatBubbles` /
