@@ -294,6 +294,57 @@ export type Database = {
           },
         ]
       }
+      carline_on_way: {
+        Row: {
+          day: string
+          driver_id: string
+          eta: string
+          id: string
+          source: string
+          started_at: string
+          student_id: string
+          updated_at: string
+          vehicle: Json | null
+        }
+        Insert: {
+          day?: string
+          driver_id: string
+          eta: string
+          id?: string
+          source: string
+          started_at?: string
+          student_id: string
+          updated_at?: string
+          vehicle?: Json | null
+        }
+        Update: {
+          day?: string
+          driver_id?: string
+          eta?: string
+          id?: string
+          source?: string
+          started_at?: string
+          student_id?: string
+          updated_at?: string
+          vehicle?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "carline_on_way_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "carline_on_way_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       carline_pickups: {
         Row: {
           arrived_at: string
@@ -4147,6 +4198,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      carline_coming: { Args: never; Returns: Json }
       carline_config: { Args: never; Returns: Json }
       carline_confirm: {
         Args: { p_pickup: string }
@@ -4170,6 +4222,20 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      carline_on_my_way: {
+        Args: {
+          p_eta: string
+          p_source: string
+          p_students: string[]
+          p_vehicle?: string
+        }
+        Returns: Json
+      }
+      carline_on_my_way_cancel: {
+        Args: { p_students?: string[] }
+        Returns: undefined
+      }
+      carline_on_way_mine: { Args: never; Returns: Json }
       carline_open_now: { Args: { p_open: boolean }; Returns: Json }
       carline_reopen: {
         Args: { p_pickup: string }

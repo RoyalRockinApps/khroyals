@@ -2,12 +2,13 @@
  * Car line board for a big screen (a TV or monitor in the office or at the door, or an iPad on a
  * stand): every car that has announced today, live. Cars still waiting are on top in the order
  * they arrived, new ones marked; once staff confirm a pickup on their phones, the row greys out
- * and drops below the line. Each new car sends yellow ripples out from the shield; on a child's
+ * and drops below the line. Under the waiting cars, who's on the way ("I'm on my way" from a parent's phone), soonest
+ * first with when they'll arrive. Each new car sends yellow ripples out from the shield; on a child's
  * birthday a crown hangs off their name and a fanfare plays when they're announced; in the last week
  * before a break, and the school day before a holiday and the day itself, piles sit in the corners and
  * a character pops out for each car (src/carline/festive.ts). Car line leads and the office switch these
  * festive touches off, all or one by one, in Car line settings. Staff only
- * (carline_board). Dark, full width, no header, and it keeps the screen awake; the X goes back to
+ * (carline_board, carline_coming). Dark, full width, no header, and it keeps the screen awake; the X goes back to
  * the car line.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -16,8 +17,8 @@ import { Stack, router, useFocusEffect } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useKeepAwake } from 'expo-keep-awake';
 import {
-  carlineBoard, carlineConfig, errorText, isSchoolStaff, isSubstitute, live, schoolBreaks, session, subscribeCarline,
-  type BoardRow, type CarlineConfig, type Person,
+  carlineBoard, carlineComing, carlineConfig, errorText, isSchoolStaff, isSubstitute, live, schoolBreaks, session, subscribeCarline,
+  type BoardRow, type CarlineConfig, type ComingRow, type Person,
 } from '../src/api/connect';
 import { LONG_WAIT_MINUTES, boardOrder, boardTextSize, isNew, newArrivals, splitInitial } from '../src/carline/board';
 import { ALL_ON, festiveOn, festiveScene, type SchoolBreak } from '../src/carline/festive';
@@ -26,6 +27,7 @@ import { Fanfare } from '../src/carline/Fanfare';
 import { SeasonScene, Snowfall } from '../src/carline/SeasonScene';
 import { clock, gradeLabel, hoursLabel, minutesSince } from '../src/carline/format';
 import { VehicleIcon } from '../src/carline/VehicleIcon';
+import { comingIn, comingOrder, minutesUntil } from '../src/carline/onTheWay';
 import { C } from '../src/ui';
 import { SCHOOL } from '../src/school';
 
@@ -37,6 +39,8 @@ const GREEN = '#22C55E';
 const AMBER = '#F59E0B';
 const NEW = '#FACC15';
 const GOLD = '#F5B800';
+const COMING_BG = '#18214D';   // on the way: not in line yet
+const COMING_EDGE = '#4A5590';
 
 type Cols = { grade: boolean; vehicle: boolean; arrived: boolean; driver: boolean };
 
@@ -52,6 +56,7 @@ export default function CarLineBoard() {
   const centered = width >= 700;  // room for the shield in the middle of the top bar
   const [person, setPerson] = useState<Person | null | undefined>(undefined);
   const [board, setBoard] = useState<BoardRow[]>([]);
+  const [coming, setComing] = useState<ComingRow[]>([]);  // on the way, from parents' phones
   const [config, setConfig] = useState<CarlineConfig | null>(null);
   const [breaks, setBreaks] = useState<SchoolBreak[]>([]);  // No School days around today, for the festive scenes
   const [now, setNow] = useState(() => Date.now());
@@ -77,7 +82,10 @@ export default function CarLineBoard() {
     setBoard(rows);
   }, []);
   const refresh = useCallback(async () => {
-    try { take(await carlineBoard()); setStale(false); } catch { setStale(true); }
+    try {
+      const [b, c] = await Promise.all([carlineBoard(), carlineComing().catch(() => null)]);
+      take(b); if (c) setComing(c); setStale(false);
+    } catch { setStale(true); }
   }, [take]);
   const load = useCallback(async () => {
     try {
@@ -85,9 +93,10 @@ export default function CarLineBoard() {
       setPerson(p);
       if (!isSchoolStaff(p) && !isSubstitute(p)) return;   // a sub's board opens only while on duty (the server says)
       // No School days from three weeks back to three weeks ahead: the breaks and holidays coming up, and the school days around them.
-      const [b, c, off] = await Promise.all([carlineBoard(), carlineConfig(),
-        schoolBreaks(schoolToday(new Date(Date.now() - 21 * 86_400_000)), schoolToday(new Date(Date.now() + 21 * 86_400_000))).catch(() => [])]);
-      take(b); setConfig(c); setBreaks(off); setStale(false); setError(null);
+      const [b, c, off, way] = await Promise.all([carlineBoard(), carlineConfig(),
+        schoolBreaks(schoolToday(new Date(Date.now() - 21 * 86_400_000)), schoolToday(new Date(Date.now() + 21 * 86_400_000))).catch(() => []),
+        carlineComing().catch(() => null)]);
+      take(b); setConfig(c); setBreaks(off); if (way) setComing(way); setStale(false); setError(null);
       loaded.current = true;
     } catch (e) {
       if (loaded.current) setStale(true); else setError(errorText(e));
@@ -115,6 +124,7 @@ export default function CarLineBoard() {
   if (!isSchoolStaff(person) && !isSubstitute(person)) return screen(<Message title="For school staff" text="Sign in with a teacher or staff account to show the car line on this screen." />);
 
   const { waiting, done } = boardOrder(board);
+  const onWay = comingOrder(coming, now);
   const season = festiveScene(schoolToday(new Date(now)), breaks, festive);
   const line = config?.line.state;
   const status = line === 'open' ? (config?.line.openedNow ? 'Open now (opened by staff)' : 'Open now')
@@ -140,6 +150,7 @@ export default function CarLineBoard() {
           {centered && <Shield size={u * 5.1} ripples={ripples} />}
           <View style={{ flex: centered ? 1 : undefined, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', gap: u }}>
             <Count n={waiting.length} label="waiting" color="#fff" u={u} />
+            {onWay.length > 0 && <Count n={onWay.length} label="on the way" color={SOFT} u={u} />}
             <Count n={done.length} label="picked up" color={DONE_INK} u={u} />
             <Text style={{ color: '#fff', fontSize: u * 1.5, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{clock(new Date(now).toISOString())}</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -159,6 +170,13 @@ export default function CarLineBoard() {
           </View>
         )}
         {waiting.map((p) => <Line key={p.id} p={p} u={u} cols={cols} now={now} crown={birthdays} />)}
+        {onWay.length > 0 && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: u * 0.8 }}>
+            <Ionicons name="navigate" size={u * 0.8} color={SOFT} />
+            <Text style={{ color: SOFT, fontSize: u * 0.75, fontWeight: '800', letterSpacing: 1 }}>ON THE WAY ({onWay.length})</Text>
+          </View>
+        )}
+        {onWay.map((c) => <ComingLine key={c.id} c={c} u={u} cols={cols} now={now} />)}
         {done.length > 0 && (
           <Text style={{ color: DONE_INK, fontSize: u * 0.75, fontWeight: '800', letterSpacing: 1, marginTop: u * 0.8 }}>PICKED UP TODAY ({done.length})</Text>
         )}
@@ -308,6 +326,47 @@ function Line({ p, u, cols, now, crown }: { p: BoardRow; u: number; cols: Cols; 
             {mins < 1 ? 'Now' : `${mins} min`}
           </Text>
         )}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Someone on their way (not in line yet): a dark row with a dashed edge, the pickup number outlined, and when they'll
+ * get there where a waiting car shows its minutes ("Any minute" once the time has come).
+ */
+function ComingLine({ c, u, cols, now }: { c: ComingRow; u: number; cols: Cols; now: number }) {
+  const soon = minutesUntil(c.eta, now) < 1;
+  return (
+    <View accessible accessibilityLabel={`Pickup number ${c.number ?? 'none'}, ${c.name}${c.vehicle ? `, ${c.vehicle}` : ''}, on the way, arriving about ${clock(c.eta)}`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: u * 0.75, backgroundColor: COMING_BG, borderRadius: u * 0.5,
+        paddingVertical: u * 0.4, paddingHorizontal: u * 0.75, borderWidth: 1, borderStyle: 'dashed', borderColor: COMING_EDGE,
+        borderLeftWidth: u * 0.3, borderLeftColor: COMING_BG }}>
+      <View style={{ width: u * 4.2, alignItems: 'center', borderRadius: u * 0.4, paddingVertical: u * 0.1, borderWidth: 2, borderColor: '#fff' }}>
+        <Text style={{ color: '#fff', fontSize: u * 1.4, fontWeight: '900' }}>{c.number ?? '—'}</Text>
+      </View>
+      <Text style={{ flex: W.student, minWidth: 0, color: '#fff', fontSize: u * 1.1, fontWeight: '800' }} numberOfLines={1}>{c.name}</Text>
+      {cols.grade && <Text style={{ flex: W.grade, minWidth: 0, color: SOFT, fontSize: u, fontWeight: '600' }} numberOfLines={1}>{gradeLabel(c.grade)}</Text>}
+      {cols.vehicle && (
+        <View style={{ flex: W.vehicle, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {c.vehicle ? (
+            <>
+              <VehicleIcon kind={c.vehicleKind} color={c.vehicleColor} size={u * 1.4} />
+              <Text style={{ color: '#fff', fontSize: u, fontWeight: '700', flexShrink: 1 }}>{c.vehicle}</Text>
+            </>
+          ) : <Text style={{ color: SOFT, fontSize: u }}>—</Text>}
+        </View>
+      )}
+      {cols.driver && <Text style={{ flex: W.driver, minWidth: 0, color: '#fff', fontSize: u }} numberOfLines={1}>{c.driver}</Text>}
+      {cols.arrived && (
+        <Text style={{ flex: W.arrived, minWidth: 0, color: SOFT, fontSize: u, fontVariant: ['tabular-nums'] }} numberOfLines={1}>
+          <Text style={{ fontSize: u * 0.7 }}>about </Text>{clock(c.eta)}
+        </Text>
+      )}
+      <View style={{ flex: W.wait, minWidth: 0, alignItems: 'flex-end' }}>
+        <Text style={{ color: soon ? NEW : '#fff', fontSize: u * 1.1, fontWeight: '900', fontVariant: ['tabular-nums'] }} numberOfLines={1}>
+          {comingIn(c.eta, now)}
+        </Text>
       </View>
     </View>
   );

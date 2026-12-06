@@ -6,13 +6,16 @@
  * green ("Checked In!") once you're in line (src/carline/checkInButton.ts). Under it, the
  * vehicle you're using today, a tap away from switching or adding one, and Transfer pickup
  * (src/carline/Transfers.tsx): a child handed to someone else today is theirs to check in.
+ * Above Check In, "I'm on my way" (src/carline/OnMyWay.tsx) tells the school when you'll arrive; each child's card
+ * says when you, or another of their pickup people, will get there.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Linking, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  carlineAnnounce, carlineCancel, chooseVehicle, errorText, me, type CarlineConfig, type Person, type Pickup, type PickupTransfer, type Vehicle,
+  carlineAnnounce, carlineCancel, chooseVehicle, errorText, me, type CarlineConfig, type OnTheWay, type Person, type Pickup, type PickupTransfer,
+  type Vehicle,
 } from '../api/connect';
 import { schoolToday } from '../calendar/past';
 import { C, Card, H, P, s, useBottomInset } from '../ui';
@@ -24,6 +27,7 @@ import { TrafficFlow } from './TrafficFlow';
 import { TransferPickup, cancelTransfer } from './Transfers';
 import { clock, gradeLabel, hoursLabel } from './format';
 import { LocationError, currentSpot, distanceLabel } from './location';
+import { OnMyWay } from './OnMyWay';
 
 const VEHICLE_BOX = { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14, borderWidth: 1,
   borderColor: C.line, backgroundColor: '#fff' } as const;
@@ -94,12 +98,14 @@ function VehicleButton({ vehicles, value, inLine, onChoose }: {
   );
 }
 
-export function ParentView({ kids, family, vehicles, pickups, numbers, config, transfers, canTransfer, onChange }: {
+export function ParentView({ kids, family, vehicles, pickups, numbers, config, transfers, canTransfer, onWay, onOnWay, onChange }: {
   /** `family`: a Family account, whose children only the school office links. */
   kids: Person[]; family?: boolean; vehicles: Vehicle[]; pickups: Pickup[]; numbers: Record<string, string>;
   config: CarlineConfig | null;
   /** Pickup transfers of your children; `canTransfer`: you're a parent, so you can hand pickup to someone. */
-  transfers: PickupTransfer[]; canTransfer: boolean; onChange: () => void;
+  transfers: PickupTransfer[]; canTransfer: boolean;
+  /** Today's "on the way" for these children (yours and others'); `onOnWay` takes the list after you say it (null: reload). */
+  onWay: OnTheWay[]; onOnWay: (list: OnTheWay[] | null) => void; onChange: () => void;
 }) {
   // The first vehicle is the default (the last one used). Picking another saves it as the default
   // too, so a fresh list (back from adding one) has it first again: the pick only bridges the wait.
@@ -129,6 +135,9 @@ export function ParentView({ kids, family, vehicles, pickups, numbers, config, t
   const closed = config?.line.state === 'closed';
   const button = checkInButton(config?.line, waiting.length, ready.length, handedOff);
   const canCheckIn = button.kind === 'ready';
+  // "On the way" for children not in line yet: yours, and anyone else's coming for them.
+  const wayOf = (id: string) => onWay.find((w) => w.studentId === id && w.mine) ?? onWay.find((w) => w.studentId === id);
+  const mine = onWay.filter((w) => w.mine && ready.some((k) => k.id === w.studentId));
 
   // A little pop when the button turns into "Checked In!".
   const pop = useRef(new Animated.Value(1)).current;
@@ -163,9 +172,12 @@ export function ParentView({ kids, family, vehicles, pickups, numbers, config, t
   return (
     <View style={{ gap: 12 }}>
       <Card>
-        <H>{waiting.length ? "You're in the car line" : closed ? 'The car line is closed' : button.kind === 'transferred' ? 'Pickup transferred' : 'Picking up?'}</H>
+        <H>{waiting.length ? "You're in the car line" : closed ? 'The car line is closed' : button.kind === 'transferred' ? 'Pickup transferred'
+          : mine.length ? "You're on your way" : 'Picking up?'}</H>
         <P muted>{waiting.length
           ? 'Staff can see you and your pickup numbers. Pull forward when you\'re waved up.'
+          : mine.length
+            ? 'Car line staff can see when you\'ll get there. Tap Check In once you\'re at the car line.'
           : closed
             ? `It's open on school days${config ? `, ${hoursLabel(config.start, config.end)}` : ''}.`
             : button.kind === 'transferred'
@@ -181,6 +193,7 @@ export function ParentView({ kids, family, vehicles, pickups, numbers, config, t
         const away = t?.status === 'accepted';
         const selectable = !p && !away;
         const on = selectable && !skip.has(k.id);
+        const way = selectable ? wayOf(k.id) : undefined;
         return (
           <Card key={k.id} onPress={selectable ? () => toggle(k.id) : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             {p ? <Ionicons name={p.status === 'picked_up' ? 'checkmark-done-circle' : 'car'} size={28} color={p.status === 'picked_up' ? '#15803D' : C.accent} />
@@ -194,6 +207,14 @@ export function ParentView({ kids, family, vehicles, pickups, numbers, config, t
                   p?.status === 'waiting' && p.vehicle?.label,
                   p?.status === 'picked_up' && p.pickedUpAt && `Picked up at ${clock(p.pickedUpAt)}`].filter(Boolean).join(' · ')}
               </P>
+              {way && (
+                <View style={[s.row, { gap: 5 }]}>
+                  <Ionicons name="navigate" size={14} color={C.primary} />
+                  <Text style={{ color: C.primary, fontWeight: '600', flexShrink: 1 }}>
+                    {way.mine ? 'You\'re on your way' : `${way.driver} is on the way`} · about {clock(way.eta)}
+                  </Text>
+                </View>
+              )}
               {p?.status === 'waiting' && (
                 <Text style={{ color: C.danger, fontWeight: '600' }} onPress={() => carlineCancel(p.id).then(onChange).catch((e) => Alert.alert('Car line', e.message))}>
                   Cancel
@@ -218,6 +239,9 @@ export function ParentView({ kids, family, vehicles, pickups, numbers, config, t
         );
       })}
 
+      {(ready.length > 0 || mine.length > 0) && (
+        <OnMyWay config={config} chosen={chosen.map((k) => k.id)} mine={mine} vehicleId={vehicle?.id ?? null} onSaved={onOnWay} />
+      )}
       <CheckInPressable button={button} busy={busy} none={chosen.length === 0} pop={pop} onPress={announce} />
       {problem && <Text style={{ color: C.danger, fontWeight: '600' }}>{problem}</Text>}
       {canCheckIn && chosen.length === 0 && <P muted>Choose at least one child.</P>}

@@ -5,13 +5,15 @@
  * Page's Staff view; staff who are also parents can switch to their children there, and
  * on Standard they see the parent version. Car line leads and the office open the settings.
  * Parents can transfer pickup to someone else for a day; the person asked answers at the top.
+ * Parents say "I'm on my way" with when they'll arrive; staff see who's coming under the line (carline_coming).
  */
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Stack, router, useFocusEffect } from 'expo-router';
 import {
-  carlineBoard, carlineConfig, carlineToday, errorText, isFamily, live, myChildren, myPickupChildren, myVehicles, pickupNumbers, pickupTransfers,
-  session, subscribeCarline, type BoardRow, type CarlineConfig, type Person, type Pickup, type PickupTransfers, type Vehicle,
+  carlineBoard, carlineComing, carlineConfig, carlineOnWayMine, carlineToday, errorText, isFamily, live, myChildren, myPickupChildren, myVehicles,
+  pickupNumbers, pickupTransfers, session, subscribeCarline, type BoardRow, type CarlineConfig, type ComingRow, type OnTheWay, type Person, type Pickup,
+  type PickupTransfers, type Vehicle,
 } from '../src/api/connect';
 import { DutyView } from '../src/carline/DutyView';
 import { ParentView } from '../src/carline/ParentView';
@@ -34,6 +36,8 @@ export default function CarLine() {
   const [numbers, setNumbers] = useState<Record<string, string>>({});
   const [config, setConfig] = useState<CarlineConfig | null>(null);
   const [transfers, setTransfers] = useState<PickupTransfers>(NO_TRANSFERS);
+  const [onWay, setOnWay] = useState<OnTheWay[]>([]);      // "on the way" for the children you pick up
+  const [coming, setComing] = useState<ComingRow[]>([]);   // staff: everyone on the way
   // A parent (not Family, not only a pickup person) can transfer their children's pickup.
   const [parentOf, setParentOf] = useState(false);
   const [view, setView] = useState<'staff' | 'parent' | null>(null);
@@ -47,10 +51,10 @@ export default function CarLine() {
     try {
       const p = await session();
       // A transfer accepted for today brings a child into the car line: their pickup number comes with them.
-      const [today, b, k, t] = await Promise.all([carlineToday(), isStaff(p) ? carlineBoard() : Promise.resolve([]), myPickupChildren(),
-        pickupTransfers().catch(() => NO_TRANSFERS)]);
+      const [today, b, k, t, w, c] = await Promise.all([carlineToday(), isStaff(p) ? carlineBoard() : Promise.resolve([]), myPickupChildren(),
+        pickupTransfers().catch(() => NO_TRANSFERS), carlineOnWayMine().catch(() => []), isStaff(p) ? carlineComing().catch(() => []) : Promise.resolve([])]);
       if (k.some((x) => !(x.id in numbersRef.current))) setNumbers(numbersRef.current = await pickupNumbers());
-      setPickups(today); setBoard(b); setKids(k); setTransfers(t);
+      setPickups(today); setBoard(b); setKids(k); setTransfers(t); setOnWay(w); setComing(c);
     } catch {
       // Keep what's on screen; the next change in the line loads it again.
     }
@@ -59,12 +63,14 @@ export default function CarLine() {
     try {
       const p = await session();
       const ok = !!p && !p.pending;
-      const [k, today, b, n, c, v, t, own] = ok
+      const [k, today, b, n, c, v, t, own, w, cm] = ok
         ? await Promise.all([myPickupChildren(), carlineToday(), isStaff(p) ? carlineBoard() : Promise.resolve([]), pickupNumbers(), carlineConfig(),
-          myVehicles().catch(() => []), pickupTransfers().catch(() => NO_TRANSFERS), myChildren().catch(() => [])])
-        : [[], [], [], {}, null, [], NO_TRANSFERS, []];
+          myVehicles().catch(() => []), pickupTransfers().catch(() => NO_TRANSFERS), myChildren().catch(() => []),
+          carlineOnWayMine().catch(() => []), isStaff(p) ? carlineComing().catch(() => []) : Promise.resolve([])])
+        : [[], [], [], {}, null, [], NO_TRANSFERS, [], [], []];
       numbersRef.current = n;
       setPerson(p); setKids(k); setVehicles(v); setPickups(today); setBoard(b); setNumbers(n); setConfig(c); setTransfers(t);
+      setOnWay(w); setComing(cm);
       setParentOf(!!p && !isFamily(p) && own.length > 0); setError(null);
       loaded.current = true;
     } catch (e) {
@@ -72,6 +78,7 @@ export default function CarLine() {
     }
   }, []);
   useFocusEffect(useCallback(() => { load(); return subscribeCarline(refresh); }, [load, refresh]));
+  const takeOnWay = useCallback((list: OnTheWay[] | null) => { if (list) setOnWay(list); else refresh(); }, [refresh]);
 
   const header = <Stack.Screen options={{
     title: 'Car Line',
@@ -128,11 +135,11 @@ export default function CarLine() {
         </View>
       )}
       {shown === 'staff' && staffView
-        ? <DutyView board={board} onChange={refresh} />
+        ? <DutyView board={board} coming={coming} onChange={refresh} />
         // Someone with no children of their own who was asked to pick up only needs the ask.
         : (parent || !transfers.asked.length) && (
           <ParentView kids={kids} family={isFamily(person)} vehicles={vehicles} numbers={numbers} config={config} onChange={refresh}
-            transfers={transfers.children} canTransfer={parentOf}
+            transfers={transfers.children} canTransfer={parentOf} onWay={onWay} onOnWay={takeOnWay}
             pickups={pickups.filter((p) => kids.some((k) => k.id === p.studentId))} />)}
     </ScrollView>
   );

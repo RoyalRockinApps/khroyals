@@ -70,6 +70,17 @@ export type BoardRow = {
   birthday?: boolean;
 };
 
+/** "I'm on my way" for one of your children today (yours, or another of their pickup people's). */
+export type OnTheWay = {
+  studentId: string; driverId: string; driver: string; mine: boolean; eta: string; source: 'maps' | 'estimate'; updatedAt: string;
+};
+
+/** One car on its way, for staff: soonest first, with the pickup number and what they're driving. */
+export type ComingRow = {
+  id: string; studentId: string; number: string | null; name: string; grade: number | null; driver: string;
+  vehicle: string | null; vehicleColor: string | null; vehicleKind: string | null; eta: string; source: 'maps' | 'estimate'; updatedAt: string;
+};
+
 export type Arrival =
   | { state: 'open'; checkedIn: string[]; names: string[] }
   | { state: 'early'; opensAt: string }

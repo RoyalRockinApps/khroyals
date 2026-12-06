@@ -895,11 +895,14 @@ export function buildSql({ day, today = day, me, children, student = null, volle
     { key: 'grandma', asker: 'moore', topic: 'Car Line', subject: 'Can Grandma use our pickup number?', status: 'new', d: 0,
       messages: [[false, 'My mother will pick up Jackson on Tuesdays. Can she use our pickup number, or does she need her own?']] },
   ];
-  // The car line today: the made-up families' cars, two picked up and three waiting (one has a birthday), and a carpool.
+  // The car line today: the made-up families' cars, two picked up and three waiting (one has a birthday), two on their
+  // way ("I'm on my way": Apple Maps' time and the app's estimate), and a carpool.
   const cars = [['rivera', 'Honda Odyssey', 'van', 'silver'], ['patel', 'Toyota RAV4', 'suv', 'white'], ['chen', 'Subaru Outback', 'car', 'blue'],
-    ['moore', 'Ford F-150', 'truck', 'black'], ['thompson', 'Kia Telluride', 'suv', 'gray']];
+    ['moore', 'Ford F-150', 'truck', 'black'], ['thompson', 'Kia Telluride', 'suv', 'gray'], ['wright', 'Chevrolet Tahoe', 'suv', 'red'],
+    ['bennett', 'Toyota Camry', 'car', 'green']].filter(([k]) => here(k));
   const pickups = [['rivera', 'picked_up', '14:52', '14:58', 60], ['patel', 'picked_up', '14:54', '15:01', 85], ['chen', 'waiting', '15:02', null, 40],
     ['thompson', 'waiting', '15:04', null, 110], ['moore', 'waiting', '15:06', null, 70]].filter(([k]) => here(k));
+  const onWay = [['wright', 'maps', '14:58', '15:10'], ['bennett', 'estimate', '15:01', '15:15']].filter(([k]) => here(k));
   // Allergies (Lunch Visits shows them) and a birthday today (a crown on the car line board).
   const details = [
     here('patel') && [kid('patel'), null, 'Peanuts. Her EpiPen is in her backpack.'],
@@ -1048,6 +1051,11 @@ export function buildSql({ day, today = day, me, children, student = null, volle
       from (values ${pickups.map(([k, status, arrived, picked, dist]) => `(${[uid(`pickup:${k}`), kid(k), parent(k), status].map(lit).join(', ')}, ${lit(at(day, arrived))},
         ${picked ? lit(at(day, picked)) : 'null::timestamptz'}, ${picked ? lit(staff('garcia')) : 'null'}, ${dist}, ${lit(uid(`vehicle:${k}`))})`).join(',\n        ')})
         v(id, student, guardian, status, arrived, picked, by, dist, car) join public.vehicles c on c.id = v.car::uuid;` : '',
+    onWay.length ? `insert into public.carline_on_way (id, student_id, driver_id, day, eta, source, vehicle, started_at, updated_at)
+      select v.id::uuid, v.student::uuid, v.driver::uuid, ${lit(day)}::date, v.eta, v.source, app.vehicle_snapshot(c), v.since, v.since
+      from (values ${onWay.map(([k, source, since, eta]) => `(${[uid(`onway:${k}`), kid(k), parent(k), source].map(lit).join(', ')}, ${lit(at(day, eta))},
+        ${lit(at(day, since))}, ${lit(uid(`vehicle:${k}`))})`).join(',\n        ')})
+        v(id, student, driver, source, eta, since, car) left join public.vehicles c on c.id = v.car::uuid;` : '',
     ...(here('johnson') && here('kim') ? [insert('pickup_authorizations', ['id', 'student_id', 'person_id', 'relationship', 'starts_on', 'ends_on', 'granted_by'],
       [[uid('pickupauth:johnson'), kid('johnson'), parent('kim'), 'carpool', day, sd(10), parent('johnson')]])] : []),
     insert('student_details', ['student_id', 'birthday', 'allergies'], details),

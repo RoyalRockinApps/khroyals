@@ -237,13 +237,13 @@ test('loads, shows up for the parent, their class and the student, loads again, 
   await db.exec('reset role');
   const rest = ['personal_events', 'school_checks', 'checkout_lists', 'checkout_releases', 'campus_checks', 'campus_visitors', 'dismissals', 'extended_care',
     'sport_bulletins', 'sport_chat_messages', 'sport_event_rsvps', 'ticket_orders', 'tickets', 'assignment_files', 'feedback', 'school_questions',
-    'school_question_messages', 'vehicles', 'carline_pickups', 'pickup_authorizations', 'student_details', 'posts', 'comments', 'poll_votes', 'reactions',
+    'school_question_messages', 'vehicles', 'carline_pickups', 'carline_on_way', 'pickup_authorizations', 'student_details', 'posts', 'comments', 'poll_votes', 'reactions',
     'post_events', 'post_event_rsvps', 'signup_slots', 'signup_claims', 'signup_lists', 'announcements', 'announcement_views', 'sub_assignments', 'volunteer_invites', 'volunteer_messages', 'family_threads', 'family_messages'];
   const counts: Record<string, number> = {};
   for (const t of rest) counts[t] = await n(t);
   assert.deepEqual(counts, { personal_events: 8, school_checks: 3, checkout_lists: 3, checkout_releases: 2, campus_checks: 6, campus_visitors: 2, dismissals: 2,
     extended_care: 2, sport_bulletins: 3, sport_chat_messages: 5, sport_event_rsvps: 6, ticket_orders: 4, tickets: 11, assignment_files: 2, feedback: 5,
-    school_questions: 3, school_question_messages: 4, vehicles: 5, carline_pickups: 5, pickup_authorizations: 1, student_details: 4, posts: 11, comments: 2,
+    school_questions: 3, school_question_messages: 4, vehicles: 7, carline_pickups: 5, carline_on_way: 2, pickup_authorizations: 1, student_details: 4, posts: 11, comments: 2,
     poll_votes: 6, reactions: 4, post_events: 1, post_event_rsvps: 4, signup_slots: 5, signup_claims: 4, signup_lists: 1, announcements: 2, announcement_views: 20, sub_assignments: 2, volunteer_invites: 2, volunteer_messages: 4,
     family_threads: 4, family_messages: 7 });
   // Dress-up days go only on days without the school's own: its Spirit Week has the test's days.
@@ -252,6 +252,8 @@ test('loads, shows up for the parent, their class and the student, loads again, 
   assert.equal(await count(`select 1 from notifications`), 0, 'nobody is notified');
   assert.equal(await count(`select 1 from student_details where birthday = '${DAY}'::date - interval '8 years'`), 1, "a birthday today (the board's crown)");
   assert.equal(Number((await one(`select count(*) filter (where vehicle ? 'label') as n from carline_pickups`)).n), 5, 'each pickup has its car');
+  assert.deepEqual((await db.query<any>(`select source, vehicle->>'label' as car from carline_on_way order by eta`)).rows.map((r) => [r.source, r.car]),
+    [['maps', 'Red Chevrolet Tahoe SUV'], ['estimate', 'Green Toyota Camry Car']], 'two on their way, in their cars');
   // What the test logins see: the parent's own tickets, invite and group; the teacher's turned-in work; the sub's days.
   await as(ME);
   assert.equal(await count(`select jsonb_array_elements(my_tickets())`), 3);

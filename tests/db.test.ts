@@ -475,6 +475,98 @@ test("car line board: says whose birthday it is today, never the date", async ()
   await db.exec(`update app.settings set value = null where key = 'carline_open_on'`);
 });
 
+test("car line: \"I'm on my way\" tells staff when someone will arrive, never where they are", async () => {
+  const ava = id('u-s01');
+  const avaId = (await one(`select ${ava} as u`)).u;
+  const keys = ['carline_open_on', 'carline_days', 'carline_start', 'carline_end', 'carline_first_day', 'carline_last_day'];
+  await asSuper();
+  const saved = await rows(`select key, value from app.settings where key = any (array['${keys.join("','")}'])`);
+  await db.exec(`update app.settings set value = app.school_today()::text where key = 'carline_open_on'`);
+  const mine = async () => (await one(`select carline_on_way_mine() as w`)).w;
+  const coming = async () => { await as('u-sci'); return (await one(`select carline_coming() as c`)).c; };
+  const minutesTo = (iso: string) => Math.round((Date.parse(iso) - Date.now()) / 60_000);
+
+  // Rosa (u-p01) is on her way for Ava: only the time goes to the server.
+  await as('u-p01');
+  const said = (await one(`select carline_on_my_way(null, now() + interval '12 minutes', 'maps') as w`)).w;
+  assert.equal(said.length, 1);
+  assert.deepEqual([said[0].studentId, said[0].mine, said[0].source], [avaId, true, 'maps']);
+  assert.ok(Math.abs(minutesTo(said[0].eta) - 12) <= 1);
+  assert.equal((await rows(`select * from carline_pickups where student_id = ${ava} and day = app.school_today() and status = 'waiting'`)).length, 0,
+    "it isn't a check-in");
+  const cols = (await rows(`select column_name from information_schema.columns where table_name = 'carline_on_way'`)).map((c) => c.column_name);
+  assert.equal(cols.some((c) => /lat|lng|lon|accuracy|distance|location/.test(c)), false, 'no location is kept');
+
+  // Staff see it, soonest first, with the pickup number; parents of other children see nothing.
+  const row = (await coming()).find((r: any) => r.studentId === avaId);
+  assert.match(row.number, /^\d+$/);
+  assert.match(row.driver, /Rosa/);
+  assert.equal((await rows(`select * from carline_on_way`)).length, 1, 'staff read the table too (live updates)');
+  await as('u-p02');
+  await rejects(`select carline_coming()`, /school staff/);
+  assert.equal((await rows(`select * from carline_on_way`)).length, 0);
+  assert.deepEqual(await mine(), []);
+  await rejects(`select carline_on_my_way(array[${ava}], now() + interval '5 minutes', 'maps')`, /children you pick up/);
+  await rejects(`insert into carline_on_way (student_id, driver_id, eta, source) values (${ava}, ${id('u-p02')}, now(), 'maps')`, /permission denied/);
+  await as('u-s01');
+  await rejects(`select carline_on_my_way(null, now() + interval '5 minutes', 'maps')`, /Only parents and pickup people/);
+
+  // Saying it again updates the time (one entry); a time already gone counts as now; nonsense is refused.
+  await as('u-p01');
+  await rejects(`select carline_on_my_way(null, now() + interval '5 minutes', 'gps')`, /Unknown arrival time/);
+  await rejects(`select carline_on_my_way(null, null, 'maps')`, /When will you get there/);
+  await rejects(`select carline_on_my_way(null, now() + interval '4 hours', 'estimate')`, /more than 3 hours/);
+  const later = (await one(`select carline_on_my_way(null, now() + interval '8 minutes', 'estimate') as w`)).w;
+  assert.deepEqual([later.length, later[0].source], [1, 'estimate']);
+  assert.ok(Math.abs(minutesTo(later[0].eta) - 8) <= 1);
+  const late = (await one(`select carline_on_my_way(null, now() - interval '5 minutes', 'estimate') as w`)).w;
+  assert.ok(minutesTo(late[0].eta) >= -1, 'never in the past');
+
+  // Checking in clears it; children already in line are left out.
+  const [inLine] = await rows(`select * from carline_announce(array[${ava}], ${AT})`);
+  assert.deepEqual(await mine(), []);
+  assert.equal((await coming()).some((r: any) => r.studentId === avaId), false);
+  await as('u-p01');
+  assert.deepEqual((await one(`select carline_on_my_way(null, now() + interval '5 minutes', 'maps') as w`)).w, []);
+
+  // Cancelling takes it back; half an hour after its time it drops off the board.
+  await one(`select carline_cancel('${inLine.id}')`);
+  assert.equal((await one(`select carline_on_my_way(null, now() + interval '5 minutes', 'maps') as w`)).w.length, 1);
+  await one(`select carline_on_my_way_cancel()`);
+  assert.deepEqual(await mine(), []);
+  await one(`select carline_on_my_way(array[${ava}], now() + interval '5 minutes', 'maps')`);
+  await asSuper();
+  await db.exec(`update carline_on_way set eta = now() - interval '31 minutes' where student_id = ${ava}`);
+  assert.equal((await coming()).some((r: any) => r.studentId === avaId), false, 'gone half an hour after its time');
+
+  // From an hour before the line opens until it closes.
+  await asSuper();
+  await db.exec(`update app.settings set value = '8' where key = 'carline_days';
+                 update app.settings set value = null where key = 'carline_open_on'`);
+  await as('u-p01');
+  await rejects(`select carline_on_my_way(null, now() + interval '5 minutes', 'maps')`, /closed right now/);
+  // Before it opens (a stand-in window, so this doesn't depend on when the tests run).
+  const opens = async (mins: number) => {
+    await asSuper();
+    await db.exec(`drop function if exists app.carline_window(timestamptz);
+      create function app.carline_window(now_ts timestamptz default now()) returns jsonb language sql stable as
+        $w$ select jsonb_build_object('state', 'early', 'opensAt', now_ts + interval '${mins} minutes') $w$`);
+    await as('u-p01');
+  };
+  await asSuper();
+  await db.exec(`alter function app.carline_window(timestamptz) rename to carline_window_real`);
+  await opens(90);
+  await rejects(`select carline_on_my_way(null, now() + interval '20 minutes', 'maps')`, /from \d{1,2}:\d{2} [AP]M, an hour before the car line opens/);
+  await opens(40);
+  assert.equal((await one(`select carline_on_my_way(null, now() + interval '20 minutes', 'maps') as w`)).w.length, 1);
+  await asSuper();
+  await db.exec(`drop function app.carline_window(timestamptz); alter function app.carline_window_real(timestamptz) rename to carline_window`);
+
+  await asSuper();
+  for (const s of saved) await db.query(`update app.settings set value = $1 where key = $2`, [s.value, s.key]);
+  await db.exec(`delete from carline_on_way; delete from carline_pickups where student_id = ${ava} and day = app.school_today()`);
+});
+
 test('car line leads: the office names them; they set the spot, radius, hours and numbers', async () => {
   const set = `select carline_set_config(34.7300, -86.6200, 200, '14:30', '15:30')`;
   await as('u-s01');
@@ -2457,6 +2549,8 @@ test('pickup transfers: a parent hands pickup to an approved account for a day; 
   const handed = (await one(`select my_pickup_transfers() as t`)).t.children.find((k: any) => k.status === 'accepted');
   assert.deepEqual([handed.child, handed.to, handed.from], ['Noah', 'Priya Shah', 'Sun Kim']);
   assert.deepEqual(await rows(`select * from carline_announce(array[${noah}], ${AT})`), []);
+  assert.deepEqual((await one(`select carline_on_my_way(array[${noah}], now() + interval '9 minutes', 'maps') as w`)).w, [],
+    'nor is Sun on the way for him');
   await as('u-p07');
   const [hers] = await rows(`select * from carline_announce(array[${noah}], ${AT})`);
   assert.equal(hers.guardian_id, priya);

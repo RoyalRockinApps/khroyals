@@ -258,7 +258,7 @@ opened the line today). Only a child's linked parents, or a Family account linke
 them, can announce them. Drivers save the vehicles they use in My profile → **My
 vehicles** (make, type, color; `vehicles`) and pick one above I'm here; the last one used
 is the default, which automatic check-in and the car screen use too. All staff see
-the live board (number, name, grade, vehicle, driver, distance) and mark pickups. Car line leads
+the live board (number, name, grade, vehicle, driver, distance), who's on the way and when, and mark pickups. Car line leads
 and the office set the spot ("Use my location"), radius (feet) and hours in **Car line
 settings**.
 
@@ -382,6 +382,20 @@ hours live in `app.settings` (`carline_latitude`, `carline_longitude`,
 `carline_first_day`, `carline_last_day`); No School, Teacher In-Service and
 E-Learning days on the school calendar are skipped. The zone starts at the school's
 street address; move it to the car line entrance.
+
+**I'm on my way.** Above Check In, anyone who may check a child in taps *I'm on my way*
+(from an hour before the line opens until it closes) for the children chosen. The phone
+works out when they'll get there: on an iPhone, Apple Maps' driving time with traffic
+(`modules/drive-time`, a small native module, so iPhones need a new build); elsewhere, or
+when Maps finds no route, an estimate from the distance (`src/carline/onTheWay.ts`). Only
+that time goes to the school, never where they are (`carline_on_way`, `carline_on_my_way`).
+While the Car Line screen is open the time is worked out again every two minutes;
+nothing runs in the background. Each child's card shows who's coming and about when, and
+*I'm not coming* takes it back. It never checks anyone in: checking in (by hand or
+automatically) clears it, and it drops off half an hour after its time. Staff see an **On
+the way** list under the waiting cars, soonest first, with the pickup number, child,
+vehicle, driver and "about 3:12 · 6 min" ("Any minute" once the time has come), on the
+duty board and the big screen (`carline_coming`).
 
 **Folder** (the top of the Main Page; parents, staff with children here on Standard, and students, read-only).
 A bi-fold folder in the school's colors, closed, saying what's new inside. Tap it: the page

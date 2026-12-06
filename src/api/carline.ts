@@ -2,7 +2,7 @@ import { subscribeChanges } from './realtime';
 import { carlineConfigSchema } from './schemas';
 /** carline: internal API implementation. Screens import the connect facade. */
 import type { VehicleColor, VehicleKind } from '../carline/vehicles';
-import type { Arrival, BoardRow, CarlineConfig, Person, Pickup, Spot, Vehicle } from './types';
+import type { Arrival, BoardRow, CarlineConfig, ComingRow, OnTheWay, Person, Pickup, Spot, Vehicle } from './types';
 import { live, rpc, run, sb } from './client';
 import { current, directory } from './session';
 import { toPickup, toVehicle } from './mappers';
@@ -61,6 +61,28 @@ export async function carlineArrived(at: Spot): Promise<Arrival> {
 /** Staff: today's line with pickup numbers. */
 export async function carlineBoard(): Promise<BoardRow[]> { return rpc('carline_board') as Promise<BoardRow[]>; }
 
+/**
+ * "I'm on my way" (and each refresh of the time): these children, arriving at `eta` (worked out on the phone; where the
+ * person is never leaves it), in this vehicle (else their default). Returns today's "on the way" for your children.
+ */
+export async function carlineOnMyWay(studentIds: string[], eta: string, source: 'maps' | 'estimate', vehicleId?: string | null): Promise<OnTheWay[]> {
+  return rpc('carline_on_my_way', { p_students: studentIds, p_eta: eta, p_source: source, p_vehicle: vehicleId ?? null }) as Promise<OnTheWay[]>;
+}
+
+/** Not coming after all (these children, or all of yours). */
+export async function carlineOnMyWayCancel(studentIds?: string[]) {
+  await rpc('carline_on_my_way_cancel', { p_students: studentIds ?? null });
+}
+
+/** Today's "on the way" for the children you pick up: yours, and anyone else's coming for them. */
+export async function carlineOnWayMine(): Promise<OnTheWay[]> {
+  if (!live || !current) return [];
+  return rpc('carline_on_way_mine') as Promise<OnTheWay[]>;
+}
+
+/** Staff: who's on the way, soonest first. */
+export async function carlineComing(): Promise<ComingRow[]> { return rpc('carline_coming') as Promise<ComingRow[]>; }
+
 export async function carlineSetConfig(c: { latitude: number; longitude: number; radius: number; start: string; end: string }): Promise<CarlineConfig> {
   return carlineConfigSchema.parse(await rpc('carline_set_config', { p_lat: c.latitude, p_lng: c.longitude, p_radius: c.radius, p_start: c.start, p_end: c.end }));
 }
@@ -86,9 +108,9 @@ export async function pickupNumbers(): Promise<Record<string, string>> {
   return Object.fromEntries(rows.map((r) => [r.student_id, r.number]));
 }
 
-/** Live car line changes and pickup handoffs (row-level security limits them to what this person may see). */
+/** Live car line changes, people on their way and pickup handoffs (row-level security limits them to what this person may see). */
 export function subscribeCarline(onChange: () => void): () => void {
-  return subscribeChanges('subscribeCarline', [{ event: '*', table: 'carline_pickups' }, { event: '*', table: 'pickup_transfers' }], onChange);
+  return subscribeChanges('subscribeCarline', [{ event: '*', table: 'carline_pickups' }, { event: '*', table: 'pickup_transfers' }, { event: '*', table: 'carline_on_way' }], onChange);
 }
 
 /** A car pass for this phone: lets the car screen show and check in only this parent's children. */

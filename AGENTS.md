@@ -98,6 +98,15 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   switch them off for every screen, all or one by one (`carline_set_festive`, Car line settings; birthdays too).
   The keys are in both `FESTIVE` and `app.festive_keys()` (`tests/carline-festive.test.ts` checks). It's dark and
   full width on the web (the root layout's `skip` list and column width), so keep it out of both.
+  **I'm on my way** (`carline_on_way`; `src/carline/OnMyWay.tsx` above Check In): the people `app.pickup_children()` lets
+  check a child in say they're coming, from an hour before the line opens until it closes (`carline_on_my_way`). The phone
+  works out the arrival time (Apple Maps' driving time on an iPhone, `modules/drive-time`; else `estimateMinutes` in
+  `src/carline/onTheWay.ts`) and sends **only the time, never a location** (keep it that way: no coordinates in the table or
+  the call), again every two minutes while the Car Line screen is open, never in the background. It isn't a check-in and
+  never skips `app.require_at_school`: checking in clears it (trigger `carline_on_way_arrived`), *I'm not coming* takes it
+  back (`carline_on_my_way_cancel`), and it drops off 30 minutes after its time. Staff and a sub on duty read
+  `carline_coming` (the duty board's and big screen's On the way); the child's pickup people read `carline_on_way_mine`.
+  The early and keep minutes are in both `onTheWay.ts` and the migration (`tests/carline-on-way.test.ts`).
 - **Connect groups: hide, mute, archive, delete.** Groups have their own tab, **Connect** (`app/(tabs)/groups.tsx`,
   `src/comms/GroupsList.tsx`; it took the Share tab's place, and Share the app is in My profile, `app/share.tsx`). The
   route is `/groups` because `/connect` is the Boards tab. A member's hide is only theirs (`memberships.hidden_at`, `group_hide`;

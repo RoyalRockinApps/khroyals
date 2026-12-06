@@ -1,24 +1,30 @@
-/** Staff side of the car line: arrivals appear live with pickup numbers; tap when each child is in the car. Big screen opens the board for a TV; the traffic flow map is at the bottom. */
+/**
+ * Staff side of the car line: arrivals appear live with pickup numbers; tap when each child is in the car. Under them,
+ * who's on the way ("I'm on my way"), soonest first with when they'll arrive. Big screen opens the board for a TV; the
+ * traffic flow map is at the bottom.
+ */
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { carlineConfirm, carlineReopen, type BoardRow } from '../api/connect';
+import { carlineConfirm, carlineReopen, type BoardRow, type ComingRow } from '../api/connect';
 import { C, Card, P, s } from '../ui';
 import { clock, gradeLabel, minutesSince } from './format';
 import { distanceLabel } from './location';
+import { comingIn, comingOrder, minutesUntil } from './onTheWay';
 import { TrafficFlow } from './TrafficFlow';
 import { VehicleIcon } from './VehicleIcon';
 
 const GREEN = '#15803D';
 
-export function DutyView({ board, onChange }: { board: BoardRow[]; onChange: () => void }) {
+export function DutyView({ board, coming, onChange }: { board: BoardRow[]; coming: ComingRow[]; onChange: () => void }) {
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState<string | null>(null);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
 
   const waiting = board.filter((p) => p.status === 'waiting');
   const done = board.filter((p) => p.status === 'picked_up').sort((a, b) => (b.pickedUpAt ?? '').localeCompare(a.pickedUpAt ?? ''));
+  const onWay = comingOrder(coming, now);
   const run = (id: string, fn: () => Promise<void>) => {
     setBusy(id);
     fn().then(onChange).catch((e) => Alert.alert('Car line', e.message)).finally(() => setBusy(null));
@@ -75,6 +81,16 @@ export function DutyView({ board, onChange }: { board: BoardRow[]; onChange: () 
         );
       })}
 
+      {onWay.length > 0 && (
+        <>
+          <View style={[s.row, { gap: 6, marginTop: 8 }]}>
+            <Ionicons name="navigate" size={14} color={C.primary} />
+            <Text style={{ fontSize: 12, fontWeight: '700', color: C.primary }}>ON THE WAY ({onWay.length})</Text>
+          </View>
+          {onWay.map((c) => <Coming key={c.id} c={c} now={now} />)}
+        </>
+      )}
+
       {done.length > 0 && (
         <>
           <Text style={{ fontSize: 12, fontWeight: '700', color: C.muted, marginTop: 8 }}>PICKED UP TODAY ({done.length})</Text>
@@ -93,5 +109,33 @@ export function DutyView({ board, onChange }: { board: BoardRow[]; onChange: () 
 
       <TrafficFlow />
     </View>
+  );
+}
+
+/** Someone on their way: the pickup number outlined (they aren't in line yet), what to look for, and when. */
+function Coming({ c, now }: { c: ComingRow; now: number }) {
+  const soon = minutesUntil(c.eta, now) < 1;
+  return (
+    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View accessible accessibilityLabel={`Pickup number ${c.number ?? 'none'}`} style={{ minWidth: 64, alignItems: 'center', paddingVertical: 6, paddingHorizontal: 6, borderRadius: 12, borderWidth: 2, borderColor: C.primary }}>
+        <Text style={{ color: C.primary, fontSize: 9, fontWeight: '700' }}>PICKUP #</Text>
+        <Text style={{ color: C.primary, fontSize: 22, fontWeight: '900' }}>{c.number ?? '—'}</Text>
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ fontSize: 17, fontWeight: '800', color: C.ink }}>{c.name}</Text>
+        {!!c.vehicle && (
+          <View style={[s.row, { gap: 6 }]}>
+            <VehicleIcon kind={c.vehicleKind} color={c.vehicleColor} size={20} />
+            <Text style={{ fontWeight: '600', color: C.ink, flexShrink: 1 }}>{c.vehicle}</Text>
+          </View>
+        )}
+        <P muted>{[gradeLabel(c.grade), c.driver && `Driver: ${c.driver}`].filter(Boolean).join(' · ')}</P>
+      </View>
+      <View style={{ alignItems: 'flex-end' }}>
+        <Text style={{ fontSize: 12, color: C.muted, fontWeight: '600' }}>about</Text>
+        <Text style={{ fontSize: 20, fontWeight: '800', color: C.ink, fontVariant: ['tabular-nums'] }}>{clock(c.eta)}</Text>
+        <Text style={{ fontSize: 13, fontWeight: '700', color: soon ? '#B45309' : C.primary }}>{comingIn(c.eta, now)}</Text>
+      </View>
+    </Card>
   );
 }
