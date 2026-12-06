@@ -1,4 +1,4 @@
-/** The Kingdom Heights shield in a white circle with a blue ring, like the Home button in the middle of the tab bar. */
+/** The school's shield in a white circle with a ring in its color; it flies into the tab bar's Home button (gold-ringed) after sign-in. */
 import { Image, View } from 'react-native';
 import { C } from './ui';
 import { SCHOOL } from './school';

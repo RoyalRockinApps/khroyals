@@ -703,9 +703,14 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   nobody has to scroll back up to leave. Use it for any new screen people read top to bottom.
 - **Light screens have a thin red edge line** (`src/ScreenEdge.tsx`): under the blue
   header, down the sides and along the bottom of the phone. Both navigators add it with
-  `screenLayout={edgeLayout(…)}` and the tab bar draws its part (`tabBarBackground`), so
-  new screens get it for free. A screen with a dark background goes in the root
-  layout's `skip` list (like `video`).
+  `screenLayout={edgeLayout(…)}`, so new screens get it for free; on the tab screens it runs
+  down to the tab bar. A screen with a dark background goes in the root layout's `skip` list
+  (like `video`).
+- **The tab bar** (`src/tabBar.tsx`, used by `app/(tabs)/_layout.tsx`): the school's dark color
+  with a gold line on top, gold icons (`GoldIcon`, drawn with react-native-svg, never emoji), and
+  a glow around the open tab (`GlowTabButton`; `HomeGlow` on the raised Home button). Colors
+  come from the school's own (`SCHOOL.theme.dark`, `C.primary`) and the bar's softer antique gold
+  (`TAB_GOLD`, sampled from the design; not the app's brighter `GOLD_LIGHT`), so both schools get it.
 - The web build is served under `/khroyals` (`expo.experiments.baseUrl`); use
   expo-router links, not hard-coded absolute paths.
 - **CarPlay** (`modules/carplay`, `src/carplay`, `plugins/withCarPlay.js`): iPhone

@@ -1,8 +1,8 @@
 /**
  * The thin red line around every light screen: from under the blue header on the left,
  * down the side, along the bottom of the phone and back up to the header on the right.
- * Navigators add it with `edgeLayout`; on the tab screens the tab bar draws the bottom
- * part (`TabBarEdge`), so the line still runs around the very edge of the phone.
+ * Navigators add it with `edgeLayout`; on the tab screens it runs down the sides to the
+ * tab bar's gold line (the dark bar has no red line, src/tabBar.tsx).
  */
 import type { ReactElement, ReactNode } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -49,10 +49,3 @@ export function edgeLayout({ bottom, skip = [] }: { bottom: boolean; skip?: stri
       </View>
     );
 }
-
-/** The tab bar's background (`tabBarBackground`): white, with the line down its sides and along the bottom of the phone. */
-export const TabBarEdge = () => (
-  <View style={[StyleSheet.absoluteFill, { backgroundColor: '#fff' }]}>
-    <ScreenEdge bottom />
-  </View>
-);

@@ -2,29 +2,25 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Tabs, router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { bottomArc } from '../../src/arcText';
 import { useUnreadCount } from '../../src/comms/unread';
 import { loadMessages, useNewConversations } from '../../src/comms/messages';
 import { setHomeButton, watchHomeButton } from '../../src/homeShield';
 import { headerDate } from '../../src/info/today';
-import { edgeLayout, TabBarEdge } from '../../src/ScreenEdge';
+import { edgeLayout } from '../../src/ScreenEdge';
 import { SCHOOL } from '../../src/school';
+import { BAR, GlowTabButton, GoldRing, HomeGlow, TAB_ACTIVE, TAB_INACTIVE, TabBarBackdrop, tabIcon } from '../../src/tabBar';
 import { registerTourTarget } from '../../src/tour/tour';
 import { TourSpot } from '../../src/tour/TourSpot';
 import { C, FONT_STYLE } from '../../src/ui';
 
-const BUTTON = 66;          // the shield button's diameter
-const LABEL_SIZE = 10;      // same as the other tabs' labels
-const INACTIVE = '#8E8E93'; // the other tabs' unselected label color
-// "Home" just outside the button's bottom edge, following its curve.
-const HOME = bottomArc('Home', BUTTON / 2 + 2 + LABEL_SIZE / 2, LABEL_SIZE, 0);
-const LETTER = { width: LABEL_SIZE * 1.2, height: LABEL_SIZE * 1.4 };
-
-const icon = (e: string) => ({ focused }: { focused: boolean }) => <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.5 }}>{e}</Text>;
+const BUTTON = 66;   // the shield button's diameter
+const RING = 4;      // its gold ring
+const RAISE = 34;    // how far it stands above the bar, so "Home" lines up with the other tabs' labels
 
 /**
- * The raised school shield in the middle of the tab bar, labeled "Home"; opens the Apps page.
- * It registers itself so the welcome screen's shield can fly into it after sign-in (src/homeShield.ts).
+ * The raised school shield in a gold ring in the middle of the tab bar, labeled "Home"; opens the Apps page. It glows
+ * while the page is open. It registers itself so the welcome screen's shield can fly into it after sign-in
+ * (src/homeShield.ts).
  */
 function AppsTabButton({ onPress, 'aria-selected': selected }: { onPress?: (e: any) => void; 'aria-selected'?: boolean }) {
   const on = !!selected;
@@ -36,19 +32,16 @@ function AppsTabButton({ onPress, 'aria-selected': selected }: { onPress?: (e: a
   return (
     <View style={hs.appsSlot}>
       <View ref={button} collapsable={false} style={[hs.appsButton, hidden && { opacity: 0 }]}>
+        <HomeGlow on={on} size={BUTTON} />
         <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Home" accessibilityState={{ selected: on }}
           hitSlop={{ bottom: 16 }}
-          style={({ pressed }) => [hs.apps, on && { borderColor: C.accent }, pressed && { transform: [{ scale: 0.94 }] }]}>
-          <Image source={require('@school/assets/icon.png')} style={hs.shield} />
+          style={({ pressed }) => [hs.apps, pressed && { transform: [{ scale: 0.94 }] }]}>
+          <GoldRing size={BUTTON} />
+          <View style={hs.face}>
+            <Image source={require('@school/assets/icon.png')} style={hs.shield} />
+          </View>
         </Pressable>
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          {HOME.map((l, i) => (
-            <Text key={i} accessible={false} style={[hs.letter, {
-              left: BUTTON / 2 + l.x - LETTER.width / 2, top: BUTTON / 2 + l.y - LETTER.height / 2,
-              transform: [{ rotate: `${l.rotate}deg` }], color: on ? C.primary : INACTIVE,
-            }]}>{l.char}</Text>
-          ))}
-        </View>
+        <Text accessible={false} allowFontScaling={false} style={[hs.homeLabel, { color: on ? TAB_ACTIVE : TAB_INACTIVE }]}>Home</Text>
       </View>
     </View>
   );
@@ -93,9 +86,9 @@ function NotificationsButton() {
   );
 }
 
-/** The tab bar's white background and its part of the red edge line; the app tour measures it to point at each tab. */
+/** The tab bar's dark background with its gold line (src/tabBar.tsx); the app tour measures it to point at each tab. */
 const TabBarBackground = () => (
-  <TourSpot id="tabbar" style={StyleSheet.absoluteFill}><TabBarEdge /></TourSpot>
+  <TourSpot id="tabbar" style={StyleSheet.absoluteFill}><TabBarBackdrop /></TourSpot>
 );
 
 /** The top bar's right side: Messages, then the bell. */
@@ -111,39 +104,43 @@ export default function TabsLayout() {
       headerStyle: { backgroundColor: C.primary }, headerTintColor: '#fff', headerTitleStyle: { ...FONT_STYLE.title, fontSize: 20 },
       headerTitleAlign: 'left',
       headerRight: () => <HeaderButtons />,
-      tabBarActiveTintColor: C.primary,
+      tabBarActiveTintColor: TAB_ACTIVE, tabBarInactiveTintColor: TAB_INACTIVE,
+      tabBarLabelStyle: { fontWeight: '600', letterSpacing: 0.2 },
+      tabBarStyle: { backgroundColor: BAR.bottom, borderTopWidth: 0 },
       tabBarBackground: TabBarBackground,
+      // Every tab but Home glows while it's open.
+      tabBarButton: (props) => <GlowTabButton {...props} />,
       // The page color around the centered content column on iPads and tablets.
       sceneStyle: { backgroundColor: C.bg },
     }}
-      // The red edge line runs down the sides of each tab and on around the tab bar.
+      // The red edge line runs down the sides of each tab, down to the tab bar's gold line.
       screenLayout={edgeLayout({ bottom: false })}>
       {/* Today's date; the Info screen keeps it current. */}
-      <Tabs.Screen name="index" options={{ title: 'Planner', headerTitle: headerDate(), tabBarIcon: icon('🗓️') }} />
+      <Tabs.Screen name="index" options={{ title: 'Planner', headerTitle: headerDate(), tabBarIcon: tabIcon('planner') }} />
       {/* Connect: the school's groups (Share moved to My profile → Share the app). */}
-      <Tabs.Screen name="groups" options={{ title: 'Connect', headerTitle: SCHOOL.connectName, tabBarIcon: icon('👥') }} />
+      <Tabs.Screen name="groups" options={{ title: 'Connect', headerTitle: SCHOOL.connectName, tabBarIcon: tabIcon('connect') }} />
       <Tabs.Screen name="apps" options={{ title: 'Apps', headerTitle: SCHOOL.tagline, tabBarButton: (props) => <AppsTabButton {...props} /> }} />
       {/* Bulletin boards (once Connect; the route stays /connect, where sign-in links go). */}
-      <Tabs.Screen name="connect" options={{ title: 'Boards', headerTitle: 'Bulletin Boards', tabBarIcon: icon('📌') }} />
+      <Tabs.Screen name="connect" options={{ title: 'Boards', headerTitle: 'Bulletin Boards', tabBarIcon: tabIcon('boards') }} />
       {/* My profile: photo, name, notifications, About the school (the website pages), Sign out. */}
-      <Tabs.Screen name="profile" options={{ title: 'Profile', headerTitle: 'My profile', tabBarIcon: icon('👤') }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profile', headerTitle: 'My profile', tabBarIcon: tabIcon('profile') }} />
     </Tabs>
   );
 }
 
 const hs = StyleSheet.create({
   appsSlot: { flex: 1, alignItems: 'center' },
-  appsButton: { width: BUTTON, height: BUTTON, marginTop: -32 },
+  appsButton: { width: BUTTON, height: BUTTON, marginTop: -RAISE },
   apps: {
-    width: BUTTON, height: BUTTON, borderRadius: BUTTON / 2, backgroundColor: '#fff',
-    borderWidth: 3, borderColor: C.primary, alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 6,
+    width: BUTTON, height: BUTTON, borderRadius: BUTTON / 2, alignItems: 'center', justifyContent: 'center',
+    shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 6,
   },
-  shield: { width: 58, height: 58, borderRadius: 29 },
-  letter: {
-    position: 'absolute', width: LETTER.width, height: LETTER.height, lineHeight: LETTER.height,
-    textAlign: 'center', fontSize: LABEL_SIZE, fontWeight: '600',
+  face: {
+    width: BUTTON - RING * 2, height: BUTTON - RING * 2, borderRadius: BUTTON / 2 - RING, backgroundColor: '#fff',
+    alignItems: 'center', justifyContent: 'center',
   },
+  shield: { width: BUTTON - RING * 2 - 2, height: BUTTON - RING * 2 - 2, borderRadius: BUTTON / 2 - RING - 1 },
+  homeLabel: { position: 'absolute', top: BUTTON + 1, left: -24, right: -24, textAlign: 'center', fontSize: 10, fontWeight: '600', letterSpacing: 0.2 },
   bell: {
     width: 36, height: 36, borderRadius: 18,
     alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)',
