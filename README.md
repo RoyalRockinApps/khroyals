@@ -790,7 +790,10 @@ profile now): the groups someone is in, each with how many messages are new (fro
 short note there instead. A group's new messages also show in Messages. *Mark all read* (beside Your groups, and on
 Messages) or a group's long press marks them read without opening them (`src/comms/markRead.ts`).
 
-Every group is one primitive with a **style preset** plus fully overridable settings.
+Every group is one primitive with a **style preset** plus fully overridable settings. Every style reads like a
+chat: bubbles, yours on the right, the newest at the bottom, and the + on the message box. The style only decides who
+posts, replies, asks and answers. On a Discussion Board, a post with no replies yet shows *Reply*; in Q&A, a question
+shows *Answer* to the people who answer, and its replies are its answers.
 
 **Hide, archive, delete.** Any member hides a group from their own list (*Hide from my groups* on
 the group; it comes back under *Hidden from my list* on the Connect tab), which matters for groups
@@ -814,7 +817,7 @@ daily).
 | Style | Feels like | Default |
 |---|---|---|
 | Group Chat | GroupMe | everyone in the group talks |
-| Discussion Board | Reddit | threads, nested replies, votes |
+| Discussion Board | class discussion | members post and reply to each other |
 | Announcements | blog / channel | staff post, everyone subscribes, read-only |
 | Q&A | ask-the-office | members ask, staff answer, questions screened |
 

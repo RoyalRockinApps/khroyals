@@ -50,7 +50,7 @@ export function defaultSettings(mode: GroupMode): GroupSettings {
 
 export const MODE_LABELS: Record<GroupMode, { title: string; blurb: string }> = {
   chat: { title: 'Group Chat', blurb: 'Live conversation, like GroupMe.' },
-  forum: { title: 'Discussion Board', blurb: 'Threads with replies and votes, like Reddit.' },
+  forum: { title: 'Discussion Board', blurb: 'Members post and reply to each other, like a class discussion.' },
   broadcast: { title: 'Announcements', blurb: 'Staff post, everyone subscribes. Read-only by default.' },
   qa: { title: 'Q&A', blurb: 'Members ask, staff answer. Questions can be screened first.' },
 };

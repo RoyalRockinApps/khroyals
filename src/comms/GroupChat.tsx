@@ -1,9 +1,11 @@
 /**
- * A Connect group in Group Chat mode, texting style (ChatBubbles): the newest message at the bottom, the group's card on
- * top. Everything a post card offers is still here: a poll, an event, a sign-up list, photos, videos and PDFs inside the
- * bubble; pinned, waiting for approval,
- * reactions and "N replies" under it; and a long press for the rest (react, reply, follow replies, stats, and the
- * moderators' approve, reject, pin, close replies and remove). Replies open in a sheet.
+ * A Connect group, in every style (Group Chat, Discussion Board, Announcements, Q&A), texting style (ChatBubbles): the
+ * newest message at the bottom, the group's card on top. Everything a post card offered is here: a title, a poll, an
+ * event, a sign-up list, photos, videos and PDFs inside the bubble; pinned, waiting for approval, reactions and "N replies"
+ * under it; and a long press for the rest (react, reply, follow replies, stats, and the moderators' approve, reject, pin,
+ * close replies and remove). Replies open in a sheet. Discussion Boards and Q&A are about the replies, so a post there
+ * with none yet shows Reply (Answer, for a question in Q&A) to whoever may write one; a Q&A question's replies are its
+ * answers.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import {
@@ -21,6 +23,7 @@ import { CHAT_STRIPE, ChatBubbles, ChatComposer, ChatRowView, useStickToBottom, 
 import { MenuSheet, type MenuItem } from './MenuSheet';
 import { EventCard, SignupList } from './PostExtras';
 import { chatRows, oldestFirst, type ChatRow } from './chatRuns';
+import { answered, emptyNote, offersFirstReply, repliesLabel } from './groupStyles';
 import type { Comment, Post } from './types';
 
 export const QUICK_REACTIONS = ['👍', '❤️', '🎉', '🙏'];
@@ -39,6 +42,7 @@ export function GroupChat({ view, header, onChange, follows, onFollow }: {
   view: GroupView; header: ReactElement; onChange: () => void; follows: Set<string>; onFollow: (postId: string, on: boolean) => void;
 }) {
   const { abilities } = view;
+  const mode = view.group.settings.mode;
   const meId = me()?.id ?? null;
   const messages = useMemo(() => oldestFirst(view.posts as ChatPost[]), [view.posts]);
   const rows = useMemo(() => chatRows(messages), [messages]);
@@ -94,7 +98,9 @@ export function GroupChat({ view, header, onChange, follows, onFollow }: {
       const replies = counts[p.id] ?? 0;
       const reactions = Object.entries(p.reactions).filter(([, ids]) => ids.length);
       const pending = p.status === 'pending';
-      if (!replies && !reactions.length && !pending && p.status !== 'rejected' && !p.pinned) return null;
+      const answers = answered(mode, p);
+      const offer = !replies && abilities.comment.allowed && !p.commentsLocked && p.status === 'published' && offersFirstReply(mode, p);
+      if (!replies && !offer && !reactions.length && !pending && p.status !== 'rejected' && !p.pinned) return null;
       return (
         <View style={[s.row, { flexWrap: 'wrap', gap: 6, paddingHorizontal: 4, justifyContent: mine ? 'flex-end' : 'flex-start' }]}>
           {p.pinned && <Text style={{ fontSize: 12, color: C.muted, fontWeight: '700' }}>📌 Pinned</Text>}
@@ -117,9 +123,9 @@ export function GroupChat({ view, header, onChange, follows, onFollow }: {
               </Pressable>
             );
           })}
-          {replies > 0 && (
+          {(replies > 0 || offer) && (
             <Text style={{ color: C.primary, fontWeight: '700', fontSize: 13 }} accessibilityRole="button" onPress={() => setThread(p)}>
-              💬 {replies} {replies === 1 ? 'reply' : 'replies'}
+              💬 {replies ? repliesLabel(replies, answers) : answers ? 'Answer' : 'Reply'}
             </Text>
           )}
         </View>
@@ -148,7 +154,7 @@ export function GroupChat({ view, header, onChange, follows, onFollow }: {
             )}
           </View>
         }
-        ListEmptyComponent={<P muted>No messages yet. Say hello!</P>}
+        ListEmptyComponent={<P muted>{emptyNote(mode, !view.group.archivedAt && (abilities.post.allowed || abilities.askQuestion.allowed))}</P>}
         renderItem={({ item }) => <ChatRowView row={item} look={look} />}
       />
       {menu && (
@@ -193,8 +199,12 @@ function MessageMenu({ p, view, replies, following, onClose, onReact, onAct, onF
   const mod = abilities.moderate;
   const published = p.status === 'published';
   const canReply = abilities.comment.allowed && !p.commentsLocked && published;
+  const answers = answered(view.group.settings.mode, p);
   const items: MenuItem[] = [];
-  if (canReply || replies > 0) items.push({ icon: 'chatbubble-outline', label: replies ? `Replies (${replies})` : 'Reply', run: onReplies });
+  if (canReply || replies > 0) {
+    items.push({ icon: 'chatbubble-outline', run: onReplies,
+      label: replies ? `${answers ? 'Answers' : 'Replies'} (${replies})` : answers ? 'Answer' : 'Reply' });
+  }
   if (live && published) items.push({ icon: following ? 'notifications' : 'notifications-off-outline', label: following ? 'Stop following replies' : 'Follow replies', run: () => onFollow(!following) });
   if (live && published && (mod || (!!myId && p.authorId === myId))) items.push({ icon: 'stats-chart-outline', label: 'Stats', run: () => router.push(`/post-stats/${p.id}`) });
   if (mod && p.status === 'pending') {
@@ -244,6 +254,7 @@ function RepliesSheet({ p, view, onClose, onChange }: { p: ChatPost; view: Group
   useEffect(() => { load(); }, [load]);
   const comment = view.abilities.comment;
   const canReply = comment.allowed && !p.commentsLocked && p.status === 'published';
+  const answers = answered(view.group.settings.mode, p);
   const send = () => {
     if (!draft.trim()) return;
     setBusy(true);
@@ -255,8 +266,8 @@ function RepliesSheet({ p, view, onClose, onChange }: { p: ChatPost; view: Group
         <Pressable style={{ flex: 1, minHeight: 60 }} onPress={onClose} accessibilityLabel="Close" />
         <View style={[s.sheet, { maxHeight: '85%', backgroundColor: C.bg, borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden' }]}>
           <View style={[s.row, { justifyContent: 'space-between', padding: 14, paddingBottom: 8 }]}>
-            <Text style={{ fontSize: 18, fontWeight: '800', color: C.ink }} accessibilityRole="header">Replies</Text>
-            <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close replies">
+            <Text style={{ fontSize: 18, fontWeight: '800', color: C.ink }} accessibilityRole="header">{answers ? 'Answers' : 'Replies'}</Text>
+            <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={answers ? 'Close answers' : 'Close replies'}>
               <Ionicons name="close" size={24} color={C.muted} />
             </Pressable>
           </View>
@@ -267,13 +278,13 @@ function RepliesSheet({ p, view, onClose, onChange }: { p: ChatPost; view: Group
               {!!p.body && <Text style={{ fontSize: 15, lineHeight: 21, color: C.ink }}>{p.body}</Text>}
             </View>
             {comments === null ? <P muted>Loading…</P> : (
-              <ChatBubbles messages={comments} empty="No replies yet." meId={me()?.id ?? null}
+              <ChatBubbles messages={comments} empty={answers ? 'No answers yet.' : 'No replies yet.'} meId={me()?.id ?? null}
                 name={nameOf} person={personOf} heading={(c) => (c.isAnswer ? '✅ Answer' : null)} />
             )}
           </ScrollView>
           <View style={{ padding: 12, paddingBottom: 12 + bottom, ...CHAT_STRIPE, backgroundColor: C.card }}>
             {canReply
-              ? <ChatComposer placeholder="Reply…" value={draft} onChange={setDraft} onSend={send} busy={busy} />
+              ? <ChatComposer placeholder={answers ? 'Answer…' : 'Reply…'} value={draft} onChange={setDraft} onSend={send} busy={busy} />
               : <P muted>{p.commentsLocked ? 'Replies are closed.' : comment.reason ?? 'You can read the replies here.'}</P>}
           </View>
         </View>

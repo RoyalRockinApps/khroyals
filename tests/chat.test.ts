@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { RUN_MINUTES, chatRows, dayLabel, oldestFirst } from '../src/comms/chatRuns';
+import { POST_KIND, answered, boxHint, emptyNote, offersFirstReply, repliesLabel } from '../src/comms/groupStyles';
 import { notificationHref } from '../src/comms/inbox';
 import { aboutOpenChat, setOpenChat } from '../src/comms/openChat';
 
@@ -61,6 +62,34 @@ test('every chat draws the same bubbles, and none draws its own', () => {
     assert.doesNotMatch(src, /borderBottom(Right|Left)Radius: mine/, `${file} draws its own bubbles`);
   }
   assert.match(readFileSync('app/group/[id]/index.tsx', 'utf8'), /<GroupChat\b/, 'Group Chat mode is texting style');
+});
+
+test('every group style reads like a chat: no post cards, no title box, one message box', () => {
+  const screen = readFileSync('app/group/[id]/index.tsx', 'utf8');
+  assert.match(screen, /<GroupChat\b/);
+  assert.doesNotMatch(screen, /isChat|PostCard|<FlatList\b/, 'no style draws its own list of cards');
+  assert.doesNotMatch(screen, /placeholder=\{?[^}]*'(Question )?[Tt]itle'/, 'no title box');
+  assert.equal(screen.match(/<ChatComposer\b/g)?.length, 1, 'the same message box for every style');
+});
+
+test('what still differs by style: the kind of post, the box hint, the empty note, and Q&A answers', () => {
+  assert.deepEqual(POST_KIND, { chat: 'message', forum: 'thread', broadcast: 'announcement', qa: 'thread' });
+  assert.equal(boxHint('chat', 'Room Parents', false), 'Message Room Parents');
+  assert.equal(boxHint('forum', 'Robotics', false), 'Post to Robotics');
+  assert.equal(boxHint('broadcast', 'Royals Announcements', false), 'Announce to Royals Announcements');
+  assert.equal(boxHint('qa', 'Ask a Counselor', true), 'Ask a question…');
+  assert.equal(emptyNote('qa', true), 'No questions yet. Ask the first one!');
+  assert.equal(emptyNote('qa', false), 'No questions yet.', 'no nudge for someone who may not ask');
+  assert.equal(emptyNote('broadcast', true), 'No announcements yet.');
+  assert.equal(answered('qa', { kind: 'question' }), true);
+  assert.equal(answered('qa', { kind: 'thread' }), false, "a moderator's post in Q&A gets replies");
+  assert.equal(answered('chat', { kind: 'question' }), false);
+  assert.equal(repliesLabel(1, true), '1 answer');
+  assert.equal(repliesLabel(3, false), '3 replies');
+  assert.equal(offersFirstReply('forum', { kind: 'thread' }), true);
+  assert.equal(offersFirstReply('qa', { kind: 'question' }), true);
+  assert.equal(offersFirstReply('chat', { kind: 'message' }), false, 'in a chat, replying is in the long press');
+  assert.equal(offersFirstReply('broadcast', { kind: 'announcement' }), false);
 });
 
 test('every chat has the gold stripe between its messages and its typing area', () => {

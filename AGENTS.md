@@ -119,13 +119,15 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   and mute them and moderators stop someone posting. Only members and `groups.manage` see one (the discoverable groups
   policy; `my_groups` leaves them out of admins' catch-all); `groups.manage` holders moderate without being in them
   (`grade_chats()`, folded on the Connect tab). Opening the chats sends nothing.
-- **Chats look one way** (`src/comms/ChatBubbles.tsx`; runs and day lines in `src/comms/chatRuns.ts`): Connect's Group
-  Chat (`src/comms/GroupChat.tsx`), a Volunteer opportunity's chat, a board's and a team's parent chats, Ask the Teacher's
+- **Chats look one way** (`src/comms/ChatBubbles.tsx`; runs and day lines in `src/comms/chatRuns.ts`): every Connect group,
+  whatever its style (`src/comms/GroupChat.tsx`; Discussion Board, Announcements and Q&A too, with no post cards or title box:
+  the style only sets who posts, replies, asks and answers, and the few words that differ are in `src/comms/groupStyles.ts`),
+  a Volunteer opportunity's chat, a board's and a team's parent chats, Ask the Teacher's
   conversations and Ask the School's questions draw `ChatBubbles` /
   `ChatRowView` and `ChatComposer` (yours on the right, newest at the bottom, a person's messages run together under one name and
   time), with the gold stripe (`CHAT_STRIPE`) between the messages and the typing area, so a new chat uses them too rather than its
   own bubbles (`tests/chat.test.ts`). A leader's messages stand out (`leader`: the teacher, a coach, the school's answers
-  in Ask the School). Group Chat keeps everything a post card has (reactions, polls, replies, follow, stats, moderating) behind a long press;
+  in Ask the School). A group keeps everything a post card had (reactions, polls, replies, follow, stats, moderating) behind a long press;
   more to send than text (Create a poll, `src/comms/PollSheet.tsx`) goes behind the + on the message box's left
   (`ChatComposer`'s `onMore`, a `MenuSheet`), never as links under the box.
 - **Photos, videos and PDFs in chats** (`src/chat/`; the private `chat-files` bucket; migration `…_chat_extras.sql`): every
