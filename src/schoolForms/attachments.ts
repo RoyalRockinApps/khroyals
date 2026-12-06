@@ -35,3 +35,23 @@ export function attachmentLine(list: Pick<FolderAttachment, 'kind'>[]): string {
   const part = (c: number, one: string, many: string) => (c ? `${c} ${c === 1 ? one : many}` : '');
   return [part(n('image'), 'picture', 'pictures'), part(n('pdf'), 'PDF', 'PDFs'), part(n('link'), 'link', 'links')].filter(Boolean).join(' · ');
 }
+
+/** A picture's shape, its height over its width, when the server knows it. */
+export const pictureShape = (a: Pick<FolderAttachment, 'width' | 'height'>) => (a.width && a.height ? a.height / a.width : null);
+
+/**
+ * A picture on its paper in the Folder: whole and as big as the space allows, so a flyer shows top to bottom without a
+ * tap. Full width when it's short enough, else full height. `shape` is its height over its width.
+ */
+export function fitPicture(width: number, height: number, shape: number): { width: number; height: number } {
+  if (width <= 0 || height <= 0 || !(shape > 0)) return { width: 0, height: 0 };
+  return width * shape <= height
+    ? { width: Math.floor(width), height: Math.floor(width * shape) }
+    : { width: Math.floor(height / shape), height: Math.floor(height) };
+}
+
+/** How many lines of a note's words fit in the room left under its picture: none when fewer than two would. */
+export function linesUnder(room: number, lineHeight: number, gap = 10): number {
+  const n = Math.floor((room - gap) / lineHeight);
+  return n >= 2 ? n : 0;
+}

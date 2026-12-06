@@ -1,16 +1,16 @@
 /**
  * A bulletin's or note's pictures, PDFs and links: in full on the note's screen (`AttachmentList`: the pictures, then a
- * row for each PDF and link) and on its paper in the Folder (`PaperAttachments`: the first picture and a line for the
- * rest). Tapping a picture opens it full screen (`ImageViewer`, pinch to zoom on iPhone, arrows between pictures);
- * tapping a PDF or a link opens it in the in-app browser. The files come by one-hour links (folderFileUrls).
+ * row for each PDF and link; tapping a picture opens it full screen, `ImageViewer`, pinch to zoom on iPhone, arrows between
+ * pictures; tapping a PDF or a link opens it in the in-app browser) and on its paper in the Folder (`PaperPicture`: the
+ * first picture filling the paper, whole, so a flyer reads without a tap). The files come by one-hour links (folderFileUrls).
  */
 import { useEffect, useState } from 'react';
-import { Alert, Image, Modal, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Image, Modal, Platform, Pressable, ScrollView, Text, useWindowDimensions, View, type StyleProp, type TextStyle } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
 import { errorText, folderFileUrls, type FolderAttachment } from '../api/connect';
 import { C, s } from '../ui';
-import { attachmentLine, linkName, splitAttachments } from './attachments';
+import { attachmentLine, fitPicture, linesUnder, linkName, pictureShape, splitAttachments } from './attachments';
 
 /** One-hour links to the pictures and PDFs, by path. */
 export function useFileUrls(list: FolderAttachment[]): Record<string, string> {
@@ -79,34 +79,49 @@ function Picture({ a, uri, width, square, onPress }: { a: FolderAttachment; uri:
   );
 }
 
-/** The first picture and a line for the rest, on a paper in the Folder (the picture opens full screen). */
-export function PaperAttachments({ attachments, height = 120 }: { attachments: FolderAttachment[]; height?: number }) {
+/** A page's shape (US letter), until a picture's own is known. */
+const PAGE = 11 / 8.5;
+
+/**
+ * A note's first picture on its paper in the Folder, whole and as big as the paper allows (a flyer shows top to bottom,
+ * no tap to enlarge), with the note's words in whatever room is left under it (none under a flyer that fills the paper).
+ * A corner badge says what else the note carries. It takes the room it's given (`flex: 1`); tapping the paper reads the
+ * note, where the pictures open full screen.
+ */
+export function PaperPicture({ attachments, body, textStyle, lineHeight }: {
+  attachments: FolderAttachment[]; body: string; textStyle: StyleProp<TextStyle>; lineHeight: number;
+}) {
   const urls = useFileUrls(attachments);
-  const [open, setOpen] = useState<number | null>(null);
   const { pictures } = splitAttachments(attachments);
-  if (!attachments.length) return null;
   const first = pictures[0];
   const uri = first ? srcOf(first, urls) : null;
+  const known = first ? pictureShape(first) : null;
+  // The picture's own shape, from the file, when the note doesn't say (the web doesn't report it when it loads).
+  const [read, setRead] = useState<number | null>(null);
+  useEffect(() => { if (!known && uri) Image.getSize(uri, (w, h) => { if (w && h) setRead(h / w); }, () => {}); }, [known, uri]);
+  const [box, setBox] = useState<{ width: number; height: number } | null>(null);
+  if (!first) return null;
+  const fit = box ? fitPicture(box.width, box.height, known ?? read ?? PAGE) : null;
+  const lines = box && fit && body.trim() ? linesUnder(box.height - fit.height, lineHeight) : 0;
+  const rest = attachmentLine(attachments.filter((a) => a !== first));
   return (
-    <View style={{ gap: 6 }}>
-      {first && (
-        <Pressable onPress={() => setOpen(0)} accessibilityRole="imagebutton" accessibilityLabel={`${first.name}. Open full screen`}
-          style={({ pressed }) => [{ height, borderRadius: 8, overflow: 'hidden', backgroundColor: C.line }, pressed && { opacity: 0.85 }]}>
-          {/* Full width from the top, so a flyer shows its heading; a wide picture fills the box. */}
-          {!!uri && <Image source={{ uri }} resizeMode="cover"
-            style={first.width && first.height ? { width: '100%', aspectRatio: first.width / first.height, minHeight: '100%' } : { width: '100%', height: '100%' }} />}
-          {pictures.length > 1 && (
-            <View style={{ position: 'absolute', right: 6, bottom: 6, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: '#000a' }}>
-              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>+{pictures.length - 1}</Text>
+    <View style={{ flex: 1, minHeight: 60 }} onLayout={(e) => {
+      const { width, height } = e.nativeEvent.layout;
+      setBox((b) => (b && b.width === Math.floor(width) && b.height === Math.floor(height) ? b : { width: Math.floor(width), height: Math.floor(height) }));
+    }}>
+      {fit && fit.height > 0 && (
+        <View style={{ width: fit.width, height: fit.height, alignSelf: 'center', borderRadius: 4, overflow: 'hidden', backgroundColor: C.line }}>
+          {!!uri && <Image source={{ uri }} style={{ width: '100%', height: '100%' }} resizeMode="contain" accessibilityLabel={first.name} />}
+          {!!rest && (
+            <View style={[s.row, { position: 'absolute', right: 6, bottom: 6, gap: 3, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999,
+              backgroundColor: 'rgba(0, 0, 0, 0.66)' }]}>
+              <Ionicons name="attach" size={13} color="#fff" />
+              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>+ {rest}</Text>
             </View>
           )}
-        </Pressable>
+        </View>
       )}
-      <View style={[s.row, { gap: 6 }]}>
-        <Ionicons name="attach" size={16} color={C.muted} />
-        <Text style={{ color: C.muted, fontWeight: '700', fontSize: 13, flex: 1 }} numberOfLines={1}>{attachmentLine(attachments)}</Text>
-      </View>
-      <ImageViewer pictures={pictures} urls={urls} index={open} onIndex={setOpen} />
+      {lines > 0 && <Text style={[textStyle, { marginTop: 10 }]} numberOfLines={lines}>{body}</Text>}
     </View>
   );
 }

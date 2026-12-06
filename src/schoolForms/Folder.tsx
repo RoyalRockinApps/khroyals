@@ -6,23 +6,28 @@
  * When `open` turns false it swings shut again, then `onClosed`. `height` makes it taller (each paper then shows more of
  * its text), and `corners` puts buttons on the pocket's bottom corners once it's open (the Main Page's × and +).
  *
- * The papers are a stack: the newsletter's latest issue (the one the Planner links to) always on top first, then the
- * teachers' notes and class bulletins (newest first; a note is a yellow sticky note), then the forms to sign. The papers
+ * The papers are a stack: the newsletter's latest issue (the one the Planner links to) always on top first, the issue
+ * itself, scrolling inside its paper; then the teachers' notes and class bulletins (newest first; a note is a yellow
+ * sticky note; one with a picture shows it whole, filling the paper, so a flyer reads without a tap); then the forms to
+ * sign. The papers
  * behind peek out above the top one, so it's clear there are more. Swipe sideways (or use the arrows) to go through
  * them; tap one to read it (and sign a form). Swipe a paper up, or tap its Remove, to take it out of the folder after
  * confirming (`onRemove`, `onRemoveNote`); the newsletter stays. A student's folder is `readOnly`: nothing comes out of
  * it, and its forms are for their parents to sign. With Reduce Motion on, it opens and shuts at once.
  */
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, PanResponder, Pressable, StyleSheet, Text, View, type PanResponderGestureState } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, type PanResponderGestureState } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { issueDate, type FolderNote, type MyForm, type NewsletterSummary } from '../api/connect';
+import { getNewsletter, type FolderNote, type MyForm, type NewsletterIssue, type NewsletterSummary } from '../api/connect';
+import { IssueSheet } from '../news/IssueView';
+import { NEWS } from '../news/paper';
 import { SCHOOL } from '../school';
 import { Shield } from '../Shield';
 import { C, ask } from '../ui';
+import { attachmentLine } from './attachments';
 import { coverLine } from './coverLine';
-import { PaperAttachments } from './AttachmentViews';
+import { PaperPicture } from './AttachmentViews';
 import { dueText } from './parts';
 
 /** The folder's colors: the outside in the school's dark brand color, the inside in its main color, red trim. */
@@ -246,9 +251,10 @@ function Stack({ papers, at, page, height, onGo, onRemove, onRemoveNote, onDragg
     }
   };
   const responder = useMemo(() => PanResponder.create({
-    // Clearly sideways, or clearly up; leave taps to the paper and downward drags to the screen.
+    // Clearly sideways, or clearly up; leave taps to the paper and downward drags to the screen. The newsletter can't be
+    // removed, and it scrolls up and down inside its paper.
     onMoveShouldSetPanResponderCapture: (_, g) => (Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2)
-      || (!readOnly && g.dy < -12 && -g.dy > Math.abs(g.dx) * 1.2),
+      || (!readOnly && top.kind !== 'news' && g.dy < -12 && -g.dy > Math.abs(g.dx) * 1.2),
     onPanResponderGrant: () => { dragged.current = true; calls.current.onDragging?.(true); },
     onPanResponderMove: (_, g) => pan.setValue({ x: g.dx, y: Math.min(0, g.dy) }),
     onPanResponderRelease: (_, g) => release(g),
@@ -285,26 +291,43 @@ function Stack({ papers, at, page, height, onGo, onRemove, onRemoveNote, onDragg
   );
 }
 
-/** The newsletter's latest issue, always first. */
+/** The issues the Folder has shown this session, so going back to the newsletter's paper shows it at once. */
+const issues = new Map<string, NewsletterIssue>();
+
+/** An issue's content: what was shown before at once, then fresh from the server (it may have been changed). */
+function useIssue(summary: NewsletterSummary): NewsletterIssue {
+  const [issue, setIssue] = useState<NewsletterIssue | null>(() => issues.get(summary.id) ?? null);
+  useEffect(() => {
+    let on = true;
+    getNewsletter(summary.id).then((i) => { if (!i) return; issues.set(i.id, i); if (on) setIssue(i); }).catch(() => {});
+    return () => { on = false; };
+  }, [summary.id]);
+  // Its masthead and date until the rest comes.
+  return issue ?? { ...summary, blocks: [] };
+}
+
+/**
+ * The newsletter's latest issue, always first: the issue itself (the page from src/news/IssueView.tsx, smaller), scrolling
+ * inside the paper so it reads top to bottom without leaving the folder. Tapping it opens the issue full size.
+ */
 function NewsPaper({ issue, place, onOpen }: { issue: NewsletterSummary; place: string; onOpen: () => void }) {
-  const extra = useContext(ExtraLines);
+  const full = useIssue(issue);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Read ${SCHOOL.newsName}: ${issue.title}, paper ${place}`}
-      onPress={onOpen} style={({ pressed }) => [styles.paper, pressed && { opacity: 0.85 }]}>
-      <View style={[styles.edge, { backgroundColor: TRIM, position: 'absolute', top: 0, left: 0, right: 0 }]} />
-      <View style={styles.paperTop}>
+    <View style={[styles.paper, styles.newsPaper]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Read ${SCHOOL.newsName}: ${issue.title}, paper ${place}`} onPress={onOpen}
+        style={({ pressed }) => [styles.paperTop, styles.newsTop, pressed && { opacity: 0.85 }]}>
         <View style={[styles.row, { gap: 8 }]}>
-          <Ionicons name="newspaper-outline" size={24} color={TRIM} />
+          <Ionicons name="newspaper-outline" size={22} color={TRIM} />
           <Text style={[styles.kickerDark, { color: TRIM }]}>{SCHOOL.newsName.toUpperCase()}</Text>
         </View>
         <Text style={styles.counter}>{place}</Text>
-      </View>
-      <Text style={styles.title} numberOfLines={3}>{issue.title}</Text>
-      <Text style={styles.meta}>{issueDate(issue.sentOn)} · the latest issue</Text>
-      <View style={styles.rule} />
-      <Text style={styles.details} numberOfLines={3 + extra}>The school newsletter, sent to families by email. This week’s issue is always first in your folder.</Text>
-      <Text style={styles.open}>Tap to read it ↗</Text>
-    </Pressable>
+      </Pressable>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 76 }} nestedScrollEnabled>
+        <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Open ${issue.title} full size`}>
+          <IssueSheet issue={full} compact />
+        </Pressable>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -344,20 +367,23 @@ function FormPaper({ form, place, onOpen, onRemove }: { form: MyForm; place: str
 
 /**
  * A teacher's note (a yellow sticky note: who it's from and which child it's about) or a class bulletin (a sheet headed
- * with its classes), New until it's opened, with Remove at its top right (none in a student's folder). Its first
- * picture shows on the paper and opens full screen; a line counts the rest (src/schoolForms/AttachmentViews.tsx).
+ * with its classes), New until it's opened, with Remove at its top right (none in a student's folder). With a picture, the
+ * first one fills the paper, whole (a flyer reads top to bottom), and the words take what room is left under it
+ * (`PaperPicture`, src/schoolForms/AttachmentViews.tsx); otherwise the words, and a line for its PDFs and links.
  */
 function NotePaper({ note, place, onOpen, onRemove }: { note: FolderNote; place: string; onOpen: () => void; onRemove?: () => void }) {
   const extra = useContext(ExtraLines);
   const sticky = note.kind === 'note';
+  const picture = !!note.attachments?.some((a) => a.kind === 'image');
   const tint = sticky ? '#8A6A00' : OUTSIDE;
   const kicker = sticky ? 'TEACHER’S NOTE' : 'CLASS BULLETIN';
   const about = sticky ? `From ${note.from} · about ${note.children.join(' and ')}` : note.classes.join(', ');
   const day = new Date(note.sentAt).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const words = [styles.details, sticky && { fontSize: 16, lineHeight: 23 }];
   return (
     <View style={styles.sheet}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Read ${sticky ? 'the note' : 'the bulletin'}${note.title ? `: ${note.title}` : ''}, paper ${place}`}
-        onPress={onOpen} style={({ pressed }) => [styles.paper, sticky && { backgroundColor: STICKY, borderRadius: 2 }, pressed && { opacity: 0.85 }]}>
+        onPress={onOpen} style={({ pressed }) => [styles.paper, picture && styles.flyer, sticky && { backgroundColor: STICKY, borderRadius: 2 }, pressed && { opacity: 0.85 }]}>
         {!sticky && <View style={[styles.edge, { backgroundColor: OUTSIDE, position: 'absolute', top: 0, left: 0, right: 0 }]} />}
         <View style={[styles.row, { gap: 8, paddingRight: 80 }]}>
           <Ionicons name={sticky ? 'create-outline' : 'megaphone-outline'} size={22} color={tint} />
@@ -369,19 +395,38 @@ function NotePaper({ note, place, onOpen, onRemove }: { note: FolderNote; place:
               <Text style={{ color: '#fff', fontWeight: '900', fontSize: 11 }}>NEW</Text>
             </View>
           )}
-          <Text style={[styles.meta, { flex: 1 }]} numberOfLines={2}>{[about, day].filter(Boolean).join(' · ')}</Text>
+          <Text style={[styles.meta, { flex: 1 }]} numberOfLines={picture ? 1 : 2}>{[about, day].filter(Boolean).join(' · ')}</Text>
         </View>
-        {!!note.title && <Text style={styles.title} numberOfLines={2}>{note.title}</Text>}
-        <View style={[styles.rule, sticky && { backgroundColor: 'rgba(138, 106, 0, 0.25)' }]} />
-        <Text style={[styles.details, sticky && { fontSize: 16, lineHeight: 23 }]}
-          numberOfLines={Math.max(2, (note.title ? 4 : 6) + extra - (note.attachments?.some((a) => a.kind === 'image') ? 5 : note.attachments?.length ? 1 : 0))}>{note.body}</Text>
-        {!!note.attachments?.length && <PaperAttachments attachments={note.attachments} height={110 + Math.min(extra, 6) * 12} />}
-        {!sticky && <Text style={styles.meta}>From {note.from} · {place}</Text>}
-        <Text style={[styles.open, { color: tint }]}>Tap to read it ↗</Text>
+        {!!note.title && <Text style={[styles.title, picture && styles.flyerTitle]} numberOfLines={picture ? 1 : 2}>{note.title}</Text>}
+        {picture ? (
+          <PaperPicture attachments={note.attachments ?? []} body={note.body} textStyle={words} lineHeight={sticky ? 23 : 21} />
+        ) : (
+          <>
+            <View style={[styles.rule, sticky && { backgroundColor: 'rgba(138, 106, 0, 0.25)' }]} />
+            <Text style={words} numberOfLines={Math.max(2, (note.title ? 4 : 6) + extra - (note.attachments?.length ? 1 : 0))}>{note.body}</Text>
+            {!!note.attachments?.length && (
+              <View style={[styles.row, { gap: 6 }]}>
+                <Ionicons name="attach" size={16} color={C.muted} />
+                <Text style={[styles.meta, { fontWeight: '700', flex: 1 }]} numberOfLines={1}>{attachmentLine(note.attachments)}</Text>
+              </View>
+            )}
+          </>
+        )}
+        {picture ? (
+          <View style={[styles.row, { gap: 8 }]}>
+            <Text style={[styles.meta, { flex: 1 }]} numberOfLines={1}>{sticky ? place : `From ${note.from} · ${place}`}</Text>
+            <Text style={[styles.open, { color: tint, marginTop: 0 }]}>Tap to read it ↗</Text>
+          </View>
+        ) : (
+          <>
+            {!sticky && <Text style={styles.meta}>From {note.from} · {place}</Text>}
+            <Text style={[styles.open, { color: tint }]}>Tap to read it ↗</Text>
+          </>
+        )}
       </Pressable>
       {onRemove && (
         <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`Remove this ${sticky ? 'note' : 'bulletin'} from your folder`} hitSlop={10}
-          style={({ pressed }) => [styles.row, styles.remove, pressed && { opacity: 0.6 }]}>
+          style={({ pressed }) => [styles.row, styles.remove, picture && { top: 16 }, pressed && { opacity: 0.6 }]}>
           <Ionicons name="trash-outline" size={17} color={C.danger} />
           <Text style={{ color: C.danger, fontWeight: '700', fontSize: 13 }}>Remove</Text>
         </Pressable>
@@ -430,6 +475,12 @@ const styles = StyleSheet.create({
   slot: { position: 'absolute', left: 14, right: 14, top: 14 + PEEK * BEHIND, bottom: 14 },
   paper: { flex: 1, backgroundColor: '#FFFEFA', borderRadius: 4, padding: 20, paddingBottom: 84, gap: 10, overflow: 'hidden',
     shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 4 },
+  /** A paper with a picture: less around it, so the picture gets the room (just clear of the pocket at the bottom). */
+  flyer: { paddingTop: 16, paddingHorizontal: 16, paddingBottom: 70, gap: 8 },
+  flyerTitle: { fontSize: 19 },
+  /** The newsletter's paper: its own page color edge to edge, under a strip saying what it is. */
+  newsPaper: { padding: 0, paddingBottom: 0, gap: 0, backgroundColor: NEWS.page },
+  newsTop: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10, backgroundColor: '#FFFEFA', borderTopWidth: 4, borderTopColor: TRIM },
   /** A paper with a button of its own beside the part you tap. */
   sheet: { flex: 1 },
   remove: { position: 'absolute', top: 20, right: 18, gap: 3 },

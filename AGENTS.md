@@ -444,6 +444,10 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   folder fills the screen's height; a × on its pocket's bottom left closes it, and a + on the bottom right offers
   Message a teacher (Ask the Teacher's parent conversations) or an Excused Absence. Its papers
   are a stack: the newsletter's latest issue always first, then teachers' notes and class bulletins, then forms to sign.
+  Papers show what they carry in full, never a thumbnail to tap: the newsletter's paper is the issue itself (`IssueSheet`
+  from `src/news/IssueView.tsx`, `compact`), scrolling inside the paper, and a note or bulletin with a picture shows its
+  first picture whole, as big as the paper allows, with the words in the room left under it (`PaperPicture`;
+  `fitPicture` / `linesUnder` in `src/schoolForms/attachments.ts`, `tests/folder-attachments.test.ts`).
   Signed, expired (past due or closed) and removed forms leave it and stay under Done & removed for 30 days
   (`src/schoolForms/folderLists.ts`, `tests/folder.test.ts`). A parent removes a form (swipe it up, or Remove, after
   confirming) for themselves only (`form_removals`, `form_remove`; `my_forms` → `removedAt`) and can put it back; the
@@ -464,7 +468,7 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   `src/schoolForms/attachments.ts`, `AttachmentViews.tsx`, `pickAttachment.ts`): up to 6 pictures (JPEG, PNG), PDFs and
   https links, sent with the note in one transaction (the four-argument `folder_bulletin_send` / `folder_note_send`,
   `app.folder_note_attach`). Only the author and the note's readers open the files (`app.reads_folder_files`). Pictures
-  open full screen; PDFs and links in the in-app browser. Never raw HTML. Types and size in both the bucket and
+  fill their paper in the Folder and open full screen from the note's screen; PDFs and links open in the in-app browser. Never raw HTML. Types and size in both the bucket and
   `attachments.ts` (`tests/folder-attachments.test.ts`).
   **Notes to teachers** are parent–teacher conversations in Ask the Teacher now: the Folder's + → Message a teacher opens
   `/teachers?show=children` (`app/forms/to-teacher.tsx` redirects there). The notes parents wrote before that (`parent_notes`;

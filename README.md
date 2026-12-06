@@ -390,8 +390,10 @@ right edge and swings open to the left, as tall as the screen allows; tap anywhe
 it (or the **×** on its bottom left corner) and it swings shut and goes back. The **+** on its
 bottom right corner writes a note to one of your child's teachers or reports an absence
 (Excused Absence). Inside, the papers are a stack, with the newsletter's latest issue (the
-one the Planner links to) always on top first, then notes from teachers (yellow sticky
-notes) and class bulletins, then the forms to sign; the papers behind peek out above it,
+one the Planner links to) always on top first, the issue itself, scrolling inside the paper,
+then notes from teachers (yellow sticky notes) and class bulletins, then the forms to sign;
+a note or bulletin with a picture shows it whole, filling the paper, so a flyer reads top to
+bottom without a tap. The papers behind peek out above the top one,
 with a count. Swipe sideways (or tap the arrows) to go through them, tap one to read or
 sign it, and swipe a paper up (or tap Remove) to take it out of your folder after
 confirming. Signed, expired and removed forms leave the folder and wait under *Done &
@@ -411,8 +413,8 @@ their forms alone. Absence reports are in Classes, with the roll.
 **Class bulletins and notes** (the Folder's Bulletins tab in Staff view, or *Bulletin* on a
 class in Classes). A teacher posts a bulletin (a title and what to say) to the
 classes they lead, or writes a note to one student's parents. Either can carry up to six pictures (a flyer, a class
-photo), PDFs and links (*Attach*: Picture, Photo, PDF or file, Link). In the Folder the first picture shows on the paper;
-tapping a picture opens it full screen (pinch to zoom on iPhone), and a PDF or link opens in the in-app browser. Each lands in those parents'
+photo), PDFs and links (*Attach*: Picture, Photo, PDF or file, Link). In the Folder the first picture fills the paper, whole;
+on the note's screen tapping a picture opens it full screen (pinch to zoom on iPhone), and a PDF or link opens in the in-app browser. Each lands in those parents'
 Folders and they're told; a bulletin also shows in its students' read-only Folders, but
 students and other families never see a note. The teacher sees
 how many parents have read each, and deletes it if needed. Notes parents write to them (the
