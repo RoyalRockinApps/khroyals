@@ -29,7 +29,7 @@ export type Database = {
         Relationships: []
       }
       board_chat_messages: {
-        Row: { author_id: string; board_id: string; body: string; created_at: string; id: string }
+        Row: { author_id: string; board_id: string; body: string; created_at: string; id: string; files: Json }
         Insert: { author_id: string; board_id: string; body: string; created_at?: string; id?: string }
         Update: { author_id?: string; board_id?: string; body?: string; created_at?: string; id?: string }
         Relationships: []
@@ -1060,7 +1060,7 @@ export type Database = {
         ]
       }
       family_messages: {
-        Row: { author_id: string | null; body: string; created_at: string; id: string; thread_id: string }
+        Row: { author_id: string | null; body: string; created_at: string; id: string; thread_id: string; files: Json }
         Insert: { author_id?: string | null; body: string; created_at?: string; id?: string; thread_id: string }
         Update: { author_id?: string | null; body?: string; created_at?: string; id?: string; thread_id?: string }
         Relationships: []
@@ -2454,6 +2454,7 @@ export type Database = {
           comments_locked: boolean
           created_at: string
           edited_at: string | null
+          files: Json
           group_id: string
           id: string
           kind: string
@@ -2855,7 +2856,7 @@ export type Database = {
         Relationships: []
       }
       sport_chat_messages: {
-        Row: { author_id: string; body: string; created_at: string; id: string; sport_id: string }
+        Row: { author_id: string; body: string; created_at: string; files: Json; id: string; sport_id: string }
         Insert: { author_id: string; body: string; created_at?: string; id?: string; sport_id: string }
         Update: { author_id?: string; body?: string; created_at?: string; id?: string; sport_id?: string }
         Relationships: []
@@ -3257,6 +3258,7 @@ export type Database = {
           author_id: string | null
           body: string
           created_at: string
+          files: Json
           id: string
           thread_id: string
         }
@@ -3423,6 +3425,7 @@ export type Database = {
           author_id: string | null
           body: string
           created_at: string
+          files: Json
           id: string
           opportunity_id: string
         }
@@ -3733,7 +3736,7 @@ export type Database = {
       splash_mark: { Args: { p_action: string; p_id: string }; Returns: undefined }
       board_chat_delete: { Args: { p_id: string }; Returns: undefined }
       board_chat_send: {
-        Args: { p_board: string; p_body: string }
+        Args: { p_board: string; p_body: string; p_files?: Json }
         Returns: Database["public"]["Tables"]["board_chat_messages"]["Row"]
       }
       board_decorate: {
@@ -4408,9 +4411,13 @@ export type Database = {
           p_anonymous?: boolean
           p_attachments?: Json
           p_body: string
+          p_event?: Json
+          p_files?: Json
           p_group: string
           p_kind: string
+          p_list_day?: string
           p_poll_options?: string[]
+          p_slots?: Json
           p_title?: string
         }
         Returns: {
@@ -4420,6 +4427,7 @@ export type Database = {
           comments_locked: boolean
           created_at: string
           edited_at: string | null
+          files: Json
           group_id: string
           id: string
           kind: string
@@ -4553,7 +4561,7 @@ export type Database = {
           unread: boolean
         }[]
       }
-      family_send: { Args: { p_body: string; p_student: string; p_teacher: string }; Returns: string }
+      family_send: { Args: { p_body: string; p_files?: Json; p_student: string; p_teacher: string }; Returns: string }
       family_thread: { Args: { p_thread: string }; Returns: Json }
       family_thread_for: { Args: { p_student: string; p_teacher: string }; Returns: string }
       family_thread_read: { Args: { p_thread: string }; Returns: undefined }
@@ -5279,8 +5287,8 @@ export type Database = {
       }
       sport_chat_delete: { Args: { p_id: string }; Returns: undefined }
       sport_chat_send: {
-        Args: { p_body: string; p_sport: string }
-        Returns: { author_id: string; body: string; created_at: string; id: string; sport_id: string }
+        Args: { p_body: string; p_files?: Json; p_sport: string }
+        Returns: { author_id: string; body: string; created_at: string; files: Json; id: string; sport_id: string }
       }
       sport_decide: {
         Args: { p_approve: boolean; p_note?: string; p_registration: string }
@@ -5499,6 +5507,11 @@ export type Database = {
       experiments_list: { Args: never; Returns: Json }
       my_experiments: { Args: never; Returns: Json }
       usage_log: { Args: { p_app: string }; Returns: undefined }
+      event_rsvp: { Args: { p_answer: string | null; p_post: string }; Returns: undefined }
+      signup_claim: { Args: { p_slot: string }; Returns: undefined }
+      signup_unclaim: { Args: { p_slot: string; p_user?: string }; Returns: undefined }
+      post_extras: { Args: { p_posts: string[] }; Returns: Json }
+      my_chat_plans: { Args: { p_from: string; p_to: string }; Returns: Json }
       usage_summary: { Args: { p_days?: number }; Returns: Json }
       campus_check: { Args: { p_accuracy?: number; p_kind: string; p_lat?: number; p_lng?: number }; Returns: Json }
       campus_check_for: { Args: { p_kind: string; p_person: string }; Returns: undefined }
@@ -5589,11 +5602,12 @@ export type Database = {
         }[]
       }
       teacher_send: {
-        Args: { p_body: string; p_student: string; p_teacher: string }
+        Args: { p_body: string; p_files?: Json; p_student: string; p_teacher: string }
         Returns: {
           author_id: string | null
           body: string
           created_at: string
+          files: Json
           id: string
           thread_id: string
         }
@@ -5827,11 +5841,12 @@ export type Database = {
       }
       volunteer_say_yes: { Args: { p_opportunity: string }; Returns: undefined }
       volunteer_send: {
-        Args: { p_body: string; p_opportunity: string }
+        Args: { p_body: string; p_files?: Json; p_opportunity: string }
         Returns: {
           author_id: string | null
           body: string
           created_at: string
+          files: Json
           id: string
           opportunity_id: string
         }

@@ -128,6 +128,24 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   in Ask the School). Group Chat keeps everything a post card has (reactions, polls, replies, follow, stats, moderating) behind a long press;
   more to send than text (Create a poll, `src/comms/PollSheet.tsx`) goes behind the + on the message box's left
   (`ChatComposer`'s `onMore`, a `MenuSheet`), never as links under the box.
+- **Photos, videos and PDFs in chats** (`src/chat/`; the private `chat-files` bucket; migration `…_chat_extras.sql`): every
+  chat's + offers them (`useChatAttach`: Photo or video, Take a photo, PDF; up to 6 a message, 50 MB, videos up to 2 minutes
+  from the library only, since the camera takes photos only and the app asks for no microphone). Files go at
+  `<kind>/<chat id>/<uploader>/<file>` (kinds group, board, team, volunteer, teacher, parents); only the chat's readers open
+  them (`app.reads_chat_files`, mirroring each chat's own read rule) and only its writers upload, to their own folder
+  (`app.writes_chat_files`; a group's `attachFiles`). Each message table has `files` (posts too: `posts.attachments` stays as it
+  was, because older apps throw on a new shape), checked by `app.chat_files`; the send functions take them as a new last
+  argument with no default (`board_chat_send(uuid, text, jsonb)` …), and the old ones send `'[]'`, so clients pass files only when
+  there are some. A message of files alone notifies and previews as `app.chat_files_label` ("📷 Photo"; the app's
+  `filesLabel`, `tests/chat-files.test.ts`). Never on an anonymous question: a file's path names who uploaded it.
+  **Group Chat's events and sign-up lists** (`post_events`, `post_event_rsvps`, `signup_slots`, `signup_claims`, `signup_lists`;
+  `src/comms/PostExtras.tsx`, `PostExtraSheets.tsx`): made from the + where the group's `createPolls` allows (`create_post`'s
+  `p_event` / `p_slots`, and `p_list_day` for the day a list is for; the post's title names it, and its kind stays a message,
+  thread or announcement so older apps show it as one). Members answer Going, Maybe or Can't go (`event_rsvp`) and take or give
+  back a line while there's a spot and its day isn't over (`signup_claim`, `signup_unclaim`; the list's author and moderators
+  take someone else off) where the group's `react` allows; screens read them with `post_extras`. **On the Planner**
+  (`my_chat_plans`, `planDay`'s `chatPlans`): the person's own Going and Maybe events and the lines they took, on their day
+  (a list with no day: on today, for 30 days after it was posted), each opening the group; never anyone else's answers.
 - **Chat notifications** (`chat_marks`; `src/api/chats.ts`, `src/comms/ChatMute.tsx`): a new message in a class, team or
   Volunteer chat tells the people in it (`app.chat_people`: a class's teacher, the board's staff editors and its parents; a
   team's coaches and parents; an opportunity's leader and the people who said yes; never everyone who may look in, like

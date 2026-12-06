@@ -101,3 +101,22 @@ test("a teacher: their own calendar on the day, and a game they'll go to shows o
   assert.equal(mon.busy, true);
   assert.equal(planDay('2026-11-03', TODAY, CAL, TEACHER).items.some((r) => r.key.startsWith('my-')), false);
 });
+
+test('plans from group chats: an event or a line on its day, a line from a list with no day on today, each opening the group', () => {
+  const base = { groupId: 'g1', group: 'Room Parents' };
+  const d: InfoData = { ...NO_DATA, chatPlans: [
+    { ...base, kind: 'event', key: 'e:p1', postId: 'p1', title: 'Room parent coffee', day: '2026-11-02', startTime: '08:00', endTime: '09:00',
+      location: 'The library', answer: 'going' },
+    { ...base, kind: 'event', key: 'e:p2', postId: 'p2', title: 'Book swap', day: '2026-11-02', answer: 'maybe' },
+    { ...base, kind: 'line', key: 'l:s1', postId: 'p3', title: 'Class party', day: '2026-11-03', label: 'Cupcakes' },
+    { ...base, kind: 'line', key: 'l:s2', postId: 'p4', title: 'Classroom wish list', label: 'Tissues' },
+  ] };
+  const rows = (day: string) => planDay(day, TODAY, CAL, d).items.map((r) => [r.title, r.detail, r.href]);
+  assert.deepEqual(rows('2026-11-02'), [
+    ['Room parent coffee', 'Going · 8:00–9:00 AM · The library · Room Parents', '/group/g1'],
+    ['Book swap', 'Maybe · Room Parents', '/group/g1'],
+  ]);
+  assert.deepEqual(rows('2026-11-03').filter((r) => r[0] === 'Cupcakes'), [['Cupcakes', 'You signed up · Class party · Room Parents', '/group/g1']]);
+  assert.deepEqual(rows(TODAY), [['Tissues', 'You signed up · Classroom wish list · Room Parents', '/group/g1']]);
+  assert.equal(planDay('2026-11-02', TODAY, CAL, d).busy, true, 'a dot on the date strip');
+});

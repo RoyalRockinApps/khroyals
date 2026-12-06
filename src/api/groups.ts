@@ -1,8 +1,9 @@
 import { subscribeChanges } from './realtime';
 /** groups: internal API implementation. Screens import the connect facade. */
 import { jsonValue } from './validation';
-import { abilitiesSchema, groupRole } from './schemas';
-import type { Comment, Group, GroupRole, GroupSettings, Post } from '../comms/types';
+import { abilitiesSchema, chatPlansSchema, groupRole, postExtrasSchema } from './schemas';
+import type { ChatPlan, Comment, Group, GroupRole, GroupSettings, Post, PostEvent, RsvpAnswer, SignupSlot } from '../comms/types';
+import type { Json } from './database.types';
 import * as mock from './mockApi';
 import { live, run, sb, rpc } from './client';
 import { current } from './session';
@@ -64,8 +65,13 @@ export async function getGroup(id: string): Promise<GroupView> {
   ]);
   const { role, ...rest } = abilitiesSchema.parse(abilities);
   const mine = membership[0];
+  // Events and sign-up lists keep their details apart from the post; if those don't come, the group still opens.
+  const none: ReturnType<typeof postExtrasSchema.parse> = {};
+  const extras = posts.length
+    ? await rpc('post_extras', { p_posts: posts.map((p) => p.id) }).then((x) => postExtrasSchema.parse(x)).catch(() => none)
+    : none;
   return {
-    group: toGroup(g), myRole: role, posts: posts.map(toPost), abilities: rest,
+    group: toGroup(g), myRole: role, posts: posts.map((p) => ({ ...toPost(p), ...extras[p.id] })), abilities: rest,
     hidden: mine ? !!mine.hidden_at : null, pushMutedUntil: mine ? mine.push_muted_until : undefined,
   };
 }
@@ -91,13 +97,55 @@ export async function commentCounts(postIds: string[]): Promise<Record<string, n
   return counts;
 }
 
-export async function createPost(groupId: string, input: { kind: Post['kind']; body: string; title?: string; anonymous?: boolean; pollOptions?: string[] }) {
+/** What makes a post an event (Group Chat's + → Event): its day, and the times and place if given. */
+export type NewPostEvent = { startsOn: string; startTime?: string; endTime?: string; location?: string };
+/** A sign-up list's line before it's posted. */
+export type NewSignupSlot = { label: string; spots: number };
+
+/**
+ * Post in a group: a message, or a poll (`pollOptions`), an event (`event`) or a sign-up list (`slots`, for `listDay`
+ * if given), each named by `title`; `files` are photos, videos and PDFs already uploaded to the group's chat (sendWithFiles).
+ */
+export async function createPost(groupId: string, input: {
+  kind: Post['kind']; body: string; title?: string; anonymous?: boolean; pollOptions?: string[];
+  files?: Json; event?: NewPostEvent; slots?: NewSignupSlot[]; listDay?: string;
+}) {
   if (!live) return mock.createPost(groupId, input);
   return toPost(await rpc('create_post', {
     p_group: groupId, p_kind: input.kind, p_body: input.body, p_title: input.title ?? null,
     p_anonymous: !!input.anonymous, p_poll_options: input.pollOptions?.length ? input.pollOptions : null,
+    ...(input.files ? { p_files: input.files } : {}),
+    ...(input.event ? { p_event: input.event as unknown as Json } : {}),
+    ...(input.slots ? { p_slots: input.slots as unknown as Json } : {}),
+    ...(input.slots && input.listDay ? { p_list_day: input.listDay } : {}),
   }));
 }
+
+/** The Planner's plans from group chats, from `from` to `to` (YYYY-MM-DD): events said Going or Maybe to, and lines taken. */
+export async function myChatPlans(from: string, to: string): Promise<ChatPlan[]> {
+  if (!live) return mock.myChatPlans(from, to);
+  return chatPlansSchema.parse(await rpc('my_chat_plans', { p_from: from, p_to: to }));
+}
+
+/** Going, Maybe or Can't go to an event in a group's chat (null takes the answer back). */
+export async function eventRsvp(postId: string, answer: RsvpAnswer | null) {
+  if (!live) return mock.eventRsvp(postId, answer);
+  await rpc('event_rsvp', { p_post: postId, p_answer: answer });
+}
+
+/** Take a line on a sign-up list. */
+export async function signupClaim(slotId: string) {
+  if (!live) return mock.signupClaim(slotId);
+  await rpc('signup_claim', { p_slot: slotId });
+}
+
+/** Give your line back, or (the list's author, a moderator) take someone off it. */
+export async function signupUnclaim(slotId: string, userId?: string) {
+  if (!live) return mock.signupUnclaim(slotId, userId);
+  await rpc('signup_unclaim', userId ? { p_slot: slotId, p_user: userId } : { p_slot: slotId });
+}
+
+export type { ChatPlan, PostEvent, SignupSlot };
 
 export async function addComment(postId: string, body: string) {
   if (!live) return mock.addComment(postId, body);

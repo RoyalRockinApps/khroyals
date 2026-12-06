@@ -1,6 +1,7 @@
 /**
  * A Connect group in Group Chat mode, texting style (ChatBubbles): the newest message at the bottom, the group's card on
- * top. Everything a post card offers is still here: a poll and pictures inside the bubble; pinned, waiting for approval,
+ * top. Everything a post card offers is still here: a poll, an event, a sign-up list, photos, videos and PDFs inside the
+ * bubble; pinned, waiting for approval,
  * reactions and "N replies" under it; and a long press for the rest (react, reply, follow replies, stats, and the
  * moderators' approve, reject, pin, close replies and remove). Replies open in a sheet.
  */
@@ -13,10 +14,12 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   addComment, commentCounts, getComments, getUser, live, me, moderatePost, recordPostViews, toggleReaction, votePoll, type GroupView,
 } from '../api/connect';
+import { previewText } from '../chat/files';
 import { confirmThen } from '../sports/team/parts';
 import { C, Chip, P, s, useBottomInset } from '../ui';
 import { CHAT_STRIPE, ChatBubbles, ChatComposer, ChatRowView, useStickToBottom, type ChatLook } from './ChatBubbles';
 import { MenuSheet, type MenuItem } from './MenuSheet';
+import { EventCard, SignupList } from './PostExtras';
 import { chatRows, oldestFirst, type ChatRow } from './chatRuns';
 import type { Comment, Post } from './types';
 
@@ -72,11 +75,18 @@ export function GroupChat({ view, header, onChange, follows, onFollow }: {
     heading: (p) => p.title,
     inside: (p) => {
       const pictures = p.attachments.filter((a) => a.type === 'image');
-      if (!p.poll && !pictures.length) return null;
+      if (!p.poll && !p.event && !p.slots && !pictures.length) return null;
+      // Answering and taking lines work on demo data too (unlike reactions).
+      const open = abilities.react.allowed && p.status === 'published';
       return (
         <View style={{ gap: 8 }}>
           {pictures.map((a) => <Image key={a.url} source={{ uri: a.url }} style={{ width: 220, height: 160, borderRadius: 12 }} accessibilityLabel="Picture" />)}
           {p.poll && <Poll p={p} canVote={canReact} onChange={onChange} />}
+          {p.event && <EventCard p={p} event={p.event} canAnswer={open} onChange={onChange} />}
+          {p.slots && (
+            <SignupList p={p} slots={p.slots} meId={meId} canTake={open} canManage={abilities.moderate || (!!meId && p.authorId === meId)}
+              onChange={onChange} />
+          )}
         </View>
       );
     },
@@ -131,7 +141,7 @@ export function GroupChat({ view, header, onChange, follows, onFollow }: {
                 <Text style={{ fontSize: 12, fontWeight: '800', color: '#8A6100', letterSpacing: 0.5 }}>📌 PINNED</Text>
                 {pinned.map((p) => (
                   <Text key={p.id} style={{ color: C.ink }} numberOfLines={2}>
-                    <Text style={{ fontWeight: '800' }}>{nameOf(p)}: </Text>{p.title ? `${p.title}. ` : ''}{p.body}
+                    <Text style={{ fontWeight: '800' }}>{nameOf(p)}: </Text>{p.title ? `${p.title}. ` : ''}{previewText(p.body, p.files)}
                   </Text>
                 ))}
               </View>
@@ -201,7 +211,7 @@ function MessageMenu({ p, view, replies, following, onClose, onReact, onAct, onF
   const top = (
     <>
       <Text style={{ color: C.muted, marginBottom: 6 }} numberOfLines={2}>
-        <Text style={{ fontWeight: '800', color: C.ink }}>{nameOf(p)}: </Text>{p.title ? `${p.title}. ` : ''}{p.body}
+        <Text style={{ fontWeight: '800', color: C.ink }}>{nameOf(p)}: </Text>{p.title ? `${p.title}. ` : ''}{previewText(p.body, p.files)}
       </Text>
       {canReact && (
         <View style={[s.row, { gap: 10, marginBottom: 6 }]}>

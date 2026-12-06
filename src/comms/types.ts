@@ -11,6 +11,7 @@
  * so a teacher can build e.g. "broadcast, but parents may comment" or
  * "forum, but only students in Period 3 may post".
  */
+import type { ChatFile } from '../chat/files';
 
 /** `family`: grandparents and other relatives the office links to children for car line pickup (no groups). */
 export type SchoolRole = 'admin' | 'teacher' | 'staff' | 'parent' | 'student' | 'family' | 'substitute';
@@ -131,6 +132,23 @@ export interface Membership {
 }
 
 export type PostKind = 'message' | 'thread' | 'announcement' | 'question' | 'poll';
+
+/** An event posted in a group's chat (post_events; its name is the post's title): when and where, and who's coming. */
+export type PostEvent = {
+  startsOn: string; startTime?: string; endTime?: string; location?: string;
+  going: number; maybe: number; no: number; goingNames: string[]; mine?: RsvpAnswer;
+};
+export type RsvpAnswer = 'going' | 'maybe' | 'no';
+/** A line on a sign-up list posted in a group's chat (signup_slots): what's needed, how many can take it, and who has. */
+export type SignupSlot = { id: string; label: string; spots: number; people: { id: string; name: string }[] };
+/**
+ * Something from a group's chat on the person's Planner (my_chat_plans): an event they said Going or Maybe to, or a line
+ * they took on a sign-up list. `day` is the event's or the list's day (none for a list without one).
+ */
+export type ChatPlan = {
+  kind: 'event' | 'line'; key: string; postId: string; groupId: string; group: string; title?: string; day?: string;
+  startTime?: string; endTime?: string; location?: string; answer?: 'going' | 'maybe'; label?: string;
+};
 export type PostStatus = 'published' | 'pending' | 'rejected' | 'removed' | 'scheduled';
 
 export interface Post {
@@ -142,6 +160,13 @@ export interface Post {
   body: string;
   attachments: { type: 'image' | 'file' | 'link'; url: string; name?: string }[];
   poll?: { question: string; options: { id: string; label: string; votes: string[] }[]; closesAt?: string };
+  /** Photos, videos and PDFs sent with it (posts.files). */
+  files?: ChatFile[];
+  /** An event people answer (post_extras), or a sign-up list's lines. */
+  event?: PostEvent;
+  slots?: SignupSlot[];
+  /** The day a sign-up list is for, when its maker gave one. */
+  listDay?: string;
   status: PostStatus;
   pinned: boolean;
   commentsLocked: boolean;

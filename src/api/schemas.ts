@@ -1,7 +1,8 @@
 /** Runtime checks for JSON RPC payloads, whose shapes Postgres cannot express. */
 import { z } from 'zod';
 import type { Abilities, Access, CarlineConfig, Child, FamilyRequest, FamilyThread, TeacherThread } from './types';
-import type { GroupSettings } from '../comms/types';
+import type { ChatPlan, GroupSettings } from '../comms/types';
+import { asChatFiles } from '../chat/files';
 
 const text = z.string(), number = z.number(), boolean = z.boolean();
 const nullableText = text.nullable();
@@ -47,12 +48,29 @@ export const carlineConfigSchema = z.object({
   line: z.object({ state: z.enum(['open', 'early', 'closed']), opensAt: text.optional(), openedNow: boolean.optional() }),
   festive: z.object({ enabled: boolean, off: text.array() }).optional(),
 }) satisfies z.ZodType<CarlineConfig>;
+/** Group Chat's events and sign-up lists by post id (post_extras). */
+export const postExtrasSchema = z.record(z.string(), z.object({
+  event: z.object({
+    startsOn: text, startTime: text.optional(), endTime: text.optional(), location: text.optional(),
+    going: number, maybe: number, no: number, goingNames: text.array(), mine: z.enum(['going', 'maybe', 'no']).optional(),
+  }).optional(),
+  slots: z.object({ id: text, label: text, spots: number, people: z.object({ id: text, name: text }).array() }).array().optional(),
+  listDay: text.optional(),
+}));
+/** my_chat_plans: the events and sign-up lines from group chats on the Planner (ChatPlan). */
+export const chatPlansSchema = z.object({
+  kind: z.enum(['event', 'line']), key: text, postId: text, groupId: text, group: text, title: text.optional(), day: text.optional(),
+  startTime: text.optional(), endTime: text.optional(), location: text.optional(), answer: z.enum(['going', 'maybe']).optional(),
+  label: text.optional(),
+}).array() satisfies z.ZodType<ChatPlan[]>;
+/** A message's photos, videos and PDFs (src/chat/files.ts). */
+const chatFiles = z.unknown().transform(asChatFiles);
 export const teacherThreadSchema = z.object({
   id: text, studentId: text, teacherId: text, studentName: text, teacherName: text, canWrite: boolean,
-  messages: z.object({ id: text, authorId: nullableText, body: text, createdAt: text }).array(),
+  messages: z.object({ id: text, authorId: nullableText, body: text, files: chatFiles, createdAt: text }).array(),
 }).nullable() satisfies z.ZodType<TeacherThread | null>;
 export const teacherSendSchema = z.object({ thread_id: text });
 export const familyThreadSchema = z.object({
   id: text, studentId: text, teacherId: text, studentName: text, teacherName: text, parents: nullableText, canWrite: boolean,
-  messages: z.object({ id: text, authorId: nullableText, authorName: text, fromTeacher: boolean, body: text, createdAt: text }).array(),
+  messages: z.object({ id: text, authorId: nullableText, authorName: text, fromTeacher: boolean, body: text, files: chatFiles, createdAt: text }).array(),
 }).nullable() satisfies z.ZodType<FamilyThread | null>;

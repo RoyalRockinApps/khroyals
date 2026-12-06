@@ -4,7 +4,7 @@
  * the student and the teacher write, their parents and reviewers read. With `family=1`, a
  * conversation between the child's parents and the teacher (the child isn't in it): both
  * parents and the teacher write, each message under its writer's name. `who` names the other
- * side of one not started yet.
+ * side of one not started yet. Once it has started, the + sends photos, videos and PDFs (src/chat/useChatAttach.tsx).
  */
 import { useCallback, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
@@ -16,6 +16,7 @@ import {
   teacherThreadFor, teacherThreadRead, type FamilyMessage, type FamilyThread, type Person, type TeacherMessage, type TeacherThread,
 } from '../../src/api/connect';
 import { CHAT_STRIPE, ChatBubbles, ChatComposer, useStickToBottom } from '../../src/comms/ChatBubbles';
+import { useChatAttach } from '../../src/chat/useChatAttach';
 import { C, Card, Loading, P, s, useBottomInset } from '../../src/ui';
 
 const nameOf = (id: string) => { const p = getUser(id); return p ? `${p.firstName} ${p.lastName}`.trim() : ''; };
@@ -61,14 +62,17 @@ export default function Conversation() {
   const title = other ?? (thread ? (family ? `${thread.studentName}'s parents · ${thread.teacherName}` : `${thread.studentName} · ${thread.teacherName}`) : 'Ask the Teacher');
   // A parent–teacher conversation not started yet: the parent or the teacher who opened it (the server checks).
   const canWrite = fresh ? !!me && (family || me.id === student || me.id === teacher) : !!thread?.canWrite;
+  // Files are kept under the conversation, so the + offers them once it has started.
+  const attach = useChatAttach(family ? 'parents' : 'teacher', !fresh && thread?.canWrite ? thread.id : null, { busy });
 
   const send = async () => {
     const body = draft.trim();
-    if (!body || !studentId || !teacherId) return;
+    if ((!body && !attach.pending.length) || !studentId || !teacherId) return;
     setBusy(true);
     try {
-      const threadId = await (family ? familySend : teacherSend)(studentId, teacherId, body);
+      const threadId = await attach.send((files) => (family ? familySend : teacherSend)(studentId, teacherId, body, files));
       setDraft('');
+      attach.clear();
       toBottom();
       if (fresh) router.replace(at(threadId)); else await load();
     } catch (e: any) {
@@ -113,9 +117,10 @@ export default function Conversation() {
       </ScrollView>
       {canWrite && (
         <View style={{ padding: 12, paddingBottom: 12 + bottomInset, ...CHAT_STRIPE, backgroundColor: C.card }}>
-          <ChatComposer placeholder="Message…" value={draft} onChange={setDraft} onSend={send} busy={busy} maxLength={2000} />
+          <ChatComposer placeholder="Message…" value={draft} onChange={setDraft} onSend={send} busy={busy} maxLength={2000} {...attach.composer} />
         </View>
       )}
+      {attach.sheet}
     </KeyboardAvoidingView>
   );
 }

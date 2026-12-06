@@ -6,6 +6,8 @@
  */
 import type { Board, BoardChatMessage, BoardItem, BoardPost } from './types';
 import { live, rpc, run, sb } from './client';
+import type { Json } from './database.types';
+import { asChatFiles } from '../chat/files';
 import { current, me } from './session';
 import { getAlbum } from './gallery';
 import { subscribeChanges } from './realtime';
@@ -65,7 +67,7 @@ export async function boardPosts(id: string): Promise<BoardPost[]> {
 export async function boardChat(id: string): Promise<BoardChatMessage[]> {
   if (!live) return demo.sampleChat(id).map((m) => ({ ...m }));
   const rows = await run(sb().from('board_chat_messages').select('*').eq('board_id', id).order('created_at', { ascending: false }).limit(200));
-  return rows.reverse().map((r) => ({ id: r.id, boardId: r.board_id, authorId: r.author_id, body: r.body, createdAt: r.created_at }));
+  return rows.reverse().map((r) => ({ id: r.id, boardId: r.board_id, authorId: r.author_id, body: r.body, files: asChatFiles(r.files), createdAt: r.created_at }));
 }
 
 export async function pinBoardNote(board: string, body: string, color: string): Promise<void> {
@@ -125,9 +127,10 @@ export async function deleteBoardPost(id: string): Promise<void> {
   await rpc('board_post_delete', { p_id: id });
 }
 
-export async function sendBoardChat(board: string, body: string): Promise<void> {
+/** Sends a message, with files already uploaded to the chat (`files`, from sendWithFiles). */
+export async function sendBoardChat(board: string, body: string, files?: Json): Promise<void> {
   if (!live) return demo.sampleSendChat(board, body, me());
-  await rpc('board_chat_send', { p_board: board, p_body: body });
+  await rpc('board_chat_send', files ? { p_board: board, p_body: body, p_files: files } : { p_board: board, p_body: body });
 }
 
 export async function deleteBoardChat(id: string): Promise<void> {

@@ -7,6 +7,8 @@ import { sampleSports, sampleTeam } from '../sports/sample';
 import type { Category } from '../sports/categories';
 import type { MySport, Sport, SportAttendance, SportBulletin, SportChatMessage, SportEvent, SportRegistration, SportRsvp, SportSeason, TeamMember } from './types';
 import { live, rpc, run, sb } from './client';
+import type { Json } from './database.types';
+import { asChatFiles } from '../chat/files';
 import { current, getUser } from './session';
 import { avatarUrl, signAvatars } from './storage';
 import { toRegistration, toSeason, toSportEvent } from './mappers';
@@ -185,8 +187,8 @@ export async function saveBulletin(b: { id?: string | null; sportId: string; tit
 
 export async function deleteBulletin(id: string) { if (!live) noServer(); await rpc('sport_bulletin_delete', { p_id: id }); }
 
-const toChat = (r: { id: string; sport_id: string; author_id: string; body: string; created_at: string }): SportChatMessage =>
-  ({ id: r.id, sportId: r.sport_id, authorId: r.author_id, body: r.body, createdAt: r.created_at });
+const toChat = (r: { id: string; sport_id: string; author_id: string; body: string; files?: unknown; created_at: string }): SportChatMessage =>
+  ({ id: r.id, sportId: r.sport_id, authorId: r.author_id, body: r.body, files: asChatFiles(r.files), createdAt: r.created_at });
 
 /** The parent chat's latest 200 messages, oldest first. */
 export async function sportChat(sportId: string): Promise<SportChatMessage[]> {
@@ -195,9 +197,10 @@ export async function sportChat(sportId: string): Promise<SportChatMessage[]> {
   return rows.reverse().map(toChat);
 }
 
-export async function sendSportChat(sportId: string, body: string): Promise<SportChatMessage> {
+/** Sends a message, with files already uploaded to the chat (`files`, from sendWithFiles). */
+export async function sendSportChat(sportId: string, body: string, files?: Json): Promise<SportChatMessage> {
   if (!live) noServer();
-  return toChat(await rpc('sport_chat_send', { p_sport: sportId, p_body: body }));
+  return toChat(await rpc('sport_chat_send', files ? { p_sport: sportId, p_body: body, p_files: files } : { p_sport: sportId, p_body: body }));
 }
 
 /** Remove your own message, or (the leaders) anyone's. */

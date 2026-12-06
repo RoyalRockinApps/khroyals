@@ -26,6 +26,7 @@ import {
 } from '../../src/api/connect';
 import { schoolToday } from '../../src/calendar/past';
 import { CHAT_STRIPE, ChatBubbles, ChatComposer } from '../../src/comms/ChatBubbles';
+import { useChatAttach } from '../../src/chat/useChatAttach';
 import { ChatMuteButton, useChatStatus } from '../../src/comms/ChatMute';
 import { GOLD, NAVY } from '../../src/sports/ui';
 import { MyCheckIn, RollCall } from '../../src/volunteer/CheckIn';
@@ -71,6 +72,8 @@ function Detail({ id, me, startPicking, toChat }: { id: string; me: Person; star
   // Its chat is on this page, so opening it reads the chat (for its leader and the people who said yes).
   const chatMember = !!data?.opportunity && (data.opportunity.leadId === me.id || data.signups.some((x) => x.userId === me.id));
   const [chat, setChat] = useChatStatus('volunteer', chatMember ? id : undefined, true, data?.messages[data.messages.length - 1]?.id);
+  // The + on its message box: photos, videos and PDFs, for the people in the chat.
+  const attach = useChatAttach('volunteer', chatMember ? id : null, { busy });
   // From a chat notification: down to the chat once it's in.
   const jumped = useRef(false);
   useEffect(() => {
@@ -135,8 +138,12 @@ function Detail({ id, me, startPicking, toChat }: { id: string; me: Person; star
     () => act(() => volunteerDelete(o.id, ''), leave));
   const send = () => {
     const body = draft.trim();
-    if (!body) return;
-    act(() => volunteerSend(o.id, body), () => { setDraft(''); setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 300); });
+    if (!body && !attach.pending.length) return;
+    act(() => attach.send((files) => volunteerSend(o.id, body, files)), () => {
+      setDraft('');
+      attach.clear();
+      setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 300);
+    });
   };
 
   return (
@@ -361,13 +368,14 @@ function Detail({ id, me, startPicking, toChat }: { id: string; me: Person; star
             {o.status === 'open' && (
               <View style={[CHAT_STRIPE, { paddingTop: 10 }]}>
                 <ChatComposer placeholder={leading ? 'Message your volunteers…' : 'Message the group…'} value={draft} onChange={setDraft}
-                  onSend={send} busy={busy} />
+                  onSend={send} busy={busy} {...attach.composer} />
               </View>
             )}
           </View>
         )}
       </ScrollView>
       <Cheer title={cheer?.title ?? null} bringing={cheer?.bringing} onDone={() => setCheer(null)} />
+      {attach.sheet}
     </KeyboardAvoidingView>
   );
 }

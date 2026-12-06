@@ -12,8 +12,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { GOLD } from '../sports/ui';
 import { Avatar, C, Card, Input, P, s } from '../ui';
 import { chatRows, timeLabel, type ChatItem, type ChatRow } from './chatRuns';
+import { ChatFiles } from '../chat/ChatFiles';
+import { previewText, type ChatFile } from '../chat/files';
 
-export type ChatMessage = ChatItem & { body: string };
+/** A message: its words and any photos, videos and PDFs sent with it (drawn in its bubble, src/chat/ChatFiles.tsx). */
+export type ChatMessage = ChatItem & { body: string; files?: ChatFile[] };
 
 /** Your bubbles' fill and edge. */
 export const MINE = '#E6ECFA';
@@ -57,6 +60,7 @@ export function ChatRowView<M extends ChatMessage>({ row, look }: { row: ChatRow
   const time = timeLabel(m.createdAt);
   const heading = look.heading?.(m) || null;
   const inside = look.inside?.(m, mine) ?? null;
+  const files = m.files?.length ? m.files : null;
   const ink = lead ? '#fff' : C.ink;
   return (
     <View style={{ marginTop: first ? 10 : 3, flexDirection: 'row', alignItems: 'flex-end', justifyContent: mine ? 'flex-end' : 'flex-start', gap: 6 }}>
@@ -72,7 +76,7 @@ export function ChatRowView<M extends ChatMessage>({ row, look }: { row: ChatRow
           </View>
         )}
         <Pressable onLongPress={action?.run} delayLongPress={400}
-          accessible={!inside} accessibilityLabel={`${name}, ${time}: ${heading ? `${heading}. ` : ''}${m.body}`}
+          accessible={!inside && !files} accessibilityLabel={`${name}, ${time}: ${heading ? `${heading}. ` : ''}${previewText(m.body, m.files)}`}
           accessibilityHint={action ? `Long press: ${action.label}` : undefined}
           accessibilityActions={action ? [{ name: 'longpress', label: action.label }] : undefined}
           onAccessibilityAction={action ? () => action.run() : undefined}
@@ -81,6 +85,7 @@ export function ChatRowView<M extends ChatMessage>({ row, look }: { row: ChatRow
             backgroundColor: lead ? C.primary : mine ? MINE : C.card, borderColor: mine ? MINE_EDGE : C.line,
           }, last && (mine ? { borderBottomRightRadius: 4 } : { borderBottomLeftRadius: 4 }), pressed && !!action && { opacity: 0.8 }]}>
           {!!heading && <Text style={{ fontSize: 16, fontWeight: '800', color: ink }}>{heading}</Text>}
+          {files && <ChatFiles files={files} />}
           {!!m.body && <Text style={{ fontSize: 16, lineHeight: 22, color: ink, fontWeight: lead ? '600' : '400' }}>{m.body}</Text>}
           {inside}
         </Pressable>
@@ -96,7 +101,7 @@ export function ChatBubbles<M extends ChatMessage>({ messages, empty, ...look }:
   return <View>{chatRows(messages).map((row) => <ChatRowView key={row.key} row={row} look={look} />)}</View>;
 }
 
-/** The round + on the left of a message box: more to send than text (a poll). It puts the keyboard away first. */
+/** The round + on the left of a message box: more to send than text (photos, a poll). It puts the keyboard away first. */
 export function PlusButton({ onPress, label = 'More' }: { onPress: () => void; label?: string }) {
   return (
     <Pressable onPress={() => { Keyboard.dismiss(); onPress(); }} accessibilityRole="button" accessibilityLabel={label} hitSlop={4}
@@ -108,12 +113,18 @@ export function PlusButton({ onPress, label = 'More' }: { onPress: () => void; l
 }
 
 /** The text box and the round Send button under a chat, with a + on the left when there's more to send (`onMore`). */
-export function ChatComposer({ value, onChange, onSend, busy, placeholder, maxLength = 1000, onMore, moreLabel }: {
+export function ChatComposer({ value, onChange, onSend, busy, placeholder, maxLength = 1000, onMore, moreLabel, attached, ready }: {
   value: string; onChange: (text: string) => void; onSend: () => void; busy?: boolean; placeholder: string; maxLength?: number;
   onMore?: () => void; moreLabel?: string;
+  /** Above the box: the photos and files picked to send (src/chat/useChatAttach.tsx). */
+  attached?: ReactNode;
+  /** Send works without words (files are picked). */
+  ready?: boolean;
 }) {
-  const off = !!busy || !value.trim();
+  const off = !!busy || (!value.trim() && !ready);
   return (
+    <View style={{ gap: 8 }}>
+    {attached}
     <View style={[s.row, { gap: 8, alignItems: 'flex-end' }]}>
       {onMore && <PlusButton onPress={onMore} label={moreLabel} />}
       <Input placeholder={placeholder} value={value} onChangeText={onChange} multiline maxLength={maxLength}
@@ -123,6 +134,7 @@ export function ChatComposer({ value, onChange, onSend, busy, placeholder, maxLe
           opacity: off ? 0.4 : pressed ? 0.8 : 1 })}>
         <Ionicons name="send" size={19} color="#fff" />
       </Pressable>
+    </View>
     </View>
   );
 }

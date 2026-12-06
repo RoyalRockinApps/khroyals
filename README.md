@@ -818,6 +818,12 @@ daily).
 | Announcements | blog / channel | staff post, everyone subscribes, read-only |
 | Q&A | ask-the-office | members ask, staff answer, questions screened |
 
+**The + on the message box** sends photos, videos (up to 2 minutes) and PDFs in every chat (Group Chat, class, team
+and Volunteer chats, Ask the Teacher), and in a group also makes a poll, an **event** (a day, times and a place, with
+Going / Maybe / Can't go and who's going) or a **sign-up list** ("Who's bringing what?": lines people take while
+there's a spot, and the day it's for if it has one). What you say Going or Maybe to, and the lines you take, show on your
+Planner on their day. Only the chat's own people open its files.
+
 **Every action has its own "who can" setting** — read, post, reply, react/vote, ask,
 answer, attach files, polls, pin, see members, DM members, @everyone — set to
 `nobody · owners · moderators · members · subscribers`. So "Announcements but parents

@@ -5,15 +5,19 @@ import { useHeaderHeight } from 'expo-router/react-navigation';
 import { Ionicons } from '@expo/vector-icons';
 import {
   addComment, createPost, errorText, getComments, getGroup, getUser, hideGroup, live, me, moderatePost, muteGroup, myFollows, recordPostViews,
-  setPostFollow, subscribeGroup, toggleReaction, votePoll, type GroupView,
+  setPostFollow, subscribeGroup, toggleReaction, votePoll, type GroupView, type NewPostEvent, type NewSignupSlot,
 } from '../../../src/api/connect';
+import { ChatFiles } from '../../../src/chat/ChatFiles';
+import { useChatAttach } from '../../../src/chat/useChatAttach';
 import { CHAT_STRIPE, ChatComposer, PlusButton } from '../../../src/comms/ChatBubbles';
 import { GroupChat, QUICK_REACTIONS } from '../../../src/comms/GroupChat';
-import { MenuSheet, type MenuItem } from '../../../src/comms/MenuSheet';
+import type { MenuItem } from '../../../src/comms/MenuSheet';
 import { MuteSheet, useMarkRead } from '../../../src/comms/ChatMute';
 import { setOpenChat } from '../../../src/comms/openChat';
 import { isMuted, muteLabel } from '../../../src/comms/mute';
 import { PollSheet } from '../../../src/comms/PollSheet';
+import { EventCard, SignupList } from '../../../src/comms/PostExtras';
+import { EventSheet, SignupSheet } from '../../../src/comms/PostExtraSheets';
 import { MODE_LABELS } from '../../../src/comms/presets';
 import type { Comment, Post } from '../../../src/comms/types';
 import { Avatar, Button, C, Card, Chip, Input, Loading, P, s, useBottomInset } from '../../../src/ui';
@@ -64,6 +68,12 @@ function PostCard({ p, view, onChange, following, onFollow }: {
       {p.title ? <Text style={{ fontWeight: '700', fontSize: 16, color: C.ink }}>{p.title}</Text> : null}
       {p.body ? <P>{p.body}</P> : null}
       {p.attachments.filter((a) => a.type === 'image').map((a) => <Image key={a.url} source={{ uri: a.url }} style={{ height: 160, borderRadius: 10 }} />)}
+      {!!p.files?.length && <ChatFiles files={p.files} />}
+      {p.event && <EventCard p={p} event={p.event} canAnswer={view.abilities.react.allowed && p.status === 'published'} onChange={onChange} />}
+      {p.slots && (
+        <SignupList p={p} slots={p.slots} meId={myId ?? null} canTake={view.abilities.react.allowed && p.status === 'published'}
+          canManage={mod || (!!myId && p.authorId === myId)} onChange={onChange} />
+      )}
       {p.poll && p.poll.options.map((o) => {
         const mine = !!myId && o.votes.includes(myId);
         const pct = totalVotes ? Math.round((o.votes.length / totalVotes) * 100) : 0;
@@ -177,7 +187,7 @@ export default function GroupScreen() {
   const [title, setTitle] = useState('');
   const [anon, setAnon] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [sheet, setSheet] = useState<'mute' | 'more' | 'poll' | null>(null);
+  const [sheet, setSheet] = useState<'mute' | 'poll' | 'event' | 'signup' | null>(null);
   const bottomInset = useBottomInset();
   const headerHeight = useHeaderHeight();   // so the keyboard leaves the message box showing
 
@@ -197,6 +207,15 @@ export default function GroupScreen() {
   // Open, it's read (for Messages), again as new posts come in, and its new posts don't pop up as pushes.
   useFocusEffect(useCallback(() => (id ? setOpenChat('group', id) : undefined), [id]));
   useMarkRead('group', id, view?.posts.reduce<string | null>((at, p) => (!at || p.createdAt > at ? p.createdAt : at), null));
+  // The message box's +: photos, videos and PDFs where the group lets you attach them (never on a question, which may be
+  // anonymous), then an event, a sign-up list and a poll where you may make polls.
+  const asking = !!view && !view.abilities.post.allowed && view.abilities.askQuestion.allowed;
+  const extra: MenuItem[] = view && !asking && view.abilities.createPolls.allowed ? [
+    { icon: 'calendar-outline', label: 'Event', run: () => setSheet('event') },
+    { icon: 'list-outline', label: 'Sign-up list', run: () => setSheet('signup') },
+    { icon: 'stats-chart-outline', label: 'Create a poll', run: () => setSheet('poll') },
+  ] : [];
+  const attach = useChatAttach('group', id, { canAttach: !!view && !asking && view.abilities.attachFiles.allowed, extra, busy });
   if (!view) return <Loading />;
 
   const { group, abilities, posts } = view;
@@ -212,28 +231,29 @@ export default function GroupScreen() {
   const mute = (minutes: number | null) => muteGroup(id, minutes)
     .then((until) => { setView((v) => (v ? { ...v, pushMutedUntil: until } : v)); })
     .catch((e) => Alert.alert('Not allowed', errorText(e)));
-  // What the message box's + offers.
-  const more: MenuItem[] = [];
-  if (!asQuestion && abilities.createPolls.allowed) more.push({ icon: 'stats-chart-outline', label: 'Create a poll', run: () => setSheet('poll') });
-  const openMore = more.length ? () => setSheet('more') : undefined;
+  const kind = asQuestion ? 'question' : isChat ? 'message' : mode === 'broadcast' ? 'announcement' : 'thread';
 
   const posted = (p: Post) => {
     reload();
     if (p.status === 'pending') Alert.alert('Submitted', 'A moderator will review it before it appears.');
   };
   const submit = () => {
+    if (!text.trim() && !attach.pending.length) return;
     setBusy(true);
-    createPost(id, {
-      kind: asQuestion ? 'question' : isChat ? 'message' : mode === 'broadcast' ? 'announcement' : 'thread',
-      body: text, title: isChat ? undefined : title, anonymous: anon,
-    })
-      .then((p) => { setText(''); setTitle(''); posted(p); })
-      .catch((e) => Alert.alert('Not allowed', e.message))
+    attach.send((files) => createPost(id, { kind, body: text, title: isChat ? undefined : title, anonymous: anon, files }))
+      .then((p) => { setText(''); setTitle(''); attach.clear(); posted(p); })
+      .catch((e) => Alert.alert('Not allowed', errorText(e)))
       .finally(() => setBusy(false));
   };
+  const sent = (p: Post) => { setSheet(null); posted(p); };
+  const refused = (e: unknown) => Alert.alert('Not allowed', errorText(e));
   const sendPoll = (question: string, answers: string[]) => createPost(id, { kind: 'poll', body: '', title: question, pollOptions: answers })
-    .then((p) => { setSheet(null); posted(p); })
-    .catch((e) => Alert.alert('Not allowed', e.message));
+    .then(sent).catch(refused);
+  const sendEvent = (name: string, event: NewPostEvent, details: string) => createPost(id, { kind, body: details, title: name, event })
+    .then(sent).catch(refused);
+  const sendList = (name: string, slots: NewSignupSlot[], listDay?: string) => createPost(id, { kind, body: '', title: name, slots, listDay })
+    .then(sent).catch(refused);
+  const reviewed = composer.needsApproval ? 'A moderator reviews it before it appears.' : undefined;
   const header = <GroupHeader view={view} onHide={hide} />;
   const icons = member || (live && abilities.moderate) || abilities.editSettings;
 
@@ -272,13 +292,16 @@ export default function GroupScreen() {
             {!isChat && <Input value={title} onChangeText={setTitle} placeholder={asQuestion ? 'Question title' : 'Title'} />}
             {isChat && !asQuestion ? (
               <ChatComposer placeholder={`Message ${group.name}`} value={text} onChange={setText} onSend={submit} busy={busy} maxLength={4000}
-                onMore={openMore} moreLabel="More: create a poll" />
+                {...attach.composer} />
             ) : (
-              <View style={[s.row, { alignItems: 'flex-end' }]}>
-                {openMore && <PlusButton onPress={openMore} label="More: create a poll" />}
-                <Input value={text} onChangeText={setText} multiline placeholder={asQuestion ? 'Ask a question…' : isChat ? 'Message' : 'Write a post…'} style={{ flex: 1 }} />
-                <Button label={asQuestion ? 'Ask' : 'Post'} onPress={submit} disabled={busy || !text.trim()} />
-              </View>
+              <>
+                {attach.composer.attached}
+                <View style={[s.row, { alignItems: 'flex-end' }]}>
+                  {attach.composer.onMore && <PlusButton onPress={attach.composer.onMore} label={attach.composer.moreLabel ?? 'More'} />}
+                  <Input value={text} onChangeText={setText} multiline placeholder={asQuestion ? 'Ask a question…' : isChat ? 'Message' : 'Write a post…'} style={{ flex: 1 }} />
+                  <Button label={asQuestion ? 'Ask' : 'Post'} onPress={submit} disabled={busy || (!text.trim() && !attach.pending.length)} />
+                </View>
+              </>
             )}
             {asQuestion && group.settings.allowAnonymousQuestions && (
               <View style={s.row}><Switch value={anon} onValueChange={setAnon} /><P muted>Ask anonymously</P></View>
@@ -289,11 +312,10 @@ export default function GroupScreen() {
           <P muted>🔒 {composer.reason}</P>
         )}
       </View>
-      {sheet === 'more' && <MenuSheet items={more} onClose={() => setSheet(null)} />}
-      {sheet === 'poll' && (
-        <PollSheet onClose={() => setSheet(null)} onSend={sendPoll}
-          note={composer.needsApproval ? 'A moderator reviews it before it appears.' : undefined} />
-      )}
+      {attach.sheet}
+      {sheet === 'poll' && <PollSheet onClose={() => setSheet(null)} onSend={sendPoll} note={reviewed} />}
+      {sheet === 'event' && <EventSheet onClose={() => setSheet(null)} onSend={sendEvent} note={reviewed} />}
+      {sheet === 'signup' && <SignupSheet onClose={() => setSheet(null)} onSend={sendList} note={reviewed} />}
       {sheet === 'mute' && (
         <MuteSheet name={group.name} until={view.pushMutedUntil} about="Its new messages and replies" onMute={mute}
           onClose={() => setSheet(null)} />

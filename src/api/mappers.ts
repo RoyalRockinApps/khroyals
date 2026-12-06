@@ -8,6 +8,7 @@ import { ALERT_KINDS } from '../alerts/kinds';
 import { attachmentsSchema, familyDetailsSchema, groupSettingsSchema, pickupVehicleSchema, postStatus, schoolRole } from './schemas';
 import { QUESTION_TOPICS } from './types';
 import { VEHICLE_COLORS, VEHICLE_KINDS } from '../carline/vehicles';
+import { asChatFiles } from '../chat/files';
 
 type ProfileRow = Pick<Tables<'profiles'>, 'id' | 'first_name' | 'last_name' | 'school_role' | 'grade' | 'carline_duty' | 'volunteer_lead'>
   & { email?: string | null; extended_care_duty?: boolean | null };
@@ -36,7 +37,7 @@ export const toPost = (p: PostRow): Post & { anonymous?: boolean } => {
   return {
     id: p.id, groupId: p.group_id, authorId: p.author_id, kind: enumValue(p.kind, ['message', 'thread', 'announcement', 'question', 'poll']), title: p.title ?? undefined, body: p.body,
     attachments: attachmentsSchema.parse(p.attachments ?? []), status: postStatus.parse(p.status), pinned: p.pinned, commentsLocked: p.comments_locked,
-    score: p.score, reactions, createdAt: p.created_at, editedAt: p.edited_at,
+    score: p.score, reactions, createdAt: p.created_at, editedAt: p.edited_at, files: asChatFiles(p.files),
     poll: options.length ? { question: p.title ?? '', options: options.map((o) => ({ id: o.id, label: o.label, votes: (o.poll_votes ?? []).map((v) => v.user_id) })) } : undefined,
     anonymous: p.author_id == null && p.kind === 'question',
   };
@@ -112,7 +113,8 @@ export const toAttendance = (r: Tables<'volunteer_attendance'>): VolunteerAttend
   checkedInAt: r.checked_in_at, checkedOutAt: r.checked_out_at, minutes: r.minutes, markedBy: r.marked_by,
 });
 
-export const toMessage = (r: Tables<'volunteer_messages'>): VolunteerMessage => ({ id: r.id, opportunityId: r.opportunity_id, authorId: r.author_id, body: r.body, createdAt: r.created_at });
+export const toMessage = (r: Tables<'volunteer_messages'>): VolunteerMessage =>
+  ({ id: r.id, opportunityId: r.opportunity_id, authorId: r.author_id, body: r.body, files: asChatFiles(r.files), createdAt: r.created_at });
 
 export const toQuestion = (r: Tables<'school_questions'>): SchoolQuestion => ({
   id: r.id, askerId: r.asker_id, topic: enumValue(r.topic, QUESTION_TOPICS), subject: r.subject, status: enumValue(r.status, ['new', 'assigned', 'answered', 'closed']), assigneeId: r.assignee_id,

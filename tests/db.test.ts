@@ -170,7 +170,7 @@ test('API: posting follows the rules (approval queue, denial reasons)', async ()
   await rejects(`select create_post(${id('g-announce')}, 'announcement', 'Hello')`, /Only moderators/);
 
   await as('u-ap');
-  const pending = await rows(`select id from posts where group_id = ${id('g-c2029-parents')} and status = 'pending'`);
+  const pending = await rows(`select id from posts where group_id = ${id('g-c2029-parents')} and status = 'pending' order by created_at`);
   assert.ok(pending.length >= 1, 'moderator sees the queue');
   const pid = pending[pending.length - 1].id;
   assert.equal((await one(`select anonymous_author('${pid}') as a`)).a !== null, true);
@@ -6706,6 +6706,202 @@ test("grade chats: each grade's parents (never teachers) in their children's gra
 // Notifications that only tell (the bell shows the whole message) and have no screen to open: the admin portal's
 // announcements to everyone or to roles.
 const TELL_ONLY = new Set(['send_notification']);
+
+test("chat extras: photos, videos and PDFs in every chat (only its people read them); Group Chat's events and sign-up lists", async () => {
+  const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
+  const [rosa, jenId, ava, s05, s07, s03, coach] =
+    await Promise.all(['u-p01', 'u-eng', 'u-s01', 'u-s05', 'u-s07', 'u-s03', 'u-vbcoach'].map(uid));
+  const put = (who: string, path: string) => `insert into storage.objects (bucket_id, name, owner) values ('chat-files', '${path}', '${who}')`;
+  const sees = async (who: string, path: string) => {
+    await as(who);
+    return (await rows(`select 1 from storage.objects where bucket_id = 'chat-files' and name = '${path}'`)).length === 1;
+  };
+  const file = (kind: string, path: string, more = '') => `'[{"kind": "${kind}", "path": "${path}"${more}}]'::jsonb`;
+
+  // A class's parent chat: Rosa uploads to her own folder in it, never someone else's; a student can't upload there.
+  await asSuper();
+  const board = (await one(`select id from boards where teacher_id = '${jenId}'`)).id as string;
+  const vbId = (await one(`select ${id('g-vb')} as g`)).g as string;
+  const photo = `board/${board}/${rosa}/snacks.jpg`;
+  await as('u-p01');
+  await db.exec(put(rosa, photo));
+  await rejects(put(rosa, `board/${board}/${jenId}/sneaky.jpg`), /row-level security/);
+  await as('u-s01');
+  await rejects(put(ava, `board/${board}/${ava}/mine.jpg`), /row-level security/);
+
+  // She sends it with no words: it's kept with the message, and Jennifer is told it's a photo.
+  await as('u-p01');
+  await rejects(`select board_chat_send('${board}', '  ', '[]'::jsonb)`, /Write a message first/);
+  await rejects(`select board_chat_send('${board}', '', ${file('image', `board/${board}/${rosa}/not-there.jpg`)})`, /Upload the file first/);
+  await rejects(`select board_chat_send('${board}', '', ${file('exe', photo)})`, /photo, a video or a PDF/);
+  const sent = await one(`select (m).files as f from (select board_chat_send('${board}', '', ${file('image', photo, ', "width": 800, "height": 600')}) as m) x`);
+  assert.deepEqual(sent.f, [{ kind: 'image', path: photo, name: 'Photo', width: 800, height: 600 }]);
+  await asSuper();
+  assert.match((await one(`select body from notifications where user_id = '${jenId}' and data->>'chatId' = '${board}'
+    order by created_at desc limit 1`)).body, /📷 Photo$/);
+  await as('u-eng');
+  assert.deepEqual(await one(`select last_author, last_body from my_conversations() where kind = 'board' and id = '${board}'`),
+    { last_author: (await one(`select app.short_name('${rosa}') as n`)).n, last_body: '📷 Photo' }, 'Messages says what it is');
+  await as('u-p01');
+  await one(`select board_chat_send('${board}', 'Thanks!')`); // the two-argument send (older apps) still works
+
+  // Only the chat's people read its files: Jennifer and Rosa, not a student, another parent or the admin.
+  assert.equal(await sees('u-eng', photo), true);
+  assert.equal(await sees('u-p01', photo), true);
+  for (const who of ['u-s01', 'u-p07', 'u-admin']) assert.equal(await sees(who, photo), false, who);
+  // A file uploaded to another chat isn't sent here.
+  await as('u-p01');
+  await rejects(`select board_chat_send('${board}', 'Look', ${file('image', `group/${vbId}/${rosa}/x.jpg`)})`, /Upload the file first/);
+
+  // Ask the Teacher: a PDF in a started conversation, read by its student, teacher and the student's parents.
+  await asSuper();
+  const th = await one(`select id, student_id, teacher_id from teacher_threads order by created_at limit 1`);
+  const pdf = `teacher/${th.id}/${th.teacher_id}/rubric.pdf`;
+  await asSuper();
+  await db.exec(`select set_config('request.jwt.claim.sub', '${th.teacher_id}', false),
+    set_config('request.jwt.claims', json_build_object('sub', '${th.teacher_id}', 'aal', 'aal1')::text, false); set role authenticated;`);
+  await db.exec(put(th.teacher_id, pdf));
+  await one(`select teacher_send('${th.student_id}', '${th.teacher_id}', 'Here is the rubric', ${file('pdf', pdf, ', "name": "Rubric.pdf"')})`);
+  const conv = (await one(`select teacher_thread('${th.id}') as t`)).t;
+  assert.deepEqual(conv.messages.at(-1).files, [{ kind: 'pdf', path: pdf, name: 'Rubric.pdf' }]);
+  await as('u-p07');
+  assert.equal((await rows(`select 1 from storage.objects where bucket_id = 'chat-files' and name = '${pdf}'`)).length, 0);
+
+  // Group Chat: lift the volleyball group's quiet hours so this passes at any hour.
+  const vb = id('g-vb');
+  await asSuper();
+  const settings = (await one(`select settings from groups where id = ${vb}`)).settings;
+  await db.query(`update groups set settings = settings - 'quietHours' where id = ${vb}`);
+
+  // A photo on its own is a post (the group lets members attach files); its notification says it's a photo.
+  const team = `group/${vbId}/${s05}/team.jpg`;
+  await as('u-s05');
+  await db.exec(put(s05, team));
+  const pic = await one(`select id, kind, body, attachments, files from create_post(${vb}, 'message', '', p_files => ${file('image', team)})`);
+  assert.deepEqual([pic.kind, pic.body, pic.attachments, pic.files[0].path], ['message', '', [], team], 'older apps read attachments');
+  await asSuper();
+  assert.match((await one(`select body from notifications where post_id = '${pic.id}' and audience = 'group'`)).body, /: 📷 Photo$/);
+  assert.equal(await sees('u-s07', team), true);
+  assert.equal(await sees('u-p01', team), false, 'not in the group');
+  // An anonymous question carries no files: a file's path names who uploaded it.
+  await asSuper();
+  await db.query(`update groups set settings = settings || '{"allowAnonymousQuestions": true}' where id = ${vb}`);
+  await as('u-s05');
+  await rejects(`select create_post(${vb}, 'question', 'Whose jacket?', 'Jacket', true, p_files => ${file('image', team)})`, /anonymous question/);
+  await asSuper();
+  await db.query(`update groups set settings = settings - 'quietHours' || '{"allowAnonymousQuestions": false}' where id = ${vb}`);
+
+  // An event: named, on a day that hasn't passed, ending after it starts.
+  await as('u-s05');
+  const ev = (day: string, more = '') => `jsonb_build_object('startsOn', ${day}${more})`;
+  await rejects(`select create_post(${vb}, 'message', '', p_event => ${ev('app.school_today() + 3')})`, /Give the event a name/);
+  await rejects(`select create_post(${vb}, 'message', '', 'Team dinner', p_event => ${ev('app.school_today() - 1')})`, /hasn't passed/);
+  await rejects(`select create_post(${vb}, 'message', '', 'Team dinner', p_event => ${ev('app.school_today() + 3', `, 'startTime', '20:00', 'endTime', '18:00'`)})`,
+    /ends after it starts/);
+  const dinner = (await one(`select id, kind, title from create_post(${vb}, 'message', 'Bring a side', 'Team dinner',
+    p_event => ${ev('app.school_today() + 3', `, 'startTime', '18:00', 'endTime', '20:00', 'location', 'The Lanes'' house'`)})`));
+  assert.deepEqual([dinner.kind, dinner.title], ['message', 'Team dinner'], 'a message with a heading in apps from before');
+  await asSuper();
+  assert.match((await one(`select body from notifications where post_id = '${dinner.id}' and audience = 'group'`)).body, /: Team dinner$/);
+
+  // Going / Maybe / Can't go: one answer each, changed or taken back.
+  await as('u-s05');
+  await rejects(`select event_rsvp('${dinner.id}', 'sure')`, /Going, Maybe or Can't go/);
+  await one(`select event_rsvp('${dinner.id}', 'maybe')`);
+  await one(`select event_rsvp('${dinner.id}', 'going')`);
+  await as('u-s07');
+  await one(`select event_rsvp('${dinner.id}', 'no')`);
+  await as('u-vbcoach');
+  await one(`select event_rsvp('${dinner.id}', 'maybe')`);
+  await one(`select event_rsvp('${dinner.id}', null)`);
+  await as('u-s05');
+  const extras = (await one(`select post_extras(array['${dinner.id}', '${pic.id}']::uuid[]) as x`)).x;
+  assert.deepEqual(Object.keys(extras), [dinner.id], 'only events and lists have extras');
+  assert.deepEqual(extras[dinner.id].event, { startsOn: extras[dinner.id].event.startsOn, startTime: '18:00', endTime: '20:00',
+    location: "The Lanes' house", going: 1, maybe: 0, no: 1, goingNames: [(await one(`select app.short_name('${s05}') as n`)).n], mine: 'going' });
+  // Someone outside the group sees nothing of it and can't answer.
+  await as('u-p01');
+  assert.deepEqual((await one(`select post_extras(array['${dinner.id}']::uuid[]) as x`)).x, {});
+  await rejects(`select event_rsvp('${dinner.id}', 'going')`, /Event not found/);
+  // Where only moderators make polls, members don't make events or lists either.
+  await asSuper();
+  const eng = (await one(`select settings from groups where id = ${id('g-eng-p3')}`)).settings;
+  await db.query(`update groups set settings = settings - 'quietHours' || '{"slowModeSeconds": 0}' where id = ${id('g-eng-p3')}`);
+  await as('u-s01');
+  await rejects(`select create_post(${id('g-eng-p3')}, 'message', '', 'Study night', p_event => ${ev('app.school_today() + 3')})`, /Only moderators/);
+  await asSuper();
+  await db.query(`update groups set settings = $1 where id = ${id('g-eng-p3')}`, [eng]);
+
+  // A sign-up list: lines people take while there's a spot.
+  await as('u-s05');
+  await rejects(`select create_post(${vb}, 'message', '', 'Snacks', p_slots => '[]'::jsonb)`, /at least one thing/);
+  await rejects(`select create_post(${vb}, 'message', '', 'Snacks', p_slots => '[{"label": "Water"}, {"label": " "}]'::jsonb)`, /Fill in each line/);
+  const list = await one(`select id, kind from create_post(${vb}, 'message', 'For Saturday', 'Tournament snacks',
+    p_slots => '[{"label": "Water", "spots": 2}, {"label": "Oranges"}]'::jsonb)`);
+  assert.equal(list.kind, 'message');
+  const slots = async () => (await one(`select post_extras(array['${list.id}']::uuid[]) as x`)).x[list.id].slots as any[];
+  const [water, oranges] = (await slots()).map((x) => x.id as string);
+  await one(`select signup_claim('${oranges}')`);
+  await one(`select signup_claim('${oranges}')`); // taking it twice is still one spot
+  await one(`select signup_claim('${water}')`);
+  await as('u-s07');
+  await rejects(`select signup_claim('${oranges}')`, /took the last spot/);
+  await one(`select signup_claim('${water}')`);
+  await as('u-vbcoach');
+  await rejects(`select signup_claim('${water}')`, /took the last spot/);
+  assert.deepEqual((await slots()).map((x) => [x.label, x.spots, x.people.map((p: any) => p.id)]),
+    [['Water', 2, [s05, s07]], ['Oranges', 1, [s05]]]);
+  // Someone else can't take a person off; the list's author and moderators can, and anyone gives their own back.
+  await as('u-s03');
+  await rejects(`select signup_unclaim('${oranges}', '${s05}')`, /Only the person who made the list/);
+  await as('u-s07');
+  await one(`select signup_unclaim('${water}')`);
+  await as('u-vbcoach');
+  await one(`select signup_unclaim('${oranges}', '${s05}')`);
+  assert.deepEqual((await slots()).map((x) => x.people.length), [1, 0]);
+
+  // A list for a day that hasn't passed; once its day is over nobody takes a line.
+  await as('u-s05');
+  await rejects(`select create_post(${vb}, 'message', '', 'Ice', p_slots => '[{"label": "Ice"}]'::jsonb, p_list_day => app.school_today() - 1)`,
+    /hasn't passed/);
+  const party = await one(`select id from create_post(${vb}, 'message', '', 'End of season party',
+    p_slots => '[{"label": "Pizza", "spots": 3}]'::jsonb, p_list_day => app.school_today() + 5)`);
+  const day = async (n: number) => (await one(`select (app.school_today() + ${n})::text as d`)).d as string;
+  const partyList = (await one(`select post_extras(array['${party.id}']::uuid[]) as x`)).x[party.id];
+  assert.equal(partyList.listDay, await day(5));
+  const pizza = partyList.slots[0].id as string;
+  await one(`select signup_claim('${pizza}')`);
+
+  // The Planner (my_chat_plans): your own Going and Maybe answers and the lines you took, by day; a list with no day
+  // is there for 30 days after it was posted. Can't go isn't a plan, and nobody sees anyone else's.
+  const plans = async (from = 0, to = 13) => ((await one(`select my_chat_plans(app.school_today() + ${from}, app.school_today() + ${to}) as x`))
+    .x as any[]).map((x) => [x.kind, x.title, x.label ?? x.answer, x.day ?? null, x.group]);
+  const vbName = (await one(`select name from groups where id = ${vb}`)).name;
+  assert.deepEqual(await plans(), [
+    ['line', 'Tournament snacks', 'Water', null, vbName],
+    ['event', 'Team dinner', 'going', await day(3), vbName],
+    ['line', 'End of season party', 'Pizza', await day(5), vbName],
+  ]);
+  assert.deepEqual((await plans(4, 13)).map((x) => x[2]), ['Water', 'Pizza'], 'only the days asked for');
+  await as('u-s07');
+  assert.deepEqual(await plans(), [], "can't go, and the water given back");
+  await as('u-vbcoach');
+  await one(`select event_rsvp('${dinner.id}', 'maybe')`);
+  assert.deepEqual(await plans(), [['event', 'Team dinner', 'maybe', await day(3), vbName]]);
+  await as('u-p01');
+  assert.deepEqual(await plans(), [], 'not in the group');
+  await asSuper();
+  await db.query(`update posts set created_at = now() - interval '31 days' where id = '${list.id}'`);
+  await db.query(`update signup_lists set for_day = app.school_today() - 1 where post_id = '${party.id}'`);
+  await as('u-s05');
+  assert.deepEqual((await plans(-1, 13)).map((x) => x[2]), ['Pizza', 'going'], 'a list with no day leaves after 30 days');
+  await as('u-s07');
+  await rejects(`select signup_claim('${pizza}')`, /day has passed/);
+  void coach;
+
+  await asSuper();
+  await db.query(`update groups set settings = $1 where id = ${vb}`, [settings]);
+});
 
 test('notifications: everything the app sends reaches a bell and a phone, and opens what it\'s about', async () => {
   await asSuper();

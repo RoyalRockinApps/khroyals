@@ -2,6 +2,7 @@ import { subscribeChanges } from './realtime';
 /** volunteer: internal API implementation. Screens import the connect facade. */
 import type { BusyLimits, InvitePerson, Opportunity, Signup, VolunteerAttendance, VolunteerDay, VolunteerEvent, VolunteerInvite, VolunteerMessage, VolunteerScan, VolunteerStat } from './types';
 import { live, rpc, run, sb } from './client';
+import type { Json } from './database.types';
 import { current } from './session';
 import { removeStoredPhoto, signedPhotoUrls, uploadJpeg } from './storage';
 import { schoolToday } from '../calendar/past';
@@ -163,7 +164,10 @@ export async function volunteerWithdraw(id: string) { await rpc('volunteer_withd
 /** The leader deletes it; the reason goes to every volunteer (none is needed before anyone has said yes). */
 export async function volunteerDelete(id: string, reason: string) { await rpc('volunteer_delete', { p_opportunity: id, p_reason: reason }); }
 
-export async function volunteerSend(id: string, body: string) { await rpc('volunteer_send', { p_opportunity: id, p_body: body }); }
+/** Sends a message, with files already uploaded to the chat (`files`, from sendWithFiles). */
+export async function volunteerSend(id: string, body: string, files?: Json) {
+  await rpc('volunteer_send', files ? { p_opportunity: id, p_body: body, p_files: files } : { p_opportunity: id, p_body: body });
+}
 
 /**
  * Scan a check-in code (the QR's text, or the short code under it): checks you in to what you said yes to that's open

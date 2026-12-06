@@ -4,8 +4,8 @@ import { router, useFocusEffect, useNavigation, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
   canVolunteer, carlineConfig, checkAssignment, childAssignments, isFamily, isSchoolStaff, isSubstitute, listAssignments, listSports, listVolunteer,
-  listAlbums, listDressDays, live, me, myCalendar, myChildren, myForms, myPickupChildren, mySportSchedule, onAuthChange, session, sportRegistrations, staffToday, subscribeAssignments,
-  type Assignment, type DressDay, type GalleryAlbum, type Person,
+  listAlbums, listDressDays, live, me, myCalendar, myChatPlans, myChildren, myForms, myPickupChildren, mySportSchedule, onAuthChange, session, sportRegistrations, staffToday, subscribeAssignments,
+  type Assignment, type ChatPlan, type DressDay, type GalleryAlbum, type Person,
 } from '../../src/api/connect';
 import { getCalendar, getNews } from '../../src/api/mockApi';
 import { schoolToday } from '../../src/calendar/past';
@@ -31,7 +31,7 @@ import { dateRange } from '../../src/site/calendar';
  * the next two weeks one day at a time
  * (swipe, or tap a day in the strip; it opens on today): the uniform, assignments, a
  * card for each of a parent's children, and the day's events, activities, volunteer
- * sign-ups and car line hours. Teachers and staff (on the Staff view) and substitutes first get Checking in at school
+ * sign-ups, plans from group chats (events said Going or Maybe to, lines taken on sign-up lists) and car line hours. Teachers and staff (on the Staff view) and substitutes first get Checking in at school
  * (src/onsite/CheckInCard.tsx), then Needs you today: what's
  * waiting on them across the apps (staff_today), each opening its screen. Then the school's newsletter (Royal News: a button
  * in its masthead's script, and an A/B test, src/news/RoyalNewsCard.tsx, counted as seen once it scrolls into view), the
@@ -48,14 +48,15 @@ export default function Home() {
   const { data } = useLoad(async () => ({ news: await getNews(), cal: await getCalendar() }));
   const { info, toggle } = useInfoData(person, today);
   const dress = useDressDays(today);
+  const chatPlans = useChatPlans(person, today);
   const photos = useLatestPhotos(person);
   const needs = useNeedsYou(person);
   const staffView = useStaffView(person);
   const news = useSeenOnScroll();
   const events = data?.cal.events;
   const plans = useMemo(() => events
-    ? twoWeeks(today).map((d) => planDay(d, today, events, info, person?.schoolRole === 'student' ? [person.grade] : [], dress))
-    : [], [events, today, info, person, dress]);
+    ? twoWeeks(today).map((d) => planDay(d, today, events, { ...info, chatPlans }, person?.schoolRole === 'student' ? [person.grade] : [], dress))
+    : [], [events, today, info, chatPlans, person, dress]);
 
   // Opens on today: again at midnight (a day picked yesterday doesn't count) and whenever
   // the app comes back to the front.
@@ -228,6 +229,19 @@ function useLatestPhotos(person: Person | null) {
     if (ok) listAlbums({ limit: 30 }).then((list) => setAlbums(list.filter((a) => a.count > 0).slice(0, 6))).catch(() => {}); else setAlbums([]);
   }, [ok]));
   return albums;
+}
+
+/**
+ * What the person said Going or Maybe to, and the lines they took, in their groups' chats over the two weeks the Planner
+ * shows (lists with no day too); again whenever it comes into view. Loaded on its own, so the demo has them too.
+ */
+function useChatPlans(person: Person | null, today: string) {
+  const [plans, setPlans] = useState<ChatPlan[]>([]);
+  const ok = !!person && !person.pending;
+  useFocusEffect(useCallback(() => {
+    if (ok) myChatPlans(today, addDays(today, 13)).then(setPlans).catch(() => {}); else setPlans([]);
+  }, [ok, today]));
+  return plans;
 }
 
 /** Dress-up days (Spirit Week) in the two weeks the Planner shows; again whenever it comes into view. */

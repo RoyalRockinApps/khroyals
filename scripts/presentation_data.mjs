@@ -907,7 +907,8 @@ export function buildSql({ day, today = day, me, children, student = null, volle
     here('moore') && [kid('moore'), null, 'Bee stings'],
     here('thompson') && [kid('thompson'), `${Number(day.slice(0, 4)) - Math.max(younger.grade, 0) - 6}${day.slice(4)}`, ''],
   ].filter(Boolean);
-  // A Connect group for room parents: an announcement, a question with an answer, a poll and reactions.
+  // A Connect group for room parents: an announcement, a question with an answer, a poll, an event with answers, a
+  // sign-up list with lines taken, and reactions. The test parent hasn't answered the event or taken a line.
   const GROUP = uid('group:room-parents');
   const groupSettings = { mode: 'forum', visibility: 'private', joinPolicy: 'invite', permissions: { viewContent: 'members', post: 'members',
     comment: 'members', react: 'members', askQuestion: 'members', answerQuestion: 'members', attachFiles: 'members', createPolls: 'moderators',
@@ -920,7 +921,13 @@ export function buildSql({ day, today = day, me, children, student = null, volle
     ['party', 'garcia', 'announcement', 'Class party sign-ups are open', 'Thank you for helping with this year’s class parties! Sign up for your child’s class party in the Volunteer app by Friday.', true, at(sd(-3), '09:00')],
     ['jacket', 'rivera', 'question', 'Lost navy jacket', 'Has anyone seen a navy KHPS jacket, youth M? Mason’s name is on the tag.', false, at(sd(-1), '16:30')],
     ['christmas', 'taylor', 'poll', 'Which day works best for our class Christmas party?', '', false, at(sd(-2), '14:00')],
+    ['coffee', 'garcia', 'thread', 'Room parent coffee', 'Meet the other room parents and plan the spring parties. Coffee and muffins are on us.', false, at(sd(-1), '08:15')],
+    ['treats', 'taylor', 'thread', 'Christmas party: who’s bringing what?', 'Thank you for helping! Take a line, and send it in with your child that morning.', false, at(sd(-1), '12:30')],
   ];
+  const coffee = [POST('coffee'), sd(4), '08:00', '09:00', 'The library'];
+  const coffeeAnswers = [['rivera', 'going'], ['patel', 'going'], ['kim', 'maybe'], ['chen', 'no']];
+  const signup = [['cupcakes', 'Cupcakes (two dozen)', 2, ['patel', 'moore']], ['juice', 'Juice boxes', 1, ['kim']],
+    ['plates', 'Napkins and plates', 1, []], ['fruit', 'Fruit tray', 1, []], ['crafts', 'Ornament craft kits', 2, ['johnson']]];
   const comments = [['answer', 'jacket', 'patel', 'Check the lost and found by the gym doors. There were three navy jackets there this morning.', true, at(sd(-1), '17:05')],
     ['thanks', 'jacket', 'rivera', 'Found it. Thank you!', false, at(sd(-1), '18:20')]];
   const pollOptions = ['Wednesday, December 16', 'Thursday, December 17', 'Friday, December 18'];
@@ -1065,6 +1072,13 @@ export function buildSql({ day, today = day, me, children, student = null, volle
     insert('poll_options', ['id', 'post_id', 'label', 'position'], pollOptions.map((label, i) => [uid(`poll:${i}`), POST('christmas'), label, i])),
     insert('poll_votes', ['option_id', 'post_id', 'user_id'], votes.map(([k, i]) => [uid(`poll:${i}`), POST('christmas'), person(k)])),
     insert('reactions', ['post_id', 'user_id', 'emoji'], reactions.map(([post, k, emoji]) => [POST(post), person(k), emoji])),
+    insert('post_events', ['post_id', 'starts_on', 'start_time', 'end_time', 'location'], [coffee]),
+    insert('post_event_rsvps', ['post_id', 'user_id', 'answer'], coffeeAnswers.map(([k, answer]) => [POST('coffee'), person(k), answer])),
+    insert('signup_slots', ['id', 'post_id', 'label', 'spots', 'position'],
+      signup.map(([k, label, spots], i) => [uid(`slot:${k}`), POST('treats'), label, spots, i])),
+    insert('signup_claims', ['slot_id', 'user_id'], signup.flatMap(([k, , , who]) => who.map((w) => [uid(`slot:${k}`), person(w)]))),
+    // The party's day, so the lines people take show on their Planner.
+    insert('signup_lists', ['post_id', 'for_day'], [[POST('treats'), sd(8)]]),
     insert('announcements', ['id', 'created_by', 'title', 'body', 'audience', 'audience_label', 'link', 'push', 'send_at', 'sent_at', 'reach', 'created_at'],
       announcements.map((a) => [uid(`announcement:${a.key}`), staff('garcia'), a.title, a.body, { json: { kind: 'everyone' } }, 'Everyone', a.link, true,
         at(sd(a.d), '07:30'), at(sd(a.d), '07:30'), a.reach, at(sd(a.d), '07:20')])),

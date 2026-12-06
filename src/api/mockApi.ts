@@ -20,7 +20,7 @@ import postsDb from '../../mock-db/comms/posts.json';
 import commentsDb from '../../mock-db/comms/comments.json';
 import auditDb from '../../mock-db/comms/audit-log.json';
 
-import type { Comment, Group, GroupSettings, Membership, Post, User } from '../comms/types';
+import type { ChatPlan, Comment, Group, GroupSettings, Membership, Post, RsvpAnswer, User } from '../comms/types';
 import type { Article, CalendarEvent, NavItem, SitePage } from '../site/types';
 import { can, canComment, canEditSettings, canModerate, type Context } from '../comms/permissions';
 import { muteUntil } from '../comms/mute';
@@ -106,20 +106,87 @@ export const commentCounts = (postIds: string[]) => {
   return delay(counts);
 };
 
-export function createPost(groupId: string, input: Pick<Post, 'kind' | 'body' | 'title'> & { anonymous?: boolean; pollOptions?: string[] }) {
+export function createPost(groupId: string, input: Pick<Post, 'kind' | 'body' | 'title'> & {
+  anonymous?: boolean; pollOptions?: string[];
+  event?: { startsOn: string; startTime?: string; endTime?: string; location?: string }; slots?: { label: string; spots: number }[];
+  listDay?: string;
+}) {
   const c = ctx(groupId);
   const d = input.kind === 'question' ? can(c, 'askQuestion') : can(c, 'post');
   if (!d.allowed) return Promise.reject(new Error(d.reason));
-  if (input.pollOptions && !can(c, 'createPolls').allowed) return Promise.reject(new Error(can(c, 'createPolls').reason));
+  if ((input.pollOptions || input.event || input.slots) && !can(c, 'createPolls').allowed) return Promise.reject(new Error(can(c, 'createPolls').reason));
   const id = `p-${Date.now()}`;
   const post: Post = {
     id, groupId, authorId: input.anonymous && c.group.settings.allowAnonymousQuestions ? null : currentUserId,
     kind: input.pollOptions ? 'poll' : input.kind, title: input.title, body: input.body, attachments: [], status: d.needsApproval ? 'pending' : 'published',
     pinned: false, commentsLocked: false, score: 0, reactions: {}, createdAt: new Date().toISOString(),
     poll: input.pollOptions ? { question: input.title ?? '', options: input.pollOptions.map((label, i) => ({ id: `${id}-o${i}`, label, votes: [] })) } : undefined,
+    event: input.event ? { ...input.event, going: 0, maybe: 0, no: 0, goingNames: [] } : undefined,
+    slots: input.slots?.map((s, i) => ({ id: `${id}-s${i}`, label: s.label, spots: s.spots, people: [] })),
+    listDay: input.slots ? input.listDay : undefined,
   };
   db.posts.push(post);
   return delay(post);
+}
+
+// The demo's answers to events, by post and person.
+const demoRsvps = new Map<string, Map<string, RsvpAnswer>>();
+const shortName = (id: string) => { const u = db.users.find((x) => x.id === id); return u ? `${u.firstName} ${u.lastName.slice(0, 1)}.` : 'Someone'; };
+
+/** The demo's event_rsvp. */
+export function eventRsvp(postId: string, answer: RsvpAnswer | null) {
+  const post = db.posts.find((p) => p.id === postId);
+  if (!post?.event) return Promise.reject(new Error('Event not found.'));
+  const answers = demoRsvps.get(postId) ?? new Map<string, RsvpAnswer>();
+  demoRsvps.set(postId, answers);
+  if (answer) answers.set(currentUserId, answer); else answers.delete(currentUserId);
+  const all = [...answers.entries()];
+  post.event = { ...post.event, going: all.filter(([, a]) => a === 'going').length, maybe: all.filter(([, a]) => a === 'maybe').length,
+    no: all.filter(([, a]) => a === 'no').length, goingNames: all.filter(([, a]) => a === 'going').map(([u]) => shortName(u)),
+    mine: answers.get(currentUserId) };
+  return delay(undefined);
+}
+
+const slotOf = (slotId: string) => db.posts.flatMap((p) => p.slots ?? []).find((s) => s.id === slotId);
+
+/** The demo's signup_claim. */
+export function signupClaim(slotId: string) {
+  const slot = slotOf(slotId);
+  if (!slot) return Promise.reject(new Error('That line isn’t on the list anymore.'));
+  if (slot.people.some((p) => p.id === currentUserId)) return delay(undefined);
+  const day = db.posts.find((p) => p.slots?.includes(slot))?.listDay;
+  if (day && day < new Date().toISOString().slice(0, 10)) return Promise.reject(new Error('This list’s day has passed.'));
+  if (slot.people.length >= slot.spots) return Promise.reject(new Error('Somebody just took the last spot.'));
+  slot.people = [...slot.people, { id: currentUserId, name: shortName(currentUserId) }];
+  return delay(undefined);
+}
+
+/** The demo's my_chat_plans: the events said Going or Maybe to, and the lines taken, in the groups the demo person is in. */
+export function myChatPlans(from: string, to: string): Promise<ChatPlan[]> {
+  const month = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const plans: ChatPlan[] = [];
+  for (const p of db.posts) {
+    const group = db.groups.find((g) => g.id === p.groupId);
+    if (!group || p.status !== 'published' || !db.memberships.some((m) => m.groupId === p.groupId && m.userId === currentUserId)) continue;
+    const base = { postId: p.id, groupId: group.id, group: group.name, title: p.title };
+    const mine = p.event?.mine;
+    if (p.event && (mine === 'going' || mine === 'maybe') && p.event.startsOn >= from && p.event.startsOn <= to) {
+      plans.push({ ...base, kind: 'event', key: `e:${p.id}`, day: p.event.startsOn, startTime: p.event.startTime, endTime: p.event.endTime,
+        location: p.event.location, answer: mine });
+    }
+    const inRange = p.listDay ? p.listDay >= from && p.listDay <= to : p.createdAt > month;
+    for (const sl of inRange ? p.slots ?? [] : []) {
+      if (sl.people.some((x) => x.id === currentUserId)) plans.push({ ...base, kind: 'line', key: `l:${sl.id}`, day: p.listDay, label: sl.label });
+    }
+  }
+  return delay(plans.sort((a, b) => (a.day ?? '').localeCompare(b.day ?? '') || (a.startTime ?? '').localeCompare(b.startTime ?? '')));
+}
+
+/** The demo's signup_unclaim. */
+export function signupUnclaim(slotId: string, userId?: string) {
+  const slot = slotOf(slotId);
+  if (slot) slot.people = slot.people.filter((p) => p.id !== (userId ?? currentUserId));
+  return delay(undefined);
 }
 
 /** The demo's group_mute: keep a group's notifications off your phone for a while (src/comms/mute.ts). */

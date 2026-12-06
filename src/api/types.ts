@@ -5,6 +5,7 @@ import type { Group, GroupRole, Post, SchoolRole, User } from '../comms/types';
 import type { VehicleColor, VehicleKind } from '../carline/vehicles';
 import type { Category, EventKind } from '../sports/categories';
 import type { AlertKind } from '../alerts/kinds';
+import type { ChatFile } from '../chat/files';
 
 export type Abilities = {
   post: Decision; askQuestion: Decision; comment: Decision; react: Decision;
@@ -115,7 +116,7 @@ export type SportBulletin = {
   id: string; sportId: string; authorId: string; title: string; body: string; pinned: boolean; createdAt: string; updatedAt: string;
 };
 /** A message in an activity's parent chat (the team's parents and its coaches or directors). */
-export type SportChatMessage = { id: string; sportId: string; authorId: string; body: string; createdAt: string };
+export type SportChatMessage = { id: string; sportId: string; authorId: string; body: string; files?: ChatFile[]; createdAt: string };
 /** A student on an activity's team, for its roster: grade, photo, the seasons they're in and their parents' names. */
 export type TeamMember = {
   studentId: string; firstName: string; lastName: string; grade: number | null; avatar: string; seasons: string[]; parents: string[];
@@ -188,7 +189,7 @@ export type InvitePerson = { id: string; name: string; schoolRole: string; invit
 /** Someone who said yes, or (for item requests) pledged `quantity`. */
 export type Signup = { opportunityId: string; userId: string; createdAt: string; quantity: number | null };
 
-export type VolunteerMessage = { id: string; opportunityId: string; authorId: string | null; body: string; createdAt: string };
+export type VolunteerMessage = { id: string; opportunityId: string; authorId: string | null; body: string; files?: ChatFile[]; createdAt: string };
 
 /** A volunteer's day on an opportunity: here (checked in), done (checked out, with minutes if known) or a no-show. */
 export type VolunteerAttendance = {
@@ -443,7 +444,7 @@ export type TeacherConversation = {
 
 export type ClassStudent = { studentId: string; studentName: string; grade: number | null; classes: string };
 
-export type TeacherMessage = { id: string; authorId: string | null; body: string; createdAt: string };
+export type TeacherMessage = { id: string; authorId: string | null; body: string; files?: ChatFile[]; createdAt: string };
 
 export type TeacherThread = {
   id: string; studentId: string; teacherId: string; studentName: string; teacherName: string;
@@ -616,7 +617,7 @@ export type Board = {
 /** Pinned to a board: a note (its words, on colored paper) or a photo of student work (with a caption). */
 export type BoardItem = { id: string; boardId: string; kind: 'note' | 'photo'; body: string; color: string; image: string | null; photo: string; position: number; createdAt: string };
 export type BoardPost = { id: string; boardId: string; authorId: string | null; title: string; body: string; pinned: boolean; createdAt: string; updatedAt: string };
-export type BoardChatMessage = { id: string; boardId: string; authorId: string; body: string; createdAt: string };
+export type BoardChatMessage = { id: string; boardId: string; authorId: string; body: string; files?: ChatFile[]; createdAt: string };
 
 /**
  * Who an announcement goes to (the Announcements app; announcement_send checks it): everyone, roles, grades or academies

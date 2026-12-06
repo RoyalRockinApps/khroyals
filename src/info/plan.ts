@@ -2,11 +2,12 @@
  * One day on the Planner tab, from what's loaded once for the two weeks: whether there's
  * school, the uniform, the student's (or teacher's) assignments, a card for each of a
  * parent's children (their class assignments, activities and forms to sign), and the day's other
- * things (school events, activities, volunteer sign-ups, car line hours). No app
- * imports, so tests run it.
+ * things (school events, activities, volunteer sign-ups, what they said Going or Maybe to and the
+ * lines they took in group chats, car line hours). No app imports, so tests run it.
  */
 import type { Ionicons } from '@expo/vector-icons';
 import type { Assignment, ChildAssignment, MyCalendarItem, Opportunity, Signup, Sport, SportEvent, SportRegistration, SportSeason } from '../api/types';
+import type { ChatPlan } from '../comms/types';
 import { clock, hoursLabel } from '../carline/time';
 import { itemTime } from '../myCalendar/when';
 import { assignmentsOn, dayLabel, dayOf, eventsToday, noSchool, uniformFor, type DressTheme, type Uniform } from './today';
@@ -36,6 +37,8 @@ export type InfoData = {
   carline: { start: string; end: string; openNow: boolean } | null;
   /** A teacher's or staff member's own calendar (My calendar). */
   myCalendar?: MyCalendarItem[];
+  /** Events said Going or Maybe to, and lines taken on sign-up lists, in group chats (my_chat_plans). */
+  chatPlans?: ChatPlan[];
 };
 
 export const NO_DATA: InfoData = {
@@ -110,6 +113,18 @@ export function planDay(day: string, today: string, calendar: CalendarDay[], d: 
     items.push({
       key: `vol-${o.id}`, icon: 'hand-left-outline', tone: 'green', title: o.title, href: `/volunteer/${o.id}`,
       detail: o.kind === 'items' ? `Bring ${sgn.quantity ?? ''} ${o.item ?? 'items'}`.replace(/\s+/g, ' ') : ['You signed up', when, o.location].filter(Boolean).join(' · '),
+    });
+  }
+  // Group chats: an event or a list's line on its day; a line on a list with no day on today.
+  for (const c of d.chatPlans ?? []) {
+    if (c.day ? c.day !== day : day !== today) continue;
+    items.push(c.kind === 'event' ? {
+      key: `chat-${c.key}`, icon: 'chatbubbles-outline', tone: 'accent', title: c.title ?? 'Event', href: `/group/${c.groupId}`,
+      detail: [c.answer === 'maybe' ? 'Maybe' : 'Going', c.startTime && itemTime(c.startTime, c.endTime ?? null), c.location, c.group]
+        .filter(Boolean).join(' · '),
+    } : {
+      key: `chat-${c.key}`, icon: 'list-outline', tone: 'green', title: c.label ?? 'Sign-up list', href: `/group/${c.groupId}`,
+      detail: ['You signed up', c.title, c.group].filter(Boolean).join(' · '),
     });
   }
   const busy = items.length > 0 || kids.some((k) => k.rows.length > 0) || !!assignments?.due.length || !!assignments?.overdue.length;

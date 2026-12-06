@@ -3,6 +3,7 @@ import { familyThreadSchema, teacherThreadSchema, teacherSendSchema } from './sc
 /** teachers: internal API implementation. Screens import the connect facade. */
 import type { ClassStudent, FamilyContact, FamilyConversation, FamilyThread, TeacherContact, TeacherConversation, TeacherThread } from './types';
 import { live, rpc, sb } from './client';
+import type { Json } from './database.types';
 import { current } from './session';
 
 export async function myTeachers(): Promise<TeacherContact[]> {
@@ -37,8 +38,9 @@ export async function teacherThreadFor(studentId: string, teacherId: string): Pr
 }
 
 /** Write to the other side (it starts the conversation the first time); returns the conversation's id. */
-export async function teacherSend(studentId: string, teacherId: string, body: string): Promise<string> {
-  return teacherSendSchema.parse(await rpc('teacher_send', { p_student: studentId, p_teacher: teacherId, p_body: body })).thread_id;
+export async function teacherSend(studentId: string, teacherId: string, body: string, files?: Json): Promise<string> {
+  const args = { p_student: studentId, p_teacher: teacherId, p_body: body };
+  return teacherSendSchema.parse(await rpc('teacher_send', files ? { ...args, p_files: files } : args)).thread_id;
 }
 
 export async function teacherThreadRead(id: string) { await rpc('teacher_thread_read', { p_thread: id }); }
@@ -75,8 +77,9 @@ export async function familyThreadFor(studentId: string, teacherId: string): Pro
 }
 
 /** A parent or the teacher writes (it starts the conversation the first time); returns the conversation's id. */
-export async function familySend(studentId: string, teacherId: string, body: string): Promise<string> {
-  return (await rpc('family_send', { p_student: studentId, p_teacher: teacherId, p_body: body })) as string;
+export async function familySend(studentId: string, teacherId: string, body: string, files?: Json): Promise<string> {
+  const args = { p_student: studentId, p_teacher: teacherId, p_body: body };
+  return (await rpc('family_send', files ? { ...args, p_files: files } : args)) as string;
 }
 
 export async function familyThreadRead(id: string) { await rpc('family_thread_read', { p_thread: id }); }

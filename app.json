@@ -34,15 +34,15 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "{appName} lets you choose photos for your profile, your children, activities, school photo albums and Marketplace items.",
-          "cameraPermission": "{appName} uses the camera to take a photo for your profile, your children, an activity or a Marketplace item, to scan event tickets at the door, and to scan volunteer check-in codes.",
+          "photosPermission": "{appName} lets you choose photos and videos to send in chats, and photos for your profile, your children, activities, school photo albums and Marketplace items.",
+          "cameraPermission": "{appName} uses the camera to take a photo to send in a chat or for your profile, your children, an activity or a Marketplace item, to scan event tickets at the door, and to scan volunteer check-in codes.",
           "microphonePermission": false
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "{appName} uses the camera to take a photo for your profile, your children, an activity or a Marketplace item, to scan event tickets at the door, and to scan volunteer check-in codes.",
+          "cameraPermission": "{appName} uses the camera to take a photo to send in a chat or for your profile, your children, an activity or a Marketplace item, to scan event tickets at the door, and to scan volunteer check-in codes.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
