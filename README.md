@@ -787,7 +787,8 @@ substitutes have no boards. Student work photos are in the private `boards` buck
 Groups are on the **Connect** tab (`app/(tabs)/groups.tsx`, the tab where Share used to be; Share the app is in My
 profile now): the groups someone is in, each with how many messages are new (from Messages), *+ New group* for staff,
 *More groups* to join, and, folded at the bottom, the grade chats they moderate and the groups they hid or archived. Family and Substitute accounts get a
-short note there instead. A group's new messages also show in Messages.
+short note there instead. A group's new messages also show in Messages. *Mark all read* (beside Your groups, and on
+Messages) or a group's long press marks them read without opening them (`src/comms/markRead.ts`).
 
 Every group is one primitive with a **style preset** plus fully overridable settings.
 

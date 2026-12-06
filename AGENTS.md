@@ -149,7 +149,9 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   to, not every router). The last 90 days; the last 30 count as new. Groups and questions have read marks in `chat_marks`
   too (`useMarkRead` on their screens); Ask the Teacher keeps its own. Group previews come from published posts only and
   name the post's author, never through `app.anonymous_authors`. The icon's count is conversations with something new,
-  leaving out muted ones. The + in its header starts one (`newMessageChoices`: only the ways this person can, each opening
+  leaving out muted ones. **Mark as read** without opening: Mark all read on Messages and beside the Connect tab's Your
+  groups, and a conversation's or group's long press (`src/comms/markRead.ts`, `markConversationRead`: the same marks as
+  opening it, `chat_read` or Ask the Teacher's own). The + in its header starts one (`newMessageChoices`: only the ways this person can, each opening
   the screen that starts it; none for Family accounts or substitutes). A new kind of conversation goes in
   `my_conversations`, `ConversationKind` and `conversationHref` (`tests/messages.test.ts` compares).
 - **Bulletin boards** (the Boards tab, once Connect; `app/(tabs)/connect.tsx` keeps the `/connect` route because sign-in

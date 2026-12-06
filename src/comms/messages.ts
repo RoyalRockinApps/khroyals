@@ -5,7 +5,7 @@
  * and when the Messages screen opens.
  */
 import { useEffect, useState } from 'react';
-import { myConversations, type Conversation } from '../api/connect';
+import { myConversations, type Conversation, type ConversationKind } from '../api/connect';
 import { newConversations } from './conversations';
 
 let list: Conversation[] | null = null;
@@ -42,6 +42,13 @@ export function clearMessages() {
 export function refreshMessages(delayMs = 2000) {
   if (timer) return;
   timer = setTimeout(() => { timer = null; loadMessages(); }, delayMs);
+}
+
+/** Show these conversations read straight away, while their marks are saved (src/comms/markRead.ts). */
+export function markReadNow(items: { kind: ConversationKind; id: string }[]) {
+  if (!list) return;
+  const keys = new Set(items.map((c) => `${c.kind}:${c.id}`));
+  set(list.map((c) => (keys.has(`${c.kind}:${c.id}`) ? { ...c, unread: 0 } : c)));
 }
 
 /** The list (null until it first loads). */

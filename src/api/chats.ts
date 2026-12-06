@@ -11,6 +11,7 @@ import { getUser, getGroup as mockGroup, listMyGroups as mockGroups } from './mo
 import { muteUntil } from '../comms/mute';
 import { sampleChat } from '../boards/sample';
 import { sampleTeam } from '../sports/sample';
+import { familyThreadRead, teacherThreadRead } from './teachers';
 
 export type ChatKind = 'board' | 'team' | 'volunteer';
 /** What has a read mark: the chats, a Connect group and an Ask the School question. */
@@ -58,6 +59,16 @@ export async function markChatRead(kind: ReadKind, id: string): Promise<void> {
     return;
   }
   await rpc('chat_read', { p_kind: kind, p_chat: id });
+}
+
+/**
+ * Mark one of Messages' conversations read without opening it (Mark as read), the same way opening it does: Ask the
+ * Teacher's two kinds keep their own read marks, the rest are chat_read's.
+ */
+export async function markConversationRead(kind: ConversationKind, id: string): Promise<void> {
+  if (kind === 'teacher') { if (live) await teacherThreadRead(id); return; }
+  if (kind === 'parents') { if (live) await familyThreadRead(id); return; }
+  await markChatRead(kind, id);
 }
 
 /** Keep a chat off your phone for `minutes` (null: until you turn it back on; 0: unmute). Returns when it ends. */

@@ -37,8 +37,8 @@ export function ask(title: string, message: string, yes: string, onYes: () => vo
 
 export const Loading = () => <View style={s.center}><ActivityIndicator color={C.primary} /></View>;
 
-export const Card = ({ children, style, onPress }: { children: React.ReactNode; style?: ViewStyle; onPress?: () => void }) =>
-  onPress ? <Pressable onPress={onPress} style={({ pressed }) => [s.card, style, pressed && { opacity: 0.85 }]}>{children}</Pressable>
+export const Card = ({ children, style, onPress, onLongPress }: { children: React.ReactNode; style?: ViewStyle; onPress?: () => void; onLongPress?: () => void }) =>
+  onPress ? <Pressable onPress={onPress} onLongPress={onLongPress} style={({ pressed }) => [s.card, style, pressed && { opacity: 0.85 }]}>{children}</Pressable>
           : <View style={[s.card, style]}>{children}</View>;
 
 export const H = ({ children }: { children: React.ReactNode }) => <Text style={s.h}>{children}</Text>;
