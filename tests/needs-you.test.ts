@@ -24,12 +24,14 @@ test('to-dos come first, then heads-ups, in words', () => {
   assert.deepEqual(rows.map((r) => r.tone), ['todo', 'todo', 'todo', 'info', 'info', 'info']);
   assert.equal(needsYou({ roll: 2 })[0].title, 'Take roll for 2 classes');
   assert.equal(needsYou({ subCovering: 2 })[0].title, 'A sub has 2 of your classes today');
+  assert.deepEqual(needsYou({ hallPasses: 1, roll: 1 }).map((r) => r.title), ['A student is on the way to you', 'Take roll for your class']);
+  assert.equal(needsYou({ hallPasses: 2 })[0].title, '2 students are on the way to you');
 });
 
 test('every count the database can send has a row that opens a screen', () => {
   const all: Required<StaffToday> = {
     roll: 1, subCovering: 1, absencesToday: 1, absencesToSee: 1, questionsAssigned: 1, questionsToRoute: 1, feedbackNew: 1,
-    accountsWaiting: 1, familyRequests: 1, lunchVisitors: 1, volunteerToMark: 1, parentMessages: 1,
+    accountsWaiting: 1, familyRequests: 1, lunchVisitors: 1, volunteerToMark: 1, parentMessages: 1, hallPasses: 1,
   };
   const rows = needsYou(all);
   assert.equal(rows.length, Object.keys(all).length);

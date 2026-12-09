@@ -49,6 +49,7 @@ export function notificationHref(data: Record<string, unknown> | null | undefine
   if (data.alertId) return '/alerts';
   if (data.carline) return '/carline';
   if (data.classAttendance) return `/attendance/${data.classAttendance}`;
+  if (data.hallPassId) return '/attendance/hall-pass';
   if (data.subDays) return '/sub';
   if (data.ticketOrderId) return '/tickets';
   if (data.subSchedule) return '/subs';

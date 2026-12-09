@@ -1,7 +1,7 @@
 /**
  * Sub Days, for substitutes (and teachers covering a class): while on duty, the classes they're
- * covering (tap one to take roll), the teacher's sub plans, field trip check-out and the car line
- * board; before then, only which classes and when. The server opens each class only during the
+ * covering (tap one to take roll), the teacher's sub plans, field trip check-out, the car line
+ * board and Hall Pass (sending a student checked in to the class to another teacher); before then, only which classes and when. The server opens each class only during the
  * duty window, so this checks again every minute while it's open.
  */
 import { useCallback, useState } from 'react';
@@ -65,6 +65,13 @@ export default function SubDays() {
               borderWidth: 1, borderColor: C.line }, pressed && { opacity: 0.85 }]}>
             <Ionicons name="car" size={22} color={C.primary} />
             <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: C.ink }}>Car line board</Text>
+            <Ionicons name="chevron-forward" size={18} color={C.muted} />
+          </Pressable>
+          <Pressable onPress={() => router.push('/attendance/hall-pass')} accessibilityRole="button"
+            style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, backgroundColor: '#fff',
+              borderWidth: 1, borderColor: C.line }, pressed && { opacity: 0.85 }]}>
+            <Ionicons name="walk" size={22} color={C.primary} />
+            <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: C.ink }}>Hall Pass</Text>
             <Ionicons name="chevron-forward" size={18} color={C.muted} />
           </Pressable>
         </View>

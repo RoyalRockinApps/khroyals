@@ -192,7 +192,7 @@ export type VolunteerInvite = {
  */
 export type StaffToday = Partial<Record<
   'roll' | 'subCovering' | 'absencesToday' | 'absencesToSee' | 'questionsAssigned' | 'questionsToRoute' | 'feedbackNew'
-  | 'accountsWaiting' | 'familyRequests' | 'lunchVisitors' | 'volunteerToMark' | 'parentMessages', number>>;
+  | 'accountsWaiting' | 'familyRequests' | 'lunchVisitors' | 'volunteerToMark' | 'parentMessages' | 'hallPasses', number>>;
 
 /** Someone a leader could invite, and where they stand on the opportunity. */
 export type InvitePerson = { id: string; name: string; schoolRole: string; invite: VolunteerInvite['status'] | null; signedUp: boolean };

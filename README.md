@@ -543,6 +543,23 @@ come and what to bring; the students in those classes are told. Students see the
 spots left and book a spot, or give it back, until it starts. Only the teacher sees who booked; calling one off tells
 the students booked. Parents don't see them.
 
+**Hall Pass** (Classes → *Hall Pass*, a class card's *Hall pass*, and Sub Days for a sub on duty). A teacher sends a
+student who is checked in to their class (marked present or late on today's roll), or who came to them on a hall pass,
+to another teacher or staff member (or a substitute on duty): where, about how long the walk takes and a note. The other
+person is told at once, and both see the pass with a timer that turns amber once the walk takes longer than it should;
+the person the student went to confirms they arrived, and the sender is told. The sender can call it off (the other
+person is told). One pass at a time per student; a student checked out by the office or gone home can't be sent.
+Needs you today counts the students on the way to you. Students, parents and Family accounts never see passes; the
+office (`checkin.manage`) can read them all.
+
+**Student schedules** (Classes → *Student schedules*). Where each student should be, when and with whom: their classes'
+meeting times (with the teacher and room) and times of their own the office keeps (speech, lunch, reading help). The
+office loads them from a spreadsheet saved as CSV (Student, Grade, Days, Start, End, What, Where, With; the app reads it
+on the phone and shows the rows it can't read first), and each student in the file gets exactly its rows; or adds and
+changes them one by one. Hall Pass shows where a student should be now and next, and suggests the person their schedule
+names. Staff, a substitute on duty for one of their classes, the student and their parents may read a schedule (the app
+shows it to staff so far).
+
 **Student records** (the Student app). Grades, attendance and each class's work come straight from the school's student
 information system whenever a student or parent opens them, and the app keeps none of it: only which app student is
 which student in that system, and which alerts it already sent. The school's class sections (who teaches what, and who's

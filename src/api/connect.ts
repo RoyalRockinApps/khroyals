@@ -66,6 +66,14 @@ export {
 export { lunchWindows, saveLunchWindow, deleteLunchWindow, lunchClosedDays, closeLunchDay, lunchRules, setLunchRules, lunchKids, lunchSlots, lunchAllergyNotes, bookLunchVisit, cancelLunchVisit, myLunchVisits, lunchVisitors, type LunchWindow, type LunchSlot, type LunchKid, type MyLunchVisit, type LunchVisitor } from './lunch';
 export { dailyVerseToday, dailyVerses, saveDailyVerse, deleteDailyVerse, type DailyVerse } from './dailyVerse';
 export { helpSessionsMine, saveHelpSession, cancelHelpSession, bookHelpSession, type HelpSession, type HelpSessionInput } from './helpSessions';
+export {
+  hallPassesMine, hallPassStudents, hallPassPeople, sendHallPass, hallPassArrived, cancelHallPass,
+  type HallPass, type HallPassInput, type HallPassList, type HallPassPerson, type HallPassStudent, type ScheduleSpot,
+} from './hallPass';
+export {
+  studentSchedulesList, studentSchedule, saveScheduleBlock, deleteScheduleBlock, importSchedules,
+  type ScheduleBlockInput, type ScheduleImportResult, type ScheduleImportRow, type ScheduleItem, type ScheduleStudent, type StudentSchedule,
+} from './studentSchedules';
 export { classSchedule, myNextClasses, classTimes, saveClassTime, deleteClassTime, type ClassMeeting, type NextClass } from './schedule';
 export { studentAlerts, type StudentAlerts } from './studentAlerts';
 export {

@@ -4307,6 +4307,33 @@ export type Database = {
         Returns: string
       }
       help_sessions_mine: { Args: never; Returns: Json }
+      hall_pass_send: {
+        Args: { p_minutes?: number; p_note?: string; p_place?: string; p_student: string; p_to: string }
+        Returns: string
+      }
+      hall_pass_arrived: { Args: { p_id: string }; Returns: undefined }
+      hall_pass_cancel: { Args: { p_id: string }; Returns: undefined }
+      hall_passes_mine: { Args: never; Returns: Json }
+      hall_pass_students: { Args: never; Returns: Json }
+      hall_pass_people: { Args: never; Returns: Json }
+      student_schedule_block_save: {
+        Args: {
+          p_activity: string
+          p_end: string
+          p_id: string | null
+          p_place?: string
+          p_staff?: string | null
+          p_start: string
+          p_student: string
+          p_weekdays: number[]
+          p_with?: string
+        }
+        Returns: string
+      }
+      student_schedule_block_delete: { Args: { p_id: string }; Returns: undefined }
+      student_schedule_import: { Args: { p_rows: Json }; Returns: Json }
+      student_schedule: { Args: { p_student: string }; Returns: Json }
+      student_schedules_list: { Args: never; Returns: Json }
       class_schedule: {
         Args: { p_student?: string }
         Returns: { class_name: string; end_time: string; meeting_id: string; room: string; section_id: string; start_time: string; teacher: string | null; weekdays: number[] }[]

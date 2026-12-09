@@ -277,6 +277,13 @@ test('loads, shows up for the parent, their class and the student, loads again, 
   await pinToday(DAY);
   await as(SUB);
   assert.equal(await count(`select jsonb_array_elements(my_sub_days())`), 1);
+  // Hall Pass: the day's passes the Bible teacher sent and was sent, all arrived; schedules with times of their own.
+  await as(TEACHER);
+  const passes = (await one(`select hall_passes_mine() as m`)).m.passes;
+  assert.deepEqual(passes.map((x: any) => [x.direction, x.open, !!x.arrivedAt]).sort(), [['in', false, true], ['out', false, true]]);
+  assert.equal((await one(`select count(*)::int as n from jsonb_array_elements((select student_schedules_list())) x where (x->>'blocks')::int > 0`)).n, 5);
+  const collins = (await one(`select id from profiles where first_name = 'Maya' and last_name = 'Collins'`)).id;
+  assert.ok((await one(`select student_schedule('${collins}') as s`)).s.items.some((x: any) => x.title === 'Counseling check-in' && x.with === 'Maria Garcia'));
   await pinToday(null);
 
   // Out it comes; the parent, their children, the logins and Volleyball stay.
@@ -285,7 +292,7 @@ test('loads, shows up for the parent, their class and the student, loads again, 
   assert.equal(await count(`select 1 from profiles where managed and id not in ('${OLDER}', '${YOUNGER}', '${OUTSIDER}')`), 0);
   assert.equal(await count(`select 1 from college_steps_done`), 0);
   for (const t of ['forms', 'market_listings', 'volunteer_opportunities', 'volunteer_events', 'assignments', 'rosters', 'teacher_threads', 'sport_events', 'sport_registrations',
-    'sis_students', 'section_meetings', 'help_sessions', 'class_attendance', 'folder_notes',
+    'sis_students', 'section_meetings', 'help_sessions', 'class_attendance', 'folder_notes', 'student_schedule_blocks', 'hall_passes',
     'folder_note_attachments', 'parent_notes', 'absence_reports', 'lunch_visits', 'study_decks', 'study_notes', 'daily_verses', 'college_dates', 'transcript_requests', 'sis_alerts_sent',
     'ticketed_events', 'ticket_types', 'feedback_workshops', ...rest]) {
     assert.equal(await count(`select 1 from ${t}`), 0, t);

@@ -14,6 +14,8 @@ export type NeedRow = {
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 const ROWS: { key: keyof StaffToday; icon: string; tone: NeedRow['tone']; href: string; title: (n: number) => string }[] = [
+  { key: 'hallPasses', icon: 'walk-outline', tone: 'todo', href: '/attendance/hall-pass',
+    title: (n) => `${n === 1 ? 'A student is' : `${n} students are`} on the way to you` },
   { key: 'roll', icon: 'clipboard-outline', tone: 'todo', href: '/attendance', title: (n) => `Take roll for ${n === 1 ? 'your class' : `${n} classes`}` },
   { key: 'absencesToSee', icon: 'bed-outline', tone: 'todo', href: '/forms/excused-absence', title: (n) => `${plural(n, 'absence report')} to mark seen` },
   { key: 'parentMessages', icon: 'chatbubbles-outline', tone: 'todo', href: '/teachers?show=parents',

@@ -67,7 +67,7 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   families and high schoolers with samples for every feature (classes, forms, activities and their teams and tickets,
   volunteering with invites and chat, grade records, class times, help sessions, roll, the Folder with attachments,
   turned-in work, absences, lunch visits, boards, Study, daily verses, College & Career, My calendar, check-ins and
-  check-out lists, On-Site, the car line, Feedback, Ask the School, a Connect group, announcements, dress-up days,
+  check-out lists, On-Site, student schedules and the day's hall passes, the car line, Feedback, Ask the School, a Connect group, announcements, dress-up days,
   substitutes), around the real test accounts (`--parent`, `--teacher`, `--senior`, `--sub`). Rows are written directly
   with fixed ids, so nothing is sent and a rerun replaces them (a table whose trigger notifies on insert has it switched
   off while its rows go in; the test checks nobody gets a notification); the sample classes stay through a rerun so a
@@ -289,6 +289,24 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   meets (`section_meeting_save`). Staff, its students and their parents read them (`app.sees_class_times`; never Family
   accounts): the week in the Student app (`class_schedule`, `src/schedule/ScheduleCard.tsx`) and Now / Next class on
   students' Planner (`my_next_classes`, skipping `app.no_school` days). The school's system could fill them later.
+  **Student schedules** (`student_schedule_blocks`; Classes → Student schedules, `app/attendance/schedules.tsx` and
+  `schedule.tsx`): a student's week is their sections' `section_meetings` plus blocks of their own (what, weekdays, times,
+  place, and who with: a staff member's id or a name as written). The office (`app.edits_student_schedules`: people.family or
+  checkin.manage, so `aal2`) adds and changes blocks (`student_schedule_block_save` / `_delete`) or loads a CSV
+  (`student_schedule_import`: read on the device by `src/schedule/scheduleFile.ts`, `tests/schedule-file.test.ts`; students
+  matched by name and grade, staff by email or name, `app.schedule_person`; each student in the file gets exactly its rows,
+  the rest come back in `missed`). Staff, a sub on duty for one of their classes, the student and their parents read it
+  (`app.sees_student_schedule`, `student_schedule`; never Family accounts). `app.student_where` says where they should be now
+  and next (a block before a class it overlaps).
+  **Hall Pass** (`hall_passes`; `app/attendance/hall-pass.tsx`, `new-hall-pass.tsx`): a teacher, staff member or a sub on duty
+  sends a student checked in to their class today (`app.hall_pass_sections`: sections they lead or sub for now;
+  `app.attendance_state` present or late) or one handed to them on an earlier pass (`app.hall_pass_holder`), never one
+  checked out or gone home (`app.sends_hall_pass`), to staff or a sub on duty (`app.takes_hall_pass`; `hall_pass_send`: the
+  receiver is told). One open pass per student (unique index; an earlier day's open one is closed by the next send). Only the
+  receiver confirms arrival (`hall_pass_arrived`: the sender is told); the sender or `checkin.manage` calls it off
+  (`hall_pass_cancel`: the receiver is told). Only the two of them and `checkin.manage` read a pass; never students, parents
+  or Family accounts. Timers run from `sent_at` against the server's clock (`hall_passes_mine` → `now`); students on the way
+  to someone are `hallPasses` in Needs you today.
 - **College & Career** (`college_dates`, `college_steps`, `college_steps_done`, `transcript_requests`; `app/college`, a
   `studentApp` tile with `minGrade: 9`; parents from the Student app with `?child=`; counselors from the Admin portal's
   tools in other apps): 9th–12th graders (`app.college_student`) check off each grade's steps and ask for transcripts

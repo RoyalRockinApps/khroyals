@@ -6473,6 +6473,160 @@ test('help sessions: a teacher offers extra help for their classes; their studen
   await db.exec(`delete from help_sessions`);
 });
 
+test('student schedules: the office loads where each student should be, when and with whom; staff, the student and their parents read it', async () => {
+  const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
+  const ava = await uid('u-s01'), sci = await uid('u-sci');
+  const save = (days = '1,3', start = '13:00', end = '13:30', staff = `'${sci}'`) =>
+    `select student_schedule_block_save(null, '${ava}', array[${days}], '${start}', '${end}', 'Speech', 'Room 110', ${staff}) as id`;
+  const load = (list: object[]) => `select student_schedule_import('${JSON.stringify(list).replace(/'/g, "''")}'::jsonb) as r`;
+  const week = async () => (await one(`select student_schedule('${ava}') as s`)).s;
+
+  // Only the office changes them (in a verified session: it's an admin power).
+  for (const who of ['u-eng', 'u-p01', 'u-s01']) { await as(who); await rejects(save(), /Only the office/); }
+  await as('u-admin');
+  await rejects(save(), /Only the office/);
+  await as('u-admin', true);
+  await rejects(save('1,3', '13:30', '13:00'), /ends after it starts/);
+  await rejects(save('6'), /Pick the days/);
+  await rejects(save('1', '13:00', '13:30', id('u-p01')), /someone on the staff/);
+  await one(save());
+
+  // Loading a file: a student's rows replace their blocks; names, grades and times that don't work come back.
+  const row = { student: 'Ava Reyes', weekdays: [1, 2, 3, 4, 5], start: '11:30', end: '12:00', activity: 'Lunch', place: 'Cafeteria', with: '' };
+  await rejects(load([]), /no schedule rows/);
+  const r = (await one(load([
+    { ...row, line: 2, grade: 10 },
+    { ...row, line: 3, student: 'ava  REYES', weekdays: [2, 4], start: '9:05', end: '13:45', activity: 'Reading help', place: 'Room 110', with: 'Mrs. Allen' },
+    { ...row, line: 4, student: 'Nobody Here' },
+    { ...row, line: 5, grade: 9 },
+    { ...row, line: 6, weekdays: [6, 7] },
+    { ...row, line: 7, start: '13:00', end: '12:00' },
+    { ...row, line: 8, start: 'noon' },
+  ]))).r;
+  assert.deepEqual([r.students, r.blocks], [1, 2]);
+  assert.deepEqual(r.missed.map((m: any) => [m.line, m.reason]), [
+    [4, 'No student by that name'], [5, 'No student by that name in that grade'], [6, 'No school days (Monday to Friday)'],
+    [7, "The times don't work (it ends after it starts)"], [8, "The times don't work (it ends after it starts)"],
+  ]);
+  await asSuper();
+  await db.exec(`insert into section_meetings (section_id, weekdays, start_time, end_time, room) values ('eng10-p3', '{1,2,3,4,5}', '08:00', '08:50', 'Room 204')`);
+
+  // Ava, her parents and staff read her week (her classes and her own blocks, by time); a Family account and other students don't.
+  for (const who of ['u-s01', 'u-p01', 'u-sci']) {
+    await as(who);
+    const s = await week();
+    assert.deepEqual(s.items.map((x: any) => [x.kind, x.title, x.start, x.place, x.with]), [
+      ['class', 'English 10 – Period 3', '08:00', 'Room 204', 'Jennifer Taylor'],
+      ['block', 'Reading help', '09:05', 'Room 110', 'Jessica Allen'],
+      ['block', 'Lunch', '11:30', 'Cafeteria', ''],
+    ], who);
+    assert.equal(s.canEdit, false);
+  }
+  await as('u-gran');
+  await rejects(`select student_schedule('${ava}')`, /can't see/);
+  await as('u-s02');
+  await rejects(`select student_schedule('${ava}')`, /can't see/);
+  await rejects(`select student_schedules_list()`, /for staff/);
+  assert.equal((await rows(`select 1 from student_schedule_blocks`)).length, 0);
+  await as('u-eng');
+  assert.ok((await one(`select student_schedules_list() as l`)).l.some((s: any) => s.id === ava && s.blocks === 2));
+
+  // Where she should be at a moment: her own block before a class it overlaps, and what's next that day.
+  await asSuper();
+  const at = async (t: string) => (await one(`select app.student_where('${ava}', '2026-12-08 ${t} America/Chicago') as w`)).w;
+  let w = await at('08:15');
+  assert.deepEqual([w.now.title, w.next.title, w.next.with, w.next.withId], ['English 10 – Period 3', 'Reading help', 'Jessica Allen', sci]);
+  w = await at('11:45');
+  assert.deepEqual([w.now.title, w.next], ['Lunch', null]);
+  assert.deepEqual(await one(`select app.student_where('${ava}', '2026-12-22 09:30 America/Chicago') as w`), { w: { now: null, next: null } }, 'Christmas Break');
+  await db.exec(`delete from student_schedule_blocks; delete from section_meetings`);
+});
+
+test('hall pass: a teacher sends a student checked in to their class to someone else, who confirms they arrived; both are told', async () => {
+  const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
+  const ava = await uid('u-s01'), eng = await uid('u-eng'), sci = await uid('u-sci'), libr = await uid('u-libr');
+  const send = (to: string, minutes = 5) => `select hall_pass_send('${ava}', '${to}', 'Room 110', 'Speech', ${minutes}) as id`;
+  const mine = async () => (await one(`select hall_passes_mine() as m`)).m.passes as any[];
+  const students = async () => (await one(`select hall_pass_students() as s`)).s as any[];
+  const told = async (u: string) => {
+    await asSuper();
+    return rows(`select title, body from notifications where user_id = '${u}' and data ? 'hallPassId' order by created_at, title`);
+  };
+
+  // (The critical alerts test leaves Jessica's quiet hours on all day; a hall pass follows them like anything else.)
+  await asSuper();
+  await db.exec(`delete from user_settings where user_id = '${sci}'`);
+
+  // Only once she's checked in to the class (on today's roll); never by a parent, a student or another class's teacher.
+  await as('u-eng');
+  await rejects(send(sci), /checked in to your class/);
+  assert.ok(!(await students()).some((s) => s.id === ava));
+  await one(`select class_attendance_mark('eng10-p3', app.school_today(), array['${ava}']::uuid[], 'present')`);
+  const her = (await students()).find((s) => s.id === ava);
+  assert.deepEqual([her.name, her.section, her.handed, her.onPass ?? null], ['Ava Reyes', 'English 10 – Period 3', false, null]);
+  await as('u-sci');
+  await rejects(send(eng), /checked in to your class/);
+  for (const who of ['u-p01', 'u-s01', 'u-gran']) { await as(who); await rejects(send(eng), /for teachers and staff/); }
+  await as('u-eng');
+  await rejects(send(eng), /Choose who/);
+  await rejects(send(await uid('u-p01')), /teacher or someone on the staff/);
+  await rejects(send(sci, 45), /1–30 minutes/);
+  const p = (await one(send(sci))).id as string;
+  await rejects(send(libr), /already on a hall pass to Jessica Allen/);
+
+  // The other teacher is told at once; both see the pass (the timer runs from sentAt); the office sees it, nobody else.
+  let notes = await told(sci);
+  assert.deepEqual(notes.map((n) => [n.title, n.body]), [['🚶 Hall pass: Ava Reyes', 'On the way from Jennifer Taylor to Room 110 · about 5 minutes · Speech']]);
+  await as('u-eng');
+  assert.deepEqual((await mine()).map((x) => [x.id, x.direction, x.open, x.to, x.minutes]), [[p, 'out', true, 'Jessica Allen', 5]]);
+  assert.equal((await students()).find((s) => s.id === ava).onPass, 'Jessica Allen');
+  await as('u-sci');
+  assert.deepEqual((await mine()).map((x) => [x.id, x.direction, x.student, x.from]), [[p, 'in', 'Ava Reyes', 'Jennifer Taylor']]);
+  assert.equal((await one(`select staff_today() as t`)).t.hallPasses, 1);
+  for (const who of ['u-p01', 'u-s01', 'u-libr']) { await as(who); assert.equal((await rows(`select 1 from hall_passes`)).length, 0, who); }
+  await as('u-admin', true);
+  assert.equal((await rows(`select 1 from hall_passes`)).length, 1);
+
+  // Only the person she went to confirms (twice is once); the sender is told.
+  await as('u-eng');
+  await rejects(`select hall_pass_arrived('${p}')`, /isn't to you/);
+  await as('u-sci');
+  await one(`select hall_pass_arrived('${p}')`);
+  await one(`select hall_pass_arrived('${p}')`);
+  notes = await told(eng);
+  assert.equal(notes.length, 1);
+  assert.equal(notes[0].title, '✅ Ava Reyes arrived');
+  assert.match(notes[0].body, /^Jessica Allen confirmed at \d{1,2}:\d\d [AP]M \(1 minute on the way\)\.$/);
+  await as('u-sci');
+  assert.equal((await one(`select staff_today() as t`)).t.hallPasses, 0);
+  assert.deepEqual((await mine()).map((x) => [x.open, !!x.arrivedAt]), [[false, true]]);
+  await as('u-eng');
+  await rejects(`select hall_pass_cancel('${p}')`, /already arrived/);
+
+  // She's with Jessica now, who sends her on and calls it off; Grace is told both times. Only the sender calls one off.
+  await as('u-sci');
+  assert.equal((await students()).find((s) => s.id === ava).handed, true);
+  const p2 = (await one(send(libr, 3))).id as string;
+  await as('u-libr');
+  await rejects(`select hall_pass_cancel('${p2}')`, /Only the teacher who sent it/);
+  await as('u-sci');
+  await one(`select hall_pass_cancel('${p2}')`);
+  assert.deepEqual((await told(libr)).map((n) => n.title), ['🚶 Hall pass: Ava Reyes', '↩️ Hall pass called off']);
+  await as('u-libr');
+  await rejects(`select hall_pass_arrived('${p2}')`, /called off/);
+
+  // Once she's gone home (the office checked her out), nobody sends her.
+  await as('u-admin', true);
+  await one(`select school_check('${ava}', 'out', ${id('u-p01')}, 'appointment', 'Dentist') as id`);
+  for (const who of ['u-eng', 'u-sci']) {
+    await as(who);
+    assert.ok(!(await students()).some((s) => s.id === ava), who);
+    await rejects(send(libr), /checked in to your class/);
+  }
+  await asSuper();
+  await db.exec(`delete from hall_passes; delete from class_attendance; delete from school_checks`);
+});
+
 test("daily verse: the announcement senders write a day's verse ahead; students and everyone else read today's", async () => {
   const save = (day: string, ref = 'Philippians 4:13', verse = 'I can do all things through Christ which strengtheneth me.', thought = 'Keep going.') =>
     `select * from daily_verse_save(${day}, '${ref}', '${verse}', '${thought}')`;

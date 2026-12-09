@@ -24,7 +24,7 @@
  * --teacher makes a teacher test login the Bible class's teacher (otherwise the parent). --senior sets up an 11th-grade
  * test login: three high school classes with three made-up high schoolers, grade records (Chemistry under 70% and a
  * missing English assignment) and a College & Career plan with transcript requests. The class tools get samples too:
- * class times, help sessions, the last week's roll, bulletins and notes in the Folder (with pictures, a PDF and links from
+ * class times, help sessions, the last week's roll, student schedules' own times, the day's hall passes (all arrived), bulletins and notes in the Folder (with pictures, a PDF and links from
  * scripts/sample-files, uploaded to the 'folder-files' bucket with SUPABASE_SERVICE_ROLE_KEY or the access token), notes to a teacher, absence
  * reports, lunch visits (in the first active lunch time), the homeroom teacher's board, the student logins' Study decks,
  * two school weeks of daily verses (only on days without one), and the counselor's test dates and scholarships. So do
@@ -699,6 +699,28 @@ export function buildSql({ day, today = day, me, children, student = null, volle
       return [s, k, d, r < 0.04 ? 'absent' : r < 0.1 ? 'late' : 'present', classes.find((c) => c.id === s).lead, at(d, '08:10')];
     })));
   const rollKids = [...new Set(roll.map((x) => x[1]))];
+  // Student schedules: times of their own the office keeps (speech with an outside therapist, reading help, a counseling
+  // check-in, a dual-credit block), and Hall Pass: the presentation day's passes, all arrived (a live one is sent in the
+  // demo, so no timer runs from the day before).
+  const blocks = [
+    ...(older ? [
+      ['speech', kid('rivera'), [2, 4], '10:00', '10:30', 'Speech', 'Room 110', null, 'Mrs. Ellis (speech therapist)'],
+      ['reading', kid('patel'), [1, 3, 5], '13:00', '13:30', 'Reading help', 'Library', staff('brooks'), ''],
+      ['lunch', kid('johnson'), [1, 2, 3, 4, 5], '11:30', '12:00', 'Lunch', 'Cafeteria', null, ''],
+    ] : []),
+    ['counsel', kid('collins'), [3], '11:00', '11:20', 'Counseling check-in', 'Front office', staff('garcia'), ''],
+    ['dual', kid('turner'), [2, 4], '13:00', '14:20', 'Dual credit (online)', 'Library', null, ''],
+  ].map(([k, s, days, start, end, what, place, by, withName]) => ({ id: uid(`block:${k}`), s, days, start, end, what, place, by, withName }));
+  const bible = teacher ?? me;
+  const passes = [
+    ...(older ? [
+      ['lunch', kid('rivera'), staff('taylor'), staff('garcia'), 'demo-homeroom-a', 'Front office', 'Picking up a forgotten lunch', 3, '09:10', '09:13'],
+      ['nurse', kid('patel'), bible, staff('garcia'), 'demo-bible-a', 'Front office', 'Headache, to the nurse', 4, '09:40', '09:44'],
+      ['bible', kid('johnson'), staff('taylor'), bible, null, 'Bible room', 'Make-up memory verse', 3, '13:05', '13:08'],
+    ] : []),
+    ['lab', kid('collins'), staff('price'), staff('davis'), 'demo-english-11', 'Lab A', 'Make-up lab', 5, '10:05', '10:11'],
+  ].map(([k, s, from, to, sec, place, note, minutes, sent, arrived]) =>
+    ({ id: uid(`hallpass:${k}`), s, from, to, sec: sec && secs([sec]).length ? sec : null, place, note, minutes, sent, arrived }));
   const fnotes = [
     ...(older ? [
       { key: 'bookfair', author: staff('taylor'), kind: 'bulletin', title: 'Book Fair next week', sections: ['demo-homeroom-a'], when: at(sd(-2), '15:40'),
@@ -1111,6 +1133,8 @@ export function buildSql({ day, today = day, me, children, student = null, volle
   const toolsDrop = () => [
     `delete from public.section_meetings where id in ${inList(times.map((t) => t.id))};`,
     `delete from public.help_sessions where id in ${inList(['hatchet', 'reading', 'chem', 'essay'].map((k) => uid(`help:${k}`)))};`,
+    `delete from public.student_schedule_blocks where id in ${inList(['speech', 'reading', 'lunch', 'counsel', 'dual'].map((k) => uid(`block:${k}`)))};`,
+    `delete from public.hall_passes where id in ${inList(['lunch', 'nurse', 'bible', 'lab'].map((k) => uid(`hallpass:${k}`)))};`,
     `delete from public.class_attendance where section_id in ${inList(ids.rosters)} and day in ${inList(rollDays)} and student_id in ${inList(ours)};`,
     `delete from public.folder_notes where id in ${inList(['bookfair', 'praise', 'pumpkins', 'gatsby'].map((k) => uid(`fnote:${k}`)))};`,
     `delete from public.parent_notes where id in ${inList(['rivera', 'me'].map((k) => uid(`pnote:${k}`)))};`,
@@ -1132,6 +1156,10 @@ export function buildSql({ day, today = day, me, children, student = null, volle
     insert('help_session_sections', ['session_id', 'section_id'], help.map((h) => [h.id, h.s])),
     insert('help_session_bookings', ['session_id', 'student_id', 'booked_at'], help.flatMap((h) => h.booked.map((k, i) => [h.id, k, at(sd(-1), `${17 + i}:05`)]))),
     insert('class_attendance', ['section_id', 'student_id', 'day', 'status', 'marked_by', 'at'], roll).replace(/;$/, ' on conflict do nothing;'),
+    insert('student_schedule_blocks', ['id', 'student_id', 'weekdays', 'start_time', 'end_time', 'activity', 'place', 'staff_id', 'with_name', 'created_by'],
+      blocks.map((x) => [x.id, x.s, x.days, x.start, x.end, x.what, x.place, x.by, x.withName, staff('garcia')])),
+    insert('hall_passes', ['id', 'student_id', 'from_id', 'to_id', 'section_id', 'place', 'note', 'minutes', 'day', 'sent_at', 'arrived_at'],
+      passes.map((x) => [x.id, x.s, x.from, x.to, x.sec, x.place, x.note, x.minutes, day, at(day, x.sent), at(day, x.arrived)])),
     insert('folder_notes', ['id', 'author_id', 'kind', 'student_id', 'title', 'body', 'created_at'],
       fnotes.map((n) => [uid(`fnote:${n.key}`), n.author, n.kind, n.student ?? null, n.title, n.body, n.when])),
     insert('folder_note_sections', ['note_id', 'section_id'], fnotes.flatMap((n) => (n.sections ?? []).map((s) => [uid(`fnote:${n.key}`), s]))),

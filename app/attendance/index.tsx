@@ -5,9 +5,10 @@
  * next as tiles: every class's roll, every absence parents reported, Check in & out (late arrivals and early pickups) and
  * On-Site Attendance (who's at school now, and the visitor desk). Then the class sections they lead, each with today's
  * roll at a glance (tap it to take roll, or after dismissal to send students home) and its assignments and a bulletin
- * to its families (the rest of what goes to families is in the Folder, Staff view); then tiles for messages from their
- * students (Ask the Teacher), their students' reported absences, substitutes and Extended care (its staff and the
- * office); and check-out lists for field trips and Activities events. Students keep Ask the Teacher and Assignments as
+ * to its families (the rest of what goes to families is in the Folder, Staff view) and a hall pass for one of its students;
+ * then tiles for Hall Pass (students on the way to or from them, with timers), Student schedules (where each student
+ * should be, when and with whom; the office loads them from a file), messages from their students (Ask the Teacher),
+ * their students' reported absences, substitutes and Extended care (its staff and the office); and check-out lists for field trips and Activities events. Students keep Ask the Teacher and Assignments as
  * their own apps; this is the teacher side of both.
  */
 import { useCallback, useState } from 'react';
@@ -115,30 +116,32 @@ export default function Classes() {
                 onPress={() => router.push({ pathname: '/assignments', params: { section: c.id } })} />
               <ClassTool icon="megaphone-outline" label="Bulletin"
                 onPress={() => router.push({ pathname: '/forms/write', params: { kind: 'bulletin', section: c.id } })} />
+              <ClassTool icon="walk-outline" label="Hall pass"
+                onPress={() => router.push({ pathname: '/attendance/new-hall-pass', params: { section: c.id } })} />
             </ClassCard>
           );
         })}
 
-      {(data.messages || (!office && classes.length > 0) || data.subs || data.extendedCare) && (
-        <>
-          <Heading text="More" />
-          <ToolGrid>
-            {data.messages && (
-              <ToolTile icon="chatbubbles-outline" title="Messages" badge={unread} onPress={() => router.push('/teachers')}
-                sub={classes.length ? 'Ask the Teacher, with your students and their parents' : 'Every Ask the Teacher conversation'} />
-            )}
-            {classes.length > 0 && (
-              <ToolTile icon="hand-left-outline" title="Help sessions" sub="Extra help your students book" onPress={() => router.push('/teachers/help')} />
-            )}
-            {!office && classes.length > 0 && (
-              <ToolTile icon="bed-outline" title="Absences" sub="Your students’, reported by parents" onPress={() => router.push('/forms/excused-absence')}
-                badge={today.absencesToday} />
-            )}
-            {data.subs && <ToolTile icon="people" title="Substitutes" sub="Schedule a sub, with your sub plans" onPress={() => router.push('/subs')} />}
-            {data.extendedCare && <ToolTile icon="home-outline" title="Extended care" sub="Today’s check-out, and who stays" onPress={() => router.push('/extended-care')} />}
-          </ToolGrid>
-        </>
-      )}
+      <Heading text="More" />
+      <ToolGrid>
+        <ToolTile icon="walk-outline" title="Hall Pass" sub="Send a student to another teacher, with a timer" badge={today.hallPasses}
+          onPress={() => router.push('/attendance/hall-pass')} />
+        <ToolTile icon="calendar-outline" title="Student schedules" sub="Where each student should be, when and with whom"
+          onPress={() => router.push('/attendance/schedules')} />
+        {data.messages && (
+          <ToolTile icon="chatbubbles-outline" title="Messages" badge={unread} onPress={() => router.push('/teachers')}
+            sub={classes.length ? 'Ask the Teacher, with your students and their parents' : 'Every Ask the Teacher conversation'} />
+        )}
+        {classes.length > 0 && (
+          <ToolTile icon="hand-left-outline" title="Help sessions" sub="Extra help your students book" onPress={() => router.push('/teachers/help')} />
+        )}
+        {!office && classes.length > 0 && (
+          <ToolTile icon="bed-outline" title="Absences" sub="Your students’, reported by parents" onPress={() => router.push('/forms/excused-absence')}
+            badge={today.absencesToday} />
+        )}
+        {data.subs && <ToolTile icon="people" title="Substitutes" sub="Schedule a sub, with your sub plans" onPress={() => router.push('/subs')} />}
+        {data.extendedCare && <ToolTile icon="home-outline" title="Extended care" sub="Today’s check-out, and who stays" onPress={() => router.push('/extended-care')} />}
+      </ToolGrid>
 
       <CheckoutLists canStart={classes.length > 0} />
     </ScrollView>
