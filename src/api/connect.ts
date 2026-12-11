@@ -67,8 +67,8 @@ export { lunchWindows, saveLunchWindow, deleteLunchWindow, lunchClosedDays, clos
 export { dailyVerseToday, dailyVerses, saveDailyVerse, deleteDailyVerse, type DailyVerse } from './dailyVerse';
 export { helpSessionsMine, saveHelpSession, cancelHelpSession, bookHelpSession, type HelpSession, type HelpSessionInput } from './helpSessions';
 export {
-  hallPassesMine, hallPassStudents, hallPassPeople, sendHallPass, hallPassArrived, cancelHallPass,
-  type HallPass, type HallPassInput, type HallPassList, type HallPassPerson, type HallPassStudent, type ScheduleSpot,
+  hallPassesMine, hallPassStudents, hallPassPeople, sendHallPass, hallPassArrived, cancelHallPass, nurseChoices, setNurse,
+  type HallPass, type HallPassInput, type HallPassList, type HallPassPerson, type HallPassStudent, type NurseChoice, type ScheduleSpot,
 } from './hallPass';
 export {
   studentSchedulesList, studentSchedule, saveScheduleBlock, deleteScheduleBlock, importSchedules,

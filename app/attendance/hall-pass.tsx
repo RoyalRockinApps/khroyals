@@ -4,16 +4,20 @@
  * teacher or staff member (app/attendance/new-hall-pass.tsx); the other person is told at once. Both see the pass here
  * with a timer running from when it was sent (by the server's clock, so two phones agree), amber once the walk takes longer
  * than it should. The person the student went to confirms they arrived (the sender is told); the sender can call it off.
- * The day's finished passes follow. It reloads every 15 seconds while open.
+ * A pass to the school nurse shows why the student went (src/hallPass/nurse.ts). The day's finished passes follow. It
+ * reloads every 15 seconds while open. The office marks who the school nurse is behind the header gear.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { Stack, router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  cancelHallPass, errorText, hallPassArrived, hallPassesMine, isSchoolStaff, isSubstitute, live, me as currentPerson, session,
-  type HallPass, type HallPassList, type Person,
+  cancelHallPass, errorText, hallPassArrived, hallPassesMine, isSchoolStaff, isSubstitute, live, me as currentPerson, myAccess, session,
+  type Access, type HallPass, type HallPassList, type Person,
 } from '../../src/api/connect';
+import { ManageButton } from '../../src/ManageButton';
+import { mayHave } from '../../src/comms/mfa';
+import { reasonsText } from '../../src/hallPass/nurse';
 import { Band, GoldButton, Heading, Stat, Stats } from '../../src/hub';
 import { minutesLabel, timerLabel } from '../../src/hallPass/timer';
 import { Button, C, Card, Loading, P, ask, s } from '../../src/ui';
@@ -27,6 +31,7 @@ export default function HallPassScreen() {
   const [me, setMe] = useState<Person | null | undefined>(undefined);
   const [list, setList] = useState<HallPassList | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [access, setAccess] = useState<Access | null>(null);
   const skew = useRef(0);   // the server's clock minus this device's
   const now = useClock(!!list?.passes.some((p) => p.open));
 
@@ -34,6 +39,7 @@ export default function HallPassScreen() {
     try {
       const p = live ? await session() : currentPerson();
       setMe(p);
+      myAccess().then(setAccess).catch(() => setAccess(null));
       if (!p || !(isSchoolStaff(p) || isSubstitute(p))) return;
       const l = await hallPassesMine();
       skew.current = Date.parse(l.now) - Date.now();
@@ -46,7 +52,13 @@ export default function HallPassScreen() {
     return () => clearInterval(t);
   }, [load]));
 
-  const header = <Stack.Screen options={{ title: 'Hall Pass' }} />;
+  const office = ['people.family', 'checkin.manage'].some((x) => mayHave(access, x));
+  const header = (
+    <Stack.Screen options={{ title: 'Hall Pass', headerRight: () => (
+      <ManageButton app="Hall Pass" items={office
+        ? [{ icon: 'medkit-outline', label: 'School nurse', sub: 'Who gets passes with a reason why', href: '/attendance/nurse' }] : []} />
+    ) }} />
+  );
   if (me === undefined) return <>{header}<Loading /></>;
   if (!me || !(isSchoolStaff(me) || isSubstitute(me))) {
     return <View style={[s.screen, s.pad]}>{header}<Card><P>Hall Pass is for teachers and staff.</P></Card></View>;
@@ -89,6 +101,7 @@ export default function HallPassScreen() {
                   {incoming ? `Coming to you from ${p.from}` : `Going to ${p.to}`}{p.place ? ` · ${p.place}` : ''}
                 </Text>
                 {!!p.section && <Text style={{ color: C.muted }}>Left {p.section}</Text>}
+                <Reasons p={p} />
                 {!!p.note && <Text style={{ color: C.muted, fontStyle: 'italic' }}>“{p.note}”</Text>}
               </View>
               <View style={{ alignItems: 'flex-end' }} accessible accessibilityLabel={`On the way ${minutesLabel(ms)}${over ? ', longer than expected' : ''}`}>
@@ -125,6 +138,7 @@ export default function HallPassScreen() {
               {p.student} {p.direction === 'in' ? `from ${p.from}` : `to ${p.to}`}
             </Text>
           </View>
+          <Reasons p={p} />
           <Text style={{ color: C.muted }}>
             {p.arrivedAt
               ? `Sent ${at(p.sentAt)} · arrived ${at(p.arrivedAt)} (${minutesLabel(Date.parse(p.arrivedAt) - Date.parse(p.sentAt))})`
@@ -134,6 +148,18 @@ export default function HallPassScreen() {
         </Card>
       ))}
     </ScrollView>
+  );
+}
+
+/** Why they went to the nurse, when it's a pass to the nurse. */
+function Reasons({ p }: { p: HallPass }) {
+  const text = reasonsText(p.reasons ?? []);
+  if (!text) return null;
+  return (
+    <View style={[s.row, { gap: 6 }]}>
+      <Ionicons name="medkit" size={16} color="#B91C1C" />
+      <Text style={{ flex: 1, color: '#B91C1C', fontWeight: '700' }}>{text}</Text>
+    </View>
   );
 }
 

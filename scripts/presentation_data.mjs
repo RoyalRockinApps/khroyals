@@ -105,6 +105,7 @@ const STAFF = [
   { key: 'davis', first: 'Marcus', last: 'Davis', role: 'teacher' },
   { key: 'price', first: 'Hannah', last: 'Price', role: 'teacher' },
   { key: 'garcia', first: 'Maria', last: 'Garcia', role: 'staff' },
+  { key: 'hayes', first: 'Ellen', last: 'Hayes', role: 'staff' },
   { key: 'lowe', first: 'Karen', last: 'Lowe', role: 'substitute' },
 ];
 /** Five families in the older child's grade (a) and five in the younger's (b). */
@@ -715,12 +716,12 @@ export function buildSql({ day, today = day, me, children, student = null, volle
   const passes = [
     ...(older ? [
       ['lunch', kid('rivera'), staff('taylor'), staff('garcia'), 'demo-homeroom-a', 'Front office', 'Picking up a forgotten lunch', 3, '09:10', '09:13'],
-      ['nurse', kid('patel'), bible, staff('garcia'), 'demo-bible-a', 'Front office', 'Headache, to the nurse', 4, '09:40', '09:44'],
+      ['nurse', kid('patel'), bible, staff('hayes'), 'demo-bible-a', 'Nurse’s office', 'Since lunch', 4, '09:40', '09:44', ['headache', 'upset_stomach']],
       ['bible', kid('johnson'), staff('taylor'), bible, null, 'Bible room', 'Make-up memory verse', 3, '13:05', '13:08'],
     ] : []),
     ['lab', kid('collins'), staff('price'), staff('davis'), 'demo-english-11', 'Lab A', 'Make-up lab', 5, '10:05', '10:11'],
-  ].map(([k, s, from, to, sec, place, note, minutes, sent, arrived]) =>
-    ({ id: uid(`hallpass:${k}`), s, from, to, sec: sec && secs([sec]).length ? sec : null, place, note, minutes, sent, arrived }));
+  ].map(([k, s, from, to, sec, place, note, minutes, sent, arrived, reasons = []]) =>
+    ({ id: uid(`hallpass:${k}`), s, from, to, sec: sec && secs([sec]).length ? sec : null, place, note, minutes, sent, arrived, reasons }));
   const fnotes = [
     ...(older ? [
       { key: 'bookfair', author: staff('taylor'), kind: 'bulletin', title: 'Book Fair next week', sections: ['demo-homeroom-a'], when: at(sd(-2), '15:40'),
@@ -1158,8 +1159,9 @@ export function buildSql({ day, today = day, me, children, student = null, volle
     insert('class_attendance', ['section_id', 'student_id', 'day', 'status', 'marked_by', 'at'], roll).replace(/;$/, ' on conflict do nothing;'),
     insert('student_schedule_blocks', ['id', 'student_id', 'weekdays', 'start_time', 'end_time', 'activity', 'place', 'staff_id', 'with_name', 'created_by'],
       blocks.map((x) => [x.id, x.s, x.days, x.start, x.end, x.what, x.place, x.by, x.withName, staff('garcia')])),
-    insert('hall_passes', ['id', 'student_id', 'from_id', 'to_id', 'section_id', 'place', 'note', 'minutes', 'day', 'sent_at', 'arrived_at'],
-      passes.map((x) => [x.id, x.s, x.from, x.to, x.sec, x.place, x.note, x.minutes, day, at(day, x.sent), at(day, x.arrived)])),
+    `update public.profiles set school_nurse = true where id = ${lit(staff('hayes'))};`,
+    insert('hall_passes', ['id', 'student_id', 'from_id', 'to_id', 'section_id', 'place', 'note', 'minutes', 'day', 'sent_at', 'arrived_at', 'reasons'],
+      passes.map((x) => [x.id, x.s, x.from, x.to, x.sec, x.place, x.note, x.minutes, day, at(day, x.sent), at(day, x.arrived), x.reasons])),
     insert('folder_notes', ['id', 'author_id', 'kind', 'student_id', 'title', 'body', 'created_at'],
       fnotes.map((n) => [uid(`fnote:${n.key}`), n.author, n.kind, n.student ?? null, n.title, n.body, n.when])),
     insert('folder_note_sections', ['note_id', 'section_id'], fnotes.flatMap((n) => (n.sections ?? []).map((s) => [uid(`fnote:${n.key}`), s]))),

@@ -3,8 +3,10 @@
  * student: the ones checked in to the sender's classes today (marked present or late) and the ones who came to them on a
  * hall pass, each with where their schedule says they should be now and next; a student already on a pass can't be
  * picked. Then who they're going to: whoever their schedule names first (now, then next), then every teacher and staff
- * member (and a substitute on duty) by name. Then where, about how long the walk takes (1–30 minutes) and a note.
- * Sending tells the other person at once and goes to Hall Pass, where the timer runs.
+ * member (and a substitute on duty) by name, the school nurse on top. Going to the nurse, it asks why first (sore throat,
+ * headache… src/hallPass/nurse.ts; at least one, or a note), so the nurse gets a heads-up. Then where, about how long
+ * the walk takes (1–30 minutes) and a note. Sending tells the other person at once and goes to Hall Pass, where the
+ * timer runs.
  */
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
@@ -14,6 +16,7 @@ import {
   errorText, hallPassPeople, hallPassStudents, sendHallPass, type HallPassPerson, type HallPassStudent, type ScheduleSpot,
 } from '../../src/api/connect';
 import { clock } from '../../src/absences/labels';
+import { NURSE_REASONS, nurseReady, toggleReason, type NurseReason } from '../../src/hallPass/nurse';
 import { gradeLabel } from '../../src/comms/grades';
 import { Heading } from '../../src/hub';
 import { Button, C, Card, Field, Input, Loading, P, s } from '../../src/ui';
@@ -31,6 +34,7 @@ export default function NewHallPass() {
   const [place, setPlace] = useState('');
   const [note, setNote] = useState('');
   const [minutes, setMinutes] = useState(5);
+  const [reasons, setReasons] = useState<NurseReason[]>([]);
   const [sending, setSending] = useState(false);
 
   useFocusEffect(useCallback(() => {
@@ -52,17 +56,25 @@ export default function NewHallPass() {
     const q = find.trim().toLowerCase();
     return q ? people.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 12) : [];
   }, [find, people]);
+  // The school nurse, offered on top unless the schedule already suggests them.
+  const nurses = useMemo(() => people.filter((p) => p.nurse && !suggested.some((x) => x.person.id === p.id)), [people, suggested]);
 
   const header = <Stack.Screen options={{ title: 'New hall pass' }} />;
   if (!students) return <>{header}<Loading /></>;
 
-  const pickStudent = (x: HallPassStudent) => { setStudent(x); setTo(null); setFind(''); setPlace(''); };
-  const pickTo = (p: HallPassPerson, spot?: ScheduleSpot) => { setTo(p); setFind(''); if (spot?.place && !place) setPlace(spot.place); };
+  const pickStudent = (x: HallPassStudent) => { setStudent(x); setTo(null); setFind(''); setPlace(''); setReasons([]); };
+  const pickTo = (p: HallPassPerson, spot?: ScheduleSpot) => {
+    setTo(p); setFind(''); setReasons([]);
+    if (spot?.place && !place) setPlace(spot.place);
+    else if (p.nurse && !place) setPlace('Nurse’s office');
+  };
+  const toNurse = !!to?.nurse;
+  const ready = !!to && (!toNurse || nurseReady(reasons, note));
   const send = async () => {
-    if (!student || !to) return;
+    if (!student || !to || !ready) return;
     setSending(true);
     try {
-      await sendHallPass({ student: student.id, to: to.id, place: place.trim(), note: note.trim(), minutes });
+      await sendHallPass({ student: student.id, to: to.id, place: place.trim(), note: note.trim(), minutes, reasons: toNurse ? reasons : [] });
       // Back to Hall Pass if it's underneath, else Hall Pass in this screen's place (from a class card, or a link).
       router.dismissTo('/attendance/hall-pass');
     } catch (e) { Alert.alert('Hall Pass', errorText(e)); } finally { setSending(false); }
@@ -122,10 +134,20 @@ export default function NewHallPass() {
             <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: C.ink }}>{to.name}</Text>
             <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => setTo(null)} accessibilityRole="button">Change</Text>
           </View>
-          <Text style={{ color: C.muted }}>{ROLE[to.role] ?? 'Staff'} · told as soon as you send it</Text>
+          <Text style={{ color: C.muted }}>{to.nurse ? 'School nurse' : ROLE[to.role] ?? 'Staff'} · told as soon as you send it</Text>
         </Card>
       ) : (
         <>
+          {nurses.map((p) => (
+            <Card key={p.id} onPress={() => pickTo(p)} style={{ gap: 2 }}>
+              <View style={s.row}>
+                <Ionicons name="medkit-outline" size={18} color={C.primary} />
+                <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: C.ink }}>{p.name}</Text>
+                <Ionicons name="chevron-forward" size={18} color={C.muted} />
+              </View>
+              <Text style={{ color: C.muted }}>School nurse</Text>
+            </Card>
+          ))}
           {suggested.map(({ person, spot }) => (
             <Card key={person.id} onPress={() => pickTo(person, spot)} style={{ gap: 2 }}>
               <View style={s.row}>
@@ -141,13 +163,35 @@ export default function NewHallPass() {
             <Pressable key={p.id} onPress={() => pickTo(p)} accessibilityRole="button" accessibilityLabel={p.name}
               style={({ pressed }) => [s.row, { paddingVertical: 10, paddingHorizontal: 4, borderBottomWidth: 1, borderColor: C.line }, pressed && { opacity: 0.6 }]}>
               <Text style={{ flex: 1, fontSize: 16, color: C.ink }}>{p.name}</Text>
-              <Text style={{ color: C.muted }}>{ROLE[p.role] ?? 'Staff'}</Text>
+              <Text style={{ color: C.muted }}>{p.nurse ? 'School nurse' : ROLE[p.role] ?? 'Staff'}</Text>
             </Pressable>
           ))}
           {!!find.trim() && found.length === 0 && <P muted>Nobody by that name on the staff.</P>}
         </>
       )}
 
+      {toNurse && (
+        <View style={{ gap: 8 }}>
+          <Heading text="Why are they going to the nurse?" />
+          <Text style={{ color: C.muted }}>Choose all that fit, so {to.name.split(' ')[0]} knows before they walk in.</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {NURSE_REASONS.map((r) => {
+              const on = reasons.includes(r.key);
+              return (
+                <Pressable key={r.key} onPress={() => setReasons(toggleReason(reasons, r.key))} accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }} accessibilityLabel={r.label}
+                  style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 9, paddingHorizontal: 14,
+                    borderRadius: 20, borderWidth: 1, borderColor: on ? C.primary : C.line, backgroundColor: on ? C.primary : '#fff' },
+                    pressed && { opacity: 0.7 }]}>
+                  {on && <Ionicons name="checkmark" size={16} color="#fff" />}
+                  <Text style={{ fontSize: 15, fontWeight: '600', color: on ? '#fff' : C.ink }}>{r.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {!nurseReady(reasons, note) && <Text style={{ color: C.muted, fontSize: 13 }}>Choose at least one, or write a note below.</Text>}
+        </View>
+      )}
       <Field label="Where (optional)" value={place} onChangeText={setPlace} placeholder="Room 110, the office, the nurse" maxLength={60} />
       <View style={{ gap: 6 }}>
         <Text style={{ fontWeight: '700', color: C.ink }}>About how long is the walk?</Text>
@@ -159,9 +203,11 @@ export default function NewHallPass() {
         </View>
         <Text style={{ color: C.muted, fontSize: 13 }}>Both timers turn amber once it takes longer than this.</Text>
       </View>
-      <Field label="Note (optional)" value={note} onChangeText={setNote} placeholder="Speech, make-up quiz, nurse" maxLength={200} />
-      <Button label={sending ? 'Sending…' : to ? `Send ${student.name.split(' ')[0]} to ${to.name}` : 'Choose who they’re going to'}
-        disabled={!to || sending} onPress={send} />
+      <Field label={toNurse ? 'Note for the nurse (optional)' : 'Note (optional)'} value={note} onChangeText={setNote}
+        placeholder={toNurse ? 'Fell at recess, scraped left knee' : 'Speech, make-up quiz'} maxLength={200} />
+      <Button label={sending ? 'Sending…' : !to ? 'Choose who they’re going to' : !ready ? 'Tell the nurse why first'
+        : `Send ${student.name.split(' ')[0]} to ${to.name}`}
+        disabled={!ready || sending} onPress={send} />
     </ScrollView>
   );
 }

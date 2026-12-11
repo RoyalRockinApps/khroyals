@@ -90,7 +90,7 @@ test('loads, shows up for the parent, their class and the student, loads again, 
   await db.exec('reset role');
   assert.equal(await count(`select 1 from roster_members where roster_id = 'demo-homeroom-a' and profile_id = '${OUTSIDER}'`), 1, "the tester's place stays");
   const people = await count(`select 1 from profiles where managed and id not in ('${OLDER}', '${YOUNGER}', '${OUTSIDER}')`);
-  assert.equal(people, 29, '5 staff, a substitute, 10 parents, 10 students and 3 high schoolers');
+  assert.equal(people, 30, '6 staff (one the school nurse), a substitute, 10 parents, 10 students and 3 high schoolers');
   assert.equal((await one(`select lead_id from rosters where id = 'demo-bible-a'`)).lead_id, TEACHER, 'the teacher login teaches Bible');
   assert.equal(await count(`select 1 from roster_members where roster_id = 'demo-bible-a' and profile_id = '${ME}'`), 0);
   assert.equal(await count(`select 1 from forms`), 4);

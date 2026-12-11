@@ -2599,6 +2599,7 @@ export type Database = {
           managed: boolean
           permissions: string[]
           school_role: string | null
+          school_nurse: boolean
           volunteer_lead: boolean
         }
         Insert: {
@@ -2615,6 +2616,7 @@ export type Database = {
           managed?: boolean
           permissions?: string[]
           school_role?: string | null
+          school_nurse?: boolean
           volunteer_lead?: boolean
         }
         Update: {
@@ -2631,6 +2633,7 @@ export type Database = {
           managed?: boolean
           permissions?: string[]
           school_role?: string | null
+          school_nurse?: boolean
           volunteer_lead?: boolean
         }
         Relationships: [
@@ -4308,9 +4311,11 @@ export type Database = {
       }
       help_sessions_mine: { Args: never; Returns: Json }
       hall_pass_send: {
-        Args: { p_minutes?: number; p_note?: string; p_place?: string; p_student: string; p_to: string }
+        Args: { p_minutes?: number; p_note?: string; p_place?: string; p_reasons?: string[]; p_student: string; p_to: string }
         Returns: string
       }
+      hall_pass_nurses: { Args: never; Returns: Json }
+      hall_pass_set_nurse: { Args: { p_on: boolean; p_user: string }; Returns: undefined }
       hall_pass_arrived: { Args: { p_id: string }; Returns: undefined }
       hall_pass_cancel: { Args: { p_id: string }; Returns: undefined }
       hall_passes_mine: { Args: never; Returns: Json }

@@ -6627,6 +6627,64 @@ test('hall pass: a teacher sends a student checked in to their class to someone 
   await db.exec(`delete from hall_passes; delete from class_attendance; delete from school_checks`);
 });
 
+test('hall pass to the school nurse: the office marks the nurse; the teacher says why, and the nurse is told first', async () => {
+  const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
+  const ava = await uid('u-s01'), sci = await uid('u-sci'), libr = await uid('u-libr');
+  const send = (to: string, reasons: string, note = '') => `select hall_pass_send('${ava}', '${to}', '', '${note}', 3, ${reasons}) as id`;
+  const told = async (u: string) => {
+    await asSuper();
+    return rows(`select title, body from notifications where user_id = '${u}' and data ? 'hallPassId' and title like '🩺%' order by created_at`);
+  };
+  await asSuper();
+  await db.exec(`delete from user_settings where user_id = '${libr}'`);
+
+  // Only the office (in a verified session) marks the nurse, and only someone on the staff.
+  for (const who of ['u-eng', 'u-p01', 'u-s01']) { await as(who); await rejects(`select hall_pass_set_nurse('${libr}', true)`, /permission/); }
+  await as('u-admin', true);
+  await rejects(`select hall_pass_set_nurse(${id('u-p01')}, true)`, /on the staff/);
+  await one(`select hall_pass_set_nurse('${libr}', true)`);
+  assert.deepEqual((await one(`select hall_pass_nurses() as l`)).l[0], { id: libr, name: 'Grace Okafor', role: 'staff', on: true });
+  await asSuper();
+  assert.equal((await one(`select count(*)::int as n from audit_log where action = 'nurse.on' and target_id = '${libr}'`)).n, 1);
+
+  // The teacher sees the nurse first; reasons go only to the nurse, from the list, and the nurse needs a reason or a note.
+  await as('u-eng');
+  await one(`select class_attendance_mark('eng10-p3', app.school_today(), array['${ava}']::uuid[], 'present')`);
+  const people = (await one(`select hall_pass_people() as p`)).p as any[];
+  assert.deepEqual([people[0].id, people[0].nurse], [libr, true]);
+  assert.equal(people.find((p) => p.id === sci).nurse, false);
+  await rejects(send(sci, `array['headache']`), /school nurse/);
+  await rejects(send(libr, `array['broken_arm']`), /from the list/);
+  await rejects(send(libr, `'{}'::text[]`), /Tell the nurse why/);
+  const p = (await one(send(libr, `array['upset_stomach', 'headache', 'headache']`, 'Since lunch'))).id as string;
+
+  // The nurse's notification leads with why; both see the reasons in the list's order. Parents and students never see it.
+  assert.deepEqual(await told(libr), [{ title: '🩺 To the nurse: Ava Reyes', body: 'Headache, Upset stomach · from Jennifer Taylor · about 3 minutes · Since lunch' }]);
+  for (const who of ['u-eng', 'u-libr']) {
+    await as(who);
+    const x = (await one(`select hall_passes_mine() as m`)).m.passes[0];
+    assert.deepEqual([x.id, x.reasons, x.toNurse], [p, ['headache', 'upset_stomach'], true], who);
+  }
+  for (const who of ['u-p01', 'u-s01']) { await as(who); assert.equal((await rows(`select 1 from hall_passes`)).length, 0, who); }
+
+  // A note alone is enough; an older app (no reasons) still sends to the nurse.
+  await as('u-eng');
+  await one(`select hall_pass_cancel('${p}')`);
+  const q = (await one(send(libr, `'{}'::text[]`, 'Ask about her inhaler'))).id as string;
+  await one(`select hall_pass_cancel('${q}')`);
+  const old = (await one(`select hall_pass_send('${ava}', '${libr}', '', '', 3) as id`)).id as string;
+  await as('u-libr');
+  assert.deepEqual((await one(`select hall_passes_mine() as m`)).m.passes.find((x: any) => x.id === old).reasons, []);
+
+  // Once she's not the nurse, passes to her are ordinary again.
+  await as('u-admin', true);
+  await one(`select hall_pass_set_nurse('${libr}', false)`);
+  await as('u-eng');
+  assert.equal((await one(`select hall_pass_people() as p`)).p.find((x: any) => x.id === libr).nurse, false);
+  await asSuper();
+  await db.exec(`delete from hall_passes; delete from class_attendance`);
+});
+
 test("daily verse: the announcement senders write a day's verse ahead; students and everyone else read today's", async () => {
   const save = (day: string, ref = 'Philippians 4:13', verse = 'I can do all things through Christ which strengtheneth me.', thought = 'Keep going.') =>
     `select * from daily_verse_save(${day}, '${ref}', '${verse}', '${thought}')`;

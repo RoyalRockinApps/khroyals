@@ -306,7 +306,12 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   receiver confirms arrival (`hall_pass_arrived`: the sender is told); the sender or `checkin.manage` calls it off
   (`hall_pass_cancel`: the receiver is told). Only the two of them and `checkin.manage` read a pass; never students, parents
   or Family accounts. Timers run from `sent_at` against the server's clock (`hall_passes_mine` → `now`); students on the way
-  to someone are `hallPasses` in Needs you today.
+  to someone are `hallPasses` in Needs you today. **To the school nurse**: the office (`app.manages_nurses`: people.family or
+  checkin.manage) marks the nurse (`profiles.school_nurse`, `hall_pass_set_nurse`; Hall Pass's gear → `app/attendance/nurse.tsx`;
+  `app.is_nurse`, staff only), offered first in `hall_pass_people`. A pass to the nurse says why (`hall_passes.reasons`, the
+  six-argument `hall_pass_send`: at least one reason or a note; reasons only to the nurse; the five-argument one older apps call
+  sends none), and the nurse's notification leads with them. The keys are in both `src/hallPass/nurse.ts` and the database
+  check, the labels in `app.nurse_reason_label` (`tests/hall-pass.test.ts`). It's health information: never widen who reads a pass.
 - **College & Career** (`college_dates`, `college_steps`, `college_steps_done`, `transcript_requests`; `app/college`, a
   `studentApp` tile with `minGrade: 9`; parents from the Student app with `?child=`; counselors from the Admin portal's
   tools in other apps): 9th–12th graders (`app.college_student`) check off each grade's steps and ask for transcripts

@@ -552,6 +552,12 @@ person is told). One pass at a time per student; a student checked out by the of
 Needs you today counts the students on the way to you. Students, parents and Family accounts never see passes; the
 office (`checkin.manage`) can read them all.
 
+**To the school nurse.** The office marks who the school nurse is (Hall Pass → the header gear → *School nurse*), and
+New hall pass offers the nurse first. Sending a student to the nurse asks why: sore throat, headache, upset stomach,
+surface injury, head bump, vomiting, breathing issues or medication (choose all that fit, or write a note). The nurse's
+notification leads with the reasons ("🩺 To the nurse: Ava Reyes — Headache, Head bump · from …"), and both of them see
+the reasons on the pass. The reasons are health information, read like the pass itself: the sender, the nurse and the office.
+
 **Student schedules** (Classes → *Student schedules*). Where each student should be, when and with whom: their classes'
 meeting times (with the teacher and room) and times of their own the office keeps (speech, lunch, reading help). The
 office loads them from a spreadsheet saved as CSV (Student, Grade, Days, Start, End, What, Where, With; the app reads it

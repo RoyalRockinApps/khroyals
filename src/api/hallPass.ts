@@ -16,6 +16,10 @@ export type HallPass = {
   /** The class they left, when there is one. */
   section: string | null;
   place: string; note: string; minutes: number;
+  /** Why they went, when it's to the school nurse (src/hallPass/nurse.ts keys). */
+  reasons: string[];
+  /** It went to the school nurse. */
+  toNurse: boolean;
   sentAt: string; arrivedAt: string | null; cancelledAt: string | null; cancelledBy: string | null;
   /** Still on the way (today's, not arrived or called off). */
   open: boolean;
@@ -33,8 +37,12 @@ export type HallPassStudent = {
   where: { now: ScheduleSpot | null; next: ScheduleSpot | null };
 };
 
-export type HallPassPerson = { id: string; name: string; role: string };
-export type HallPassInput = { student: string; to: string; place: string; note: string; minutes: number };
+/** `nurse`: the school nurse (the office marks who), listed first. */
+export type HallPassPerson = { id: string; name: string; role: string; nurse: boolean };
+/** `reasons`: why, for a pass to the school nurse (at least one, or a note). */
+export type HallPassInput = { student: string; to: string; place: string; note: string; minutes: number; reasons: string[] };
+/** A teacher or staff member, and whether they're the school nurse (the office's list). */
+export type NurseChoice = { id: string; name: string; role: string; on: boolean };
 
 /** Today's passes and the server's clock (timers count from `sentAt` against it). */
 export type HallPassList = { now: string; passes: HallPass[] };
@@ -55,13 +63,14 @@ const DEMO_STUDENTS: HallPassStudent[] = [
     where: { now: spot('Reading help', '09:15', '09:45', 'Library', 'Grace Okafor', 'u-libr'), next: null } },
 ];
 const DEMO_PEOPLE: HallPassPerson[] = [
-  { id: 'u-sci', name: 'Jessica Allen', role: 'teacher' },
-  { id: 'u-couns', name: 'Robert Walker', role: 'staff' },
-  { id: 'u-libr', name: 'Grace Okafor', role: 'staff' },
-  { id: 'u-admin', name: 'Maria Garcia', role: 'admin' },
+  { id: 'u-nurse', name: 'Ellen Hayes', role: 'staff', nurse: true },
+  { id: 'u-sci', name: 'Jessica Allen', role: 'teacher', nurse: false },
+  { id: 'u-couns', name: 'Robert Walker', role: 'staff', nurse: false },
+  { id: 'u-libr', name: 'Grace Okafor', role: 'staff', nurse: false },
+  { id: 'u-admin', name: 'Maria Garcia', role: 'admin', nurse: false },
 ];
 const demoPass = (p: Partial<HallPass> & Pick<HallPass, 'id' | 'studentId' | 'student' | 'toId' | 'to' | 'fromId' | 'from' | 'sentAt' | 'direction'>): HallPass => ({
-  grade: 10, section: 'English 10 – Period 3', place: '', note: '', minutes: 5, arrivedAt: null, cancelledAt: null, cancelledBy: null, open: true, ...p,
+  grade: 10, section: 'English 10 – Period 3', place: '', note: '', minutes: 5, reasons: [], toNurse: false, arrivedAt: null, cancelledAt: null, cancelledBy: null, open: true, ...p,
 });
 let demo: HallPass[] | null = null;
 function demoPasses(): HallPass[] {
@@ -72,6 +81,8 @@ function demoPasses(): HallPass[] {
       place: 'Counseling office', minutes: 3, sentAt: ago(6), direction: 'out' }),
     demoPass({ id: 'demo-pass-3', studentId: 'demo-s5', student: 'Sam Lee', fromId: 'u-eng', from: 'Jennifer Taylor', toId: 'u-libr', to: 'Grace Okafor',
       place: 'Library', minutes: 5, sentAt: ago(48), arrivedAt: ago(45), open: false, direction: 'out' }),
+    demoPass({ id: 'demo-pass-4', studentId: 'demo-s6', student: 'Owen Wright', fromId: 'u-eng', from: 'Jennifer Taylor', toId: 'u-nurse', to: 'Ellen Hayes',
+      place: 'Nurse’s office', minutes: 3, reasons: ['headache', 'upset_stomach'], toNurse: true, sentAt: ago(90), arrivedAt: ago(87), open: false, direction: 'out' }),
   ];
   return demo;
 }
@@ -113,12 +124,26 @@ export async function sendHallPass(h: HallPassInput): Promise<string> {
     const to = DEMO_PEOPLE.find((x) => x.id === h.to);
     if (!s || !to) throw new Error('Choose a student and who they’re going to.');
     if (demoPasses().some((p) => p.open && p.studentId === s.id)) throw new Error(`They’re already on a hall pass.`);
+    if (!to.nurse && h.reasons.length) throw new Error('Reasons are for a hall pass to the school nurse.');
+    if (to.nurse && !h.reasons.length && !h.note.trim()) throw new Error('Tell the nurse why they’re coming: choose a reason or write a note.');
     const id = `demo-pass-${Date.now()}`;
     demoPasses().unshift(demoPass({ id, studentId: s.id, student: s.name, fromId: 'u-eng', from: 'Jennifer Taylor', toId: to.id, to: to.name,
-      section: s.section, place: h.place, note: h.note, minutes: h.minutes, sentAt: new Date().toISOString(), direction: 'out' }));
+      section: s.section, place: h.place, note: h.note, minutes: h.minutes, reasons: h.reasons, toNurse: to.nurse, sentAt: new Date().toISOString(), direction: 'out' }));
     return id;
   }
-  return rpc('hall_pass_send', { p_student: h.student, p_to: h.to, p_place: h.place, p_note: h.note, p_minutes: h.minutes });
+  return rpc('hall_pass_send', { p_student: h.student, p_to: h.to, p_place: h.place, p_note: h.note, p_minutes: h.minutes, p_reasons: h.reasons });
+}
+
+/** The office: every teacher and staff member, and whether they're the school nurse. */
+export async function nurseChoices(): Promise<NurseChoice[]> {
+  if (!live) return DEMO_PEOPLE.filter((p) => p.role !== 'substitute').map((p) => ({ id: p.id, name: p.name, role: p.role, on: p.nurse }));
+  return (await rpc('hall_pass_nurses')) as unknown as NurseChoice[];
+}
+
+/** The office: mark someone as the school nurse, or not. */
+export async function setNurse(userId: string, on: boolean) {
+  if (!live) { const p = DEMO_PEOPLE.find((x) => x.id === userId); if (p) p.nurse = on; return; }
+  await rpc('hall_pass_set_nurse', { p_user: userId, p_on: on });
 }
 
 /** The person they went to confirms they arrived; the sender is told. */
