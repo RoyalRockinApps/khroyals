@@ -12,7 +12,7 @@ import {
   errorText, extendedCareList, extendedCareRoster, extendedCareSearch, myAccess, session, setExtendedCare,
   type Access, type ExtendedCareStudent, type Person,
 } from '../../src/api/connect';
-import { ManageButton } from '../../src/ManageButton';
+import { manageHeader } from '../../src/ManageButton';
 import { gradeLabel } from '../../src/comms/grades';
 import { VerifyCard } from '../../src/comms/MfaGate';
 import { mayHave, needsCodeFor } from '../../src/comms/mfa';
@@ -40,10 +40,8 @@ export default function ExtendedCare() {
   const needsCode = !office && PERMS.some((x) => needsCodeFor(access, x));
   const staff = !!person?.extendedCare;
   const header = (
-    <Stack.Screen options={{ title: 'Extended care', headerRight: () => (
-      <ManageButton app="Extended care" items={PERMS.some((x) => mayHave(access, x))
-        ? [{ icon: 'people-outline', label: 'Extended care staff', sub: 'Who runs extended care’s check-out', href: '/extended-care/staff' }] : []} />
-    ) }} />
+    <Stack.Screen options={{ title: 'Extended care', headerRight: manageHeader('Extended care', PERMS.some((x) => mayHave(access, x))
+      ? [{ icon: 'people-outline', label: 'Extended care staff', sub: 'Who runs extended care’s check-out', href: '/extended-care/staff' }] : []) }} />
   );
   if (person === undefined || !roster) return <>{header}<Loading /></>;
   if (!office && !staff && !needsCode) {

@@ -19,7 +19,7 @@ import {
   registerForSport, removeSportPhoto, session, sportRegistrations, sportSchedule, subscribeSports, teamAccess, uploadSportPhoto,
   withdrawSportRegistration, type Access, type Person, type Sport, type SportEvent, type SportRegistration, type SportSeason,
 } from '../../src/api/connect';
-import { ManageButton, type ManageItem } from '../../src/ManageButton';
+import { manageHeader, type ManageItem } from '../../src/ManageButton';
 import { pickSquarePhoto } from '../../src/photos';
 import { AttendanceLine, RsvpButton, SportAvatar } from '../../src/sports/cards';
 import { useEventPeople } from '../../src/sports/hooks';
@@ -155,7 +155,7 @@ export default function SportPage() {
 
   return (
     <>
-      <Stack.Screen options={{ title: sport.name, headerRight: () => <ManageButton app={sport.name} items={gear} /> }} />
+      <Stack.Screen options={{ title: sport.name, headerRight: manageHeader(sport.name, gear) }} />
       <ScrollView ref={scroll} style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled" stickyHeaderIndices={[1]}
         automaticallyAdjustKeyboardInsets refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={C.primary} />}>
         <View style={{ backgroundColor: NAVY, borderRadius: 18, padding: 16, gap: 10, borderBottomWidth: 4, borderBottomColor: GOLD }}>

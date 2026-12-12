@@ -15,7 +15,7 @@ import {
   cancelHallPass, errorText, hallPassArrived, hallPassesMine, isSchoolStaff, isSubstitute, live, me as currentPerson, myAccess, session,
   type Access, type HallPass, type HallPassList, type Person,
 } from '../../src/api/connect';
-import { ManageButton } from '../../src/ManageButton';
+import { manageHeader } from '../../src/ManageButton';
 import { mayHave } from '../../src/comms/mfa';
 import { reasonsText } from '../../src/hallPass/nurse';
 import { Band, GoldButton, Heading, Stat, Stats } from '../../src/hub';
@@ -54,10 +54,8 @@ export default function HallPassScreen() {
 
   const office = ['people.family', 'checkin.manage'].some((x) => mayHave(access, x));
   const header = (
-    <Stack.Screen options={{ title: 'Hall Pass', headerRight: () => (
-      <ManageButton app="Hall Pass" items={office
-        ? [{ icon: 'medkit-outline', label: 'School nurse', sub: 'Who gets passes with a reason why', href: '/attendance/nurse' }] : []} />
-    ) }} />
+    <Stack.Screen options={{ title: 'Hall Pass', headerRight: manageHeader('Hall Pass', office
+      ? [{ icon: 'medkit-outline', label: 'School nurse', sub: 'Who gets passes with a reason why', href: '/attendance/nurse' }] : []) }} />
   );
   if (me === undefined) return <>{header}<Loading /></>;
   if (!me || !(isSchoolStaff(me) || isSubstitute(me))) {

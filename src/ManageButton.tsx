@@ -4,7 +4,7 @@
  * Dress-up days…). Buttons that make something (+ Add event, + Opportunity) stay on the screen; settings
  * and the tools for running the app go here. Every app's header uses this, so people learn one place.
  */
-import { useState, type ComponentProps } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,6 +20,15 @@ export type ManageItem = {
 };
 
 const go = (item: ManageItem) => (item.onPress ? item.onPress() : item.href ? router.push(item.href) : undefined);
+
+/**
+ * A screen's `headerRight` for its gear: `headerRight: manageHeader('Hall Pass', items)`. With nothing to manage it leaves
+ * the header button out altogether, since on iOS 26 the header draws a glass circle around every right-hand item, so an
+ * empty gear showed as a blank circle that did nothing. Inside a row of header buttons use `<ManageButton inRow …>`.
+ */
+export function manageHeader(app: string, items: ManageItem[]): (() => ReactNode) | undefined {
+  return items.length ? () => <ManageButton app={app} items={items} /> : undefined;
+}
 
 /** The header's gear (white, for the blue header). Nothing when there's nothing to manage. `inRow`: beside other header buttons. */
 export function ManageButton({ app, items, inRow }: { app: string; items: ManageItem[]; inRow?: boolean }) {
