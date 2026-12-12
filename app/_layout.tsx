@@ -53,7 +53,7 @@ export default function Root() {
   const [leaving, setLeaving] = useState<Gate | null>(null);
   if (gate !== seen) {
     setSeen(gate);
-    setLeaving(gate === 'in' && (seen === 'out' || seen === 'waiting') ? seen : null);
+    setLeaving(gate === 'in' && (seen === 'out' || seen === 'waiting' || seen === 'device') ? seen : null);
   }
   const path = usePathname();
   // The car line board is for a big screen: dark and the full width of the monitor.

@@ -208,6 +208,9 @@ Logging in signs the account out on every other phone and computer, and each sig
 and `notify pgrst, 'reload config';` in the SQL editor. `scripts/supabase_setup.mjs` keeps access tokens to 10 minutes
 on every deploy (`setSessionLimits`), since Realtime and Storage only notice a signed-out device when its token runs out.
 
+A computer next to the phone links with a code from the phone (My profile → Use on a computer) for the rest of the day,
+without signing the phone out. End every link for someone: `update app.linked_sessions set expires_at = now() where user_id = '<id>';`
+
 - Turn it off at once (something's wrong): `update app.settings set value = 'off' where key = 'one_session';`
 - Refuse apps that never claim (after everyone has updated): set `one_session_strict` to `'true'`.
 - Sign someone out everywhere: `delete from app.active_sessions where user_id = '<id>'; delete from auth.sessions where user_id = '<id>';`

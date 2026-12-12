@@ -7260,6 +7260,45 @@ test('one sign-in per account: claiming signs the other devices out, and a token
   await assert.rejects(db.query(`select session_claim('${keyX}', 'ios')`), (e: any) => e.code === 'PT401' || /session_replaced/.test(e.message));
   await req('sess-b', now + 5, proof(keyB, 'sess-b')); await check();
 
+  // A computer next to the phone: the phone makes a code, the computer types it and is linked without signing it out.
+  const keyC = 'd4'.repeat(32);
+  await req('sess-pc', now + 30, null);
+  await rejects(`select session_link_code()`, /phone that's signed in/);
+  assert.equal((await one(`select session_status() as s`)).s.here, 'other');
+  await req('sess-b', now + 5, proof(keyB, 'sess-b'));
+  const { code } = (await one(`select session_link_code() as c`)).c;
+  assert.match(code, /^[0-9]{6}$/);
+  await req('sess-pc', now + 30, null);
+  const wrong = code === '000000' ? '111111' : '000000';
+  assert.deepEqual((await one(`select session_link('${wrong}', '${keyC}', 'web') as r`)).r.ok, false, 'a wrong code');
+  await asSuper();
+  assert.equal((await one(`select tries from app.link_codes where user_id = ${me}`)).tries, 1, 'and the try counts');
+  await req('sess-pc', now + 30, null);
+  const linked = (await one(`select session_link('${code}', '${keyC}', 'web') as r`)).r;
+  assert.equal(linked.ok, true);
+  assert.ok(new Date(linked.expiresAt).getTime() - Date.now() <= 12 * 3600_000 + 60_000, 'until tonight, 12 hours at most');
+  await req('sess-pc', now + 30, proof(keyC, 'sess-pc'));
+  assert.equal((await one(`select session_link('${code}', '${keyC}', 'web') as r`)).r.ok, false, 'a code works once');
+  // Both work, each only with its own proof; the phone keeps its push token.
+  await req('sess-pc', now + 30, null); await refused(/device_proof/);
+  await req('sess-pc', now + 30, proof(keyB, 'sess-pc')); await refused(/device_proof/);
+  await req('sess-pc', now + 30, proof(keyC, 'sess-pc')); await check();
+  assert.equal((await one(`select session_status() as s`)).s.here, 'linked');
+  await req('sess-b', now + 5, proof(keyB, 'sess-b')); await check();
+  assert.equal((await one(`select session_status() as s`)).s.linked.platform, 'web');
+  await asSuper();
+  assert.deepEqual((await rows(`select token from push_tokens where user_id = ${me}`)).map((r) => r.token), ['tok-b']);
+  // The link ends when it runs out, when the phone ends it, and with the phone's sign-in.
+  await db.exec(`update app.linked_sessions set expires_at = now() - interval '1 second' where user_id = ${me}`);
+  await req('sess-pc', now + 30, proof(keyC, 'sess-pc')); await refused(/link_ended/);
+  await asSuper(); await db.exec(`update app.linked_sessions set expires_at = now() + interval '1 hour' where user_id = ${me}`);
+  await req('sess-b', now + 5, proof(keyB, 'sess-b')); await one(`select session_unlink()`);
+  await req('sess-pc', now + 30, proof(keyC, 'sess-pc')); await refused(/link_ended/);
+  // A new claim (the phone signing in again) leaves no link behind.
+  await asSuper(); await db.exec(`update app.linked_sessions set expires_at = now() + interval '1 hour' where user_id = ${me}`);
+  await req('sess-b', now + 5, proof(keyB, 'sess-b')); await one(`select session_claim('${keyB}', 'ios')`);
+  await asSuper(); assert.equal((await rows(`select 1 from app.linked_sessions where user_id = ${me}`)).length, 0);
+
   // Strict: a newer sign-in that hasn't claimed (an old app) is refused, except to claim.
   await asSuper(); await db.exec(`update app.settings set value = 'true' where key = 'one_session_strict'`);
   await req('sess-c', now + 60, null); await refused(/session_unclaimed/);

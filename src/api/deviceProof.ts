@@ -34,7 +34,7 @@ export function sessionIdOf(token: string | null | undefined): string | null {
 }
 
 /** Answers that mean this device's sign-in is over (PT401 from app.check_request). */
-export const SIGNED_OUT_REASONS = ['session_replaced', 'device_proof', 'session_unclaimed'] as const;
+export const SIGNED_OUT_REASONS = ['session_replaced', 'device_proof', 'session_unclaimed', 'link_ended'] as const;
 export type SignedOutReason = (typeof SIGNED_OUT_REASONS)[number];
 export function signedOutReason(status: number, body: string): SignedOutReason | null {
   if (status !== 401) return null;
@@ -48,6 +48,8 @@ export function signedOutReason(status: number, body: string): SignedOutReason |
 
 /** What to tell the person whose sign-in ended. */
 export const signedOutText = (r: SignedOutReason) =>
-  r === 'session_replaced'
+  r === 'link_ended'
+    ? "This computer's link to your phone ended. To use it again, get a new code on your phone: My profile → Use on a computer."
+    : r === 'session_replaced'
     ? 'You were signed out because your account signed in on another phone or computer. Only one can be signed in at a time.'
     : 'You were signed out to keep your account safe. Sign in again on this device.';

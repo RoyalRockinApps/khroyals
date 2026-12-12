@@ -5309,6 +5309,10 @@ export type Database = {
       }
       sent_forms: { Args: never; Returns: Json }
       session_claim: { Args: { p_key: string; p_platform?: string }; Returns: Json }
+      session_link: { Args: { p_code: string; p_key: string; p_platform?: string }; Returns: Json }
+      session_link_code: { Args: never; Returns: Json }
+      session_status: { Args: never; Returns: Json }
+      session_unlink: { Args: never; Returns: undefined }
       send_notification: {
         Args: {
           p_audience: string

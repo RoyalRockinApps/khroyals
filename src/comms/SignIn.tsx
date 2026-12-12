@@ -8,7 +8,7 @@ import { SCHOOL } from '../school';
 type Step = 'login' | 'signup' | 'code';
 const RESEND_SECONDS = 60;
 /** Said before logging in: logging in here signs the account out everywhere else. */
-export const ONE_DEVICE = 'Your account can be signed in on one phone or computer at a time. Logging in here signs you out everywhere else, and staff get alerts only on the device that is signed in.';
+export const ONE_DEVICE = "Your account can be signed in on one phone or computer at a time, and staff get alerts only on the device that's signed in. On a computer, you can link it to your phone for the day instead of signing your phone out.";
 
 const tab = (label: string, on: boolean, onPress: () => void) => (
   <Text onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: on }}

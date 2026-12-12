@@ -12,7 +12,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Animated, AppState, Easing, Keyboard, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { errorText, hasSignIn, live, me, onAuthChange, session, signOut, updateMyName } from './api/connect';
+import { deviceChoice, errorText, hasSignIn, live, me, onAuthChange, onSignedOutNotice, session, signOut, updateMyName } from './api/connect';
+import { DeviceChoice } from './comms/DeviceChoice';
 import { disableAutoCheckIn } from './carline/autoCheckIn';
 import { forgetCarPass } from './carline/carPass';
 import { DeleteAccount } from './comms/DeleteAccount';
@@ -30,15 +31,16 @@ export function useAccountGate(): { gate: Gate; recheck: (refresh?: boolean) => 
   const recheck = useCallback((refresh = false) => {
     if (!live) return;
     session({ refresh })
-      .then((p) => setGate(gateFor(p)))
+      .then((p) => setGate(gateFor(p, !!deviceChoice())))
       // The profile didn't load (no connection?): someone already signed in on this phone stays in.
       .catch(() => hasSignIn().then((yes) => setGate(yes ? 'in' : 'out')).catch(() => setGate('out')));
   }, []);
   useEffect(() => {
     recheck();
     const off = onAuthChange(() => recheck());
+    const offDevice = onSignedOutNotice(() => recheck());
     const front = AppState.addEventListener('change', (state) => { if (state === 'active') recheck(true); });
-    return () => { off(); front.remove(); };
+    return () => { off(); offDevice(); front.remove(); };
   }, [recheck]);
   // Waiting for approval: notice the office's yes without a restart.
   useEffect(() => {
@@ -138,6 +140,7 @@ export function AccountGate({ gate, recheck, linking, leaving = false, onGone }:
         <Animated.View style={{ opacity: Animated.multiply(fade.rest, flight.page) }}>
           {checking ? <ActivityIndicator color={C.primary} />
             : gate === 'waiting' ? <Waiting recheck={recheck} />
+            : gate === 'device' ? <DeviceChoice onDone={() => recheck()} />
             : <SignIn embedded onDone={() => recheck()} />}
         </Animated.View>
       </ScrollView>

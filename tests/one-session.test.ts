@@ -26,6 +26,7 @@ test("a token's sign-in: Supabase's session_id or Cognito's origin_jti, never th
 test('only the check\'s own 401s sign a device out', () => {
   assert.equal(signedOutReason(401, JSON.stringify({ code: 'PT401', message: 'session_replaced' })), 'session_replaced');
   assert.equal(signedOutReason(401, JSON.stringify({ code: 'PT401', message: 'device_proof' })), 'device_proof');
+  assert.equal(signedOutReason(401, JSON.stringify({ code: 'PT401', message: 'link_ended' })), 'link_ended');
   assert.equal(signedOutReason(401, JSON.stringify({ message: 'JWT expired' })), null);
   assert.equal(signedOutReason(403, JSON.stringify({ message: 'session_replaced' })), null);
   assert.equal(signedOutReason(401, 'not json'), null);

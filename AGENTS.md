@@ -72,6 +72,13 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   (`tests/one-session.test.ts`). Settings: `one_session` 'off' turns it off; `one_session_strict` 'true' refuses sign-ins
   that never claimed (apps from before it) once they're gone. Realtime and Storage don't run the check: they stop when
   the token runs out (10 minutes, `setSessionLimits`). Never add a request path that skips the check for signed-in people.
+  **A computer next to the phone** (`app.linked_sessions`, `app.link_codes`, private): the device holding the sign-in makes a
+  6-digit code (My profile → Use on a computer, `app/profile/computer.tsx`; `session_link_code`: 5 minutes, 5 tries, stored
+  hashed), and a computer that logs in while a phone holds the account is asked first (`deviceChoice`, gate `'device'`,
+  `src/comms/DeviceChoice.tsx`): type the code (`session_link`, with its own device key; until midnight Central, 12 hours at
+  most, `app.link_ends`; the phone keeps its push tokens) or sign in here instead (`session_claim`, signing the phone out).
+  One computer at a time; it ends with the phone's sign-in, when it runs out, or from either side (`session_unlink`, kept as
+  ended so its token answers `link_ended` at once). `session_status` says which this device is.
 - **Demo accounts (`--demo` only) must never get admin powers.** Admin roles
   (`admin_roles`; director is built in) and permissions are only for real accounts.
   There may be several directors but never zero (trigger `app.keep_a_director`);

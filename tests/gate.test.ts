@@ -9,6 +9,8 @@ test('signed out sees sign-in; signed in but not approved waits; approved gets i
   assert.equal(gateFor(null), 'out');
   assert.equal(gateFor({ pending: true }), 'waiting');
   assert.equal(gateFor({ pending: false }), 'in');
+  assert.equal(gateFor({ pending: false }, true), 'device', 'a computer choosing to link to the phone or take over');
+  assert.equal(gateFor({ pending: true }, true), 'waiting');
 });
 
 test('the welcome screen covers the whole app, from the root layout', () => {

@@ -184,6 +184,9 @@ it out everywhere else (the sign-in card says so first, and the other device say
 is tied to the device that made it with a secret kept in the phone's keychain or the browser (never backed up or
 copied), and every request proves it, so a token copied to another device doesn't work (`src/api/oneSession.ts`,
 `supabase/migrations/…_one_session.sql`).
+To use a computer too, link it to the phone for the day: on the phone, My profile → Use on a computer → Get a code;
+log in on the computer and type the code. The computer stays signed in until midnight (12 hours at most) and the
+phone stays signed in with its alerts; either one can sign the computer out.
 
 **Admins.** **Directors** have every permission and manage admins and roles.
 There can be several, never zero (a database trigger blocks removing the last
