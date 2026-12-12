@@ -179,6 +179,12 @@ Codes last 10 minutes. The email shows the code only once the project has custom
 SMTP (see DEVELOPING.md); until then Supabase's default email has a sign-in
 button, which the app also accepts (`khroyals://auth`, web `/auth`).
 
+**One device at a time.** An account is signed in on one phone or computer at a time: logging in somewhere signs
+it out everywhere else (the sign-in card says so first, and the other device says why it was signed out). Each sign-in
+is tied to the device that made it with a secret kept in the phone's keychain or the browser (never backed up or
+copied), and every request proves it, so a token copied to another device doesn't work (`src/api/oneSession.ts`,
+`supabase/migrations/…_one_session.sql`).
+
 **Admins.** **Directors** have every permission and manage admins and roles.
 There can be several, never zero (a database trigger blocks removing the last
 one), so changing personnel = add the new director, then the old one steps down.

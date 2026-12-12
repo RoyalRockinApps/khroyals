@@ -13,6 +13,7 @@ import { accessSchema } from '../src/api/schemas';
 import { notificationHref } from '../src/comms/inbox';
 import { REMOVAL_REASONS } from '../src/gallery/removal';
 import { groupSettingsSchema } from '../src/api/schemas';
+import { hmacHex, proofMessage, proofValue } from '../src/api/deviceProof';
 
 const ROOT = join(__dirname, '..');
 const sql = (p: string) => readFileSync(join(ROOT, p), 'utf8');
@@ -7207,6 +7208,70 @@ test("chat extras: photos, videos and PDFs in every chat (only its people read t
 
   await asSuper();
   await db.query(`update groups set settings = $1 where id = ${vb}`, [settings]);
+});
+
+test('one sign-in per account: claiming signs the other devices out, and a token works only with its device\'s proof', async () => {
+  const me = id('u-p02');
+  const now = Math.floor(Date.now() / 1000);
+  const keyA = 'a1'.repeat(32), keyB = 'b2'.repeat(32), keyX = 'c3'.repeat(32);
+  /** A request from a sign-in: its session id, when it signed in, and the proof header (if any). */
+  const req = async (sid: string, signedIn: number, proof: string | null, path = '/rpc/my_groups') => {
+    await asSuper();
+    await db.query(`select set_config('request.jwt.claim.sub', ${me}::text, false),
+                           set_config('request.jwt.claims', $1, false), set_config('request.headers', $2, false),
+                           set_config('request.path', $3, false)`,
+      [JSON.stringify({ sub: undefined, role: 'authenticated', aal: 'aal1', session_id: sid, amr: [{ method: 'otp', timestamp: signedIn }] }).replace('"sub":null,', ''),
+       JSON.stringify(proof ? { 'x-device-proof': proof } : {}), path]);
+    await db.exec(`select set_config('request.jwt.claims', jsonb_set(current_setting('request.jwt.claims')::jsonb, '{sub}', to_jsonb(${me}::text))::text, false); set role authenticated;`);
+  };
+  const proof = (key: string, sid: string, at = now) => proofValue(at, hmacHex(key, proofMessage(sid, at)));
+  const check = () => db.query('select app.check_request()');
+  const refused = (re: RegExp) => assert.rejects(check(), (e: any) => e.code === 'PT401' && re.test(e.message));
+
+  // Before any claim (and for apps from before this), a sign-in goes through as it did.
+  await req('sess-a', now - 600, null);
+  await check();
+  await one(`select register_push_token('tok-a', 'ios')`);
+  // The claim checks the key, and answers the server's clock.
+  await rejects(`select session_claim('short')`, /32 bytes/);
+  const answer = (await one(`select session_claim('${keyA}', 'ios') as a`)).a;
+  assert.ok(Math.abs(answer.now - now) < 60);
+  // From now on that sign-in needs its device's proof: none, a wrong key, an old one or another sign-in's are refused.
+  await req('sess-a', now - 600, null); await refused(/device_proof/);
+  await req('sess-a', now - 600, proof(keyX, 'sess-a')); await refused(/device_proof/);
+  await req('sess-a', now - 600, proof(keyA, 'sess-a', now - 900)); await refused(/device_proof/);
+  await req('sess-a', now - 600, proof(keyA, 'sess-b')); await refused(/device_proof/);
+  await req('sess-a', now - 600, 'not-a-proof'); await refused(/device_proof/);
+  // The app's own proof (src/api/deviceProof.ts) passes, a few minutes off too (the server's clock is what counts).
+  await req('sess-a', now - 600, proof(keyA, 'sess-a')); await check();
+  await req('sess-a', now - 600, proof(keyA, 'sess-a', now - 200)); await check();
+
+  // An older sign-in that never claimed is over: the claim signed it out.
+  await req('sess-old', now - 3600, null); await refused(/session_replaced/);
+  // Signing in on another device: it works, claims, and only its push token is kept.
+  await req('sess-b', now + 5, null); await check();
+  await one(`select register_push_token('tok-b', 'web')`);
+  await one(`select session_claim('${keyB}', 'web')`);
+  await asSuper();
+  assert.deepEqual((await rows(`select token from push_tokens where user_id = ${me}`)).map((r) => r.token), ['tok-b']);
+  assert.equal((await one(`select session_id from app.active_sessions where user_id = ${me}`)).session_id, 'sess-b');
+  // The first device is signed out, even with its old proof, and can't claim its sign-in back.
+  await req('sess-a', now - 600, proof(keyA, 'sess-a')); await refused(/session_replaced/);
+  await assert.rejects(db.query(`select session_claim('${keyX}', 'ios')`), (e: any) => e.code === 'PT401' || /session_replaced/.test(e.message));
+  await req('sess-b', now + 5, proof(keyB, 'sess-b')); await check();
+
+  // Strict: a newer sign-in that hasn't claimed (an old app) is refused, except to claim.
+  await asSuper(); await db.exec(`update app.settings set value = 'true' where key = 'one_session_strict'`);
+  await req('sess-c', now + 60, null); await refused(/session_unclaimed/);
+  await req('sess-c', now + 60, null, '/rpc/session_claim'); await check();
+  await asSuper(); await db.exec(`update app.settings set value = 'false' where key = 'one_session_strict'`);
+  // The switch turns it all off; signed-out visitors, the service role and tokens without a session are never checked.
+  await asSuper(); await db.exec(`update app.settings set value = 'off' where key = 'one_session'`);
+  await req('sess-a', now - 600, null); await check();
+  await asSuper(); await db.exec(`update app.settings set value = 'on' where key = 'one_session'`);
+  await as('u-p02'); await check();
+  await asSuper(); await db.exec(`set role anon`); await check();
+  await asSuper(); await db.exec(`delete from app.active_sessions where user_id = ${me}`);
 });
 
 test('notifications: everything the app sends reaches a bell and a phone, and opens what it\'s about', async () => {

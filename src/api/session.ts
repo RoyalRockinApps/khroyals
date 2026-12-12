@@ -6,6 +6,7 @@ import { avatarUrl, signAvatars } from './storage';
 import { toPerson } from './mappers';
 import { AsyncCache } from './cache';
 import { clearSignedUrls } from './storage';
+import { claimSession } from './oneSession';
 
 export const directory = new Map<string, Person>();
 
@@ -30,6 +31,8 @@ export async function session(opts: { refresh?: boolean } = {}): Promise<Person 
   if (!uid) { accountId = null; clearSession(); return null; }
   if (accountId !== uid) { clearSession(); accountId = uid; }
   else if (opts.refresh) { profiles.clear(); clearSignedUrls(); }
+  // This sign-in becomes the account's only one, held by this device (signs out the others).
+  await claimSession().catch(() => {});
   const people = await profiles.get(uid, async () => {
     const rows = [];
     for (let offset = 0; ; offset += 500) {

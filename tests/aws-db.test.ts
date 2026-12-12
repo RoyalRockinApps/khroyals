@@ -17,6 +17,7 @@ import { sweep } from '../aws/api/scheduler';
 import { linkSignIn } from '../aws/api/cognito';
 import { base32Decode, codeAt, stepAt } from '../aws/api/totp';
 import { JOBS } from '../aws/db/jobs';
+import { hmacHex, proofMessage, proofValue } from '../src/api/deviceProof';
 
 const ROOT = join(__dirname, '..');
 const sql = (p: string) => readFileSync(join(ROOT, p), 'utf8');
@@ -161,11 +162,12 @@ const sent: OutboxMessage[][] = [];
 let sendFails = false;
 const deps: Deps = {
   db,
-  // Tokens here are "x.<cognito sub>.<session>"; jwt.ts's checks have their own tests (tests/aws-api.test.ts).
+  // Tokens here are "x.<cognito sub>.<session>[~<auth_time>]"; jwt.ts's checks have their own tests (tests/aws-api.test.ts).
   verify: async (t) => {
-    const [, sub, session] = t.split('.');
+    const [, sub, s] = t.split('.');
     if (sub === 'forged') throw new TokenError('Bad token signature');
-    return { sub, session, exp: 0 };
+    const [session, at] = s.split('~');
+    return { sub, session, exp: 0, ...(at ? { authTime: Number(at) } : {}) };
   },
   files: { bucket: 'kh-files', region: 'us-east-1', credentials: () => ({ accessKeyId: 'AKIDEXAMPLE', secretAccessKey: 'secret' }) },
   send: async (m) => { sent.push(m); return sendFails ? m : []; },
@@ -325,6 +327,27 @@ test('step-up MFA: admin powers need a code once per sign-in, as on Supabase', a
   assert.equal((await api('DELETE', `/auth/v1/factors/${factor}`, { as: 'u-admin', session: 'sess-1' })).status, 200);
   assert.equal((await insert('sess-1')).status, 403, 'without the factor, the sign-in is back to aal1');
   assert.equal((await api('GET', '/auth/v1/factors', { })).status, 401);
+});
+
+test("one sign-in per account: the API checks each request like PostgREST's pre-request", async () => {
+  await link();
+  const now = Math.floor(Date.now() / 1000);
+  const keyA = 'a1'.repeat(32), keyB = 'b2'.repeat(32);
+  const proof = (key: string, sid: string) => ({ 'x-device-proof': proofValue(now, hmacHex(key, proofMessage(sid, now))) });
+  const call = (session: string, headers: Record<string, string> = {}) =>
+    api('POST', '/rest/v1/rpc/my_access', { as: 'u-p02', session, body: {}, headers });
+  assert.equal((await call(`one~${now - 600}`)).status, 200);
+  const claimed = await api('POST', '/rest/v1/rpc/session_claim', { as: 'u-p02', session: `one~${now - 600}`, body: { p_key: keyA, p_platform: 'ios' } });
+  assert.equal(claimed.status, 200);
+  const bare = await call(`one~${now - 600}`);
+  assert.deepEqual([bare.status, bare.body.message], [401, 'device_proof'], 'a copied token without its device');
+  assert.equal((await call(`one~${now - 600}`, proof(keyA, 'one'))).status, 200);
+  // Signing in on another device signs the first one out.
+  assert.equal((await api('POST', '/rest/v1/rpc/session_claim', { as: 'u-p02', session: `two~${now + 5}`, body: { p_key: keyB } })).status, 200);
+  const replaced = await call(`one~${now - 600}`, proof(keyA, 'one'));
+  assert.deepEqual([replaced.status, replaced.body.message], [401, 'session_replaced']);
+  assert.equal((await call(`two~${now + 5}`, proof(keyB, 'two'))).status, 200);
+  await pg.query(`delete from app.active_sessions where user_id = ${id('u-p02')}`);
 });
 
 test("files: the bucket's policies decide uploads, links and removals; S3 follows after the commit", async () => {

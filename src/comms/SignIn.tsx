@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
-import { NoAccountError, errorText, sendEmailCode, verifyEmailCode } from '../api/connect';
+import { NoAccountError, errorText, onSignedOutNotice, sendEmailCode, signedOutNotice, signedOutText, verifyEmailCode } from '../api/connect';
 import { Button, C, Card, Field, H, P, s } from '../ui';
 import { SsoButtons } from './SsoButtons';
 import { SCHOOL } from '../school';
 
 type Step = 'login' | 'signup' | 'code';
 const RESEND_SECONDS = 60;
+/** Said before logging in: logging in here signs the account out everywhere else. */
+export const ONE_DEVICE = 'Your account can be signed in on one phone or computer at a time. Logging in here signs you out everywhere else, and staff get alerts only on the device that is signed in.';
 
 const tab = (label: string, on: boolean, onPress: () => void) => (
   <Text onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: on }}
@@ -20,6 +22,8 @@ const tab = (label: string, on: boolean, onPress: () => void) => (
  *   Create account → name + email → code → account created (an admin approves it).
  * An email with no account on "Log in" moves to "Create account" with the email filled in.
  * Continue with Apple / Google sit above both when the school has switched them on (SsoButtons).
+ * One phone or computer is signed in at a time (src/api/oneSession.ts): the card says so before anyone logs in, and
+ * says why when this device was signed out because the account signed in somewhere else.
  * `embedded`: just the card, for the welcome screen (src/AccountGate.tsx), which brings its own logo.
  */
 export function SignIn({ onDone, embedded }: { onDone: () => void; embedded?: boolean }) {
@@ -33,6 +37,8 @@ export function SignIn({ onDone, embedded }: { onDone: () => void; embedded?: bo
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState(0);
+  const [ended, setEnded] = useState(signedOutNotice);
+  useEffect(() => onSignedOutNotice(() => setEnded(signedOutNotice())), []);
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -72,6 +78,7 @@ export function SignIn({ onDone, embedded }: { onDone: () => void; embedded?: bo
             {tab('Create account', step === 'signup', () => switchTo('signup'))}
           </View>
         )}
+        {ended && <Text style={[s.p, { color: C.danger, fontWeight: '600' }]}>{signedOutText(ended)}</Text>}
         {notice && step !== 'code' && <P>{notice}</P>}
 
         {step === 'login' && (
@@ -82,6 +89,7 @@ export function SignIn({ onDone, embedded }: { onDone: () => void; embedded?: bo
               onSubmitEditing={() => emailOk && send(false)} />
             <Button label={busy ? 'Sending code…' : 'Send me a code'} disabled={busy || !emailOk} onPress={() => send(false)} />
             <P muted>No password needed. We email you a 6-digit code each time you log in.</P>
+            <P muted>{ONE_DEVICE}</P>
           </>
         )}
 
@@ -116,6 +124,7 @@ export function SignIn({ onDone, embedded }: { onDone: () => void; embedded?: bo
                 {wait > 0 ? `Resend code in ${wait}s` : 'Resend code'}
               </Text>
             </View>
+            {!creating && <P muted>{ONE_DEVICE}</P>}
             <P muted>Codes expire after 10 minutes. Not in your inbox? Check spam. If the email has a Sign in button instead of a code, tap it on this device.</P>
           </>
         )}

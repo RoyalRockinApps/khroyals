@@ -200,6 +200,18 @@ that can only show and check in that parent's children.
   (developer.apple.com/contact/carplay). The server calls (`car_carline_status`,
   `car_carline_check_in`) are ready for it; the iPhone app has no CarPlay code yet.
 
+### One sign-in per account
+
+Logging in signs the account out on every other phone and computer, and each sign-in works only from its device
+(README → One device at a time; AGENTS.md has the parts). The migration points PostgREST at the check
+(`alter role authenticator set pgrst.db_pre_request = 'app.check_request'`); if it warns that it couldn't, run that line
+and `notify pgrst, 'reload config';` in the SQL editor. `scripts/supabase_setup.mjs` keeps access tokens to 10 minutes
+on every deploy (`setSessionLimits`), since Realtime and Storage only notice a signed-out device when its token runs out.
+
+- Turn it off at once (something's wrong): `update app.settings set value = 'off' where key = 'one_session';`
+- Refuse apps that never claim (after everyone has updated): set `one_session_strict` to `'true'`.
+- Sign someone out everywhere: `delete from app.active_sessions where user_id = '<id>'; delete from auth.sessions where user_id = '<id>';`
+
 ### Emails from the app (car line pickups)
 
 When staff mark a child picked up, each parent gets an email a minute later (an undo

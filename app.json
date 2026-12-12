@@ -47,6 +47,7 @@
           "recordAudioAndroid": false
         }
       ],
+      ["expo-secure-store", { "faceIDPermission": false }],
       "./plugins/withSceneLifecycle",
       "./plugins/withCarPlay",
       "./plugins/withGradleMemory"

@@ -9,7 +9,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-device-proof',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 const reply = (status: number, body: unknown) =>
@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
   if (!body.studentId || !body.email) return reply(400, { error: 'Which child, and which email?' });
 
   // As the caller: the database decides whether they may.
-  const caller = createClient(URL_, apikey, { auth: { persistSession: false }, global: { headers: { Authorization: auth } } });
+  const caller = createClient(URL_, apikey, { auth: { persistSession: false }, global: { headers: { Authorization: auth, 'x-device-proof': req.headers.get('x-device-proof') ?? '' } } });
   const { data: kid, error } = await caller.rpc('student_login_request', { p_student: body.studentId, p_email: body.email });
   if (error) return reply(400, { error: error.message });
 

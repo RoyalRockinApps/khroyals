@@ -9,7 +9,7 @@ import { parseSmore, smoreUrl } from './smore.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-device-proof',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 const reply = (status: number, body: unknown) =>
@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
 
   // As the caller: their permissions apply.
   const db = createClient(Deno.env.get('SUPABASE_URL')!, apikey, {
-    auth: { persistSession: false }, global: { headers: { Authorization: auth } },
+    auth: { persistSession: false }, global: { headers: { Authorization: auth, 'x-device-proof': req.headers.get('x-device-proof') ?? '' } },
   });
   const { data: access } = await db.rpc('my_access');
   if (!(access as { permissions?: string[] } | null)?.permissions?.includes('push.send')) {

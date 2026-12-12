@@ -21,7 +21,7 @@ import { googleClaims, passJson, passLink, readPassLink, signJwt, type PassTicke
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-device-proof',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
 };
 const reply = (status: number, body: unknown) =>
@@ -44,7 +44,7 @@ function asCaller(req: Request) {
   const auth = req.headers.get('Authorization');
   const apikey = req.headers.get('apikey') ?? env('SUPABASE_ANON_KEY');
   if (!auth || !apikey) return null;
-  return createClient(SUPABASE, apikey, { auth: { persistSession: false }, global: { headers: { Authorization: auth } } });
+  return createClient(SUPABASE, apikey, { auth: { persistSession: false }, global: { headers: { Authorization: auth, 'x-device-proof': req.headers.get('x-device-proof') ?? '' } } });
 }
 
 async function checkout(req: Request) {

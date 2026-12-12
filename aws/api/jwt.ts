@@ -11,6 +11,8 @@ export type Identity = {
   sub: string;
   /** The sign-in this token belongs to (the same through refreshes): the key for step-up MFA. */
   session: string;
+  /** When that sign-in happened (seconds): a sign-in from before the account's claimed one is over (app.check_request). */
+  authTime?: number;
   exp: number;
 };
 export type VerifyOptions = {
@@ -54,7 +56,10 @@ export async function verifyAccessToken(token: string, opts: VerifyOptions): Pro
   if (claims.token_use !== 'access') throw new TokenError('Not an access token');
   if (!opts.clientIds.includes(claims.client_id)) throw new TokenError('Token for another app');
   if (typeof claims.sub !== 'string' || !claims.sub) throw new TokenError('Token without a user');
-  return { sub: claims.sub, session: String(claims.origin_jti ?? claims.jti ?? ''), exp: claims.exp };
+  return {
+    sub: claims.sub, session: String(claims.origin_jti ?? claims.jti ?? ''), exp: claims.exp,
+    ...(typeof claims.auth_time === 'number' ? { authTime: claims.auth_time } : {}),
+  };
 }
 
 /** The pool's keys from its well-known address (cached by the caller between requests). */

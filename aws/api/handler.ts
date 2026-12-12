@@ -44,7 +44,7 @@ function cors(req: HttpRequest, deps: Deps): Record<string, string> {
   if (!origin || !deps.origins.includes(origin)) return {};
   return {
     'access-control-allow-origin': origin,
-    'access-control-allow-headers': 'authorization, apikey, content-type, accept, prefer, x-client-info, content-profile, accept-profile',
+    'access-control-allow-headers': 'authorization, apikey, content-type, accept, prefer, x-client-info, content-profile, accept-profile, x-device-proof',
     'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS',
     'access-control-max-age': '600',
     vary: 'Origin',
@@ -94,14 +94,14 @@ export async function handle(req: HttpRequest, deps: Deps): Promise<HttpResponse
         await tx.query(`select set_config('role', 'service_role', true)`);
         const [c] = await tx.query<{ uid: string | null; aal: 'aal1' | 'aal2' }>(`select uid, aal from auth.caller($1, $2)`, [identity.sub, identity.session]);
         if (!c?.uid) throw apiError(401, 'PGRST301', "This sign-in isn't linked to an account yet. Sign in again.");
-        caller = { role: 'authenticated', uid: c.uid, aal: c.aal };
+        caller = { role: 'authenticated', uid: c.uid, aal: c.aal, session: identity.session, ...(identity.authTime ? { authTime: identity.authTime } : {}) };
       }
       let a: Answer;
       if (parts[0] === 'auth' && parts[1] === 'v1') {
         if (caller.role !== 'authenticated' || !identity) throw apiError(401, 'PGRST301', 'Sign in first');
         a = await mfaRequest(tx, caller, identity, method, parts.slice(2), body, deps.issuer, now);
       } else {
-        await actAs(tx, caller);
+        await actAs(tx, caller, { proof: header(req.headers, 'x-device-proof'), path: '/' + parts.slice(2).join('/') });
         if (parts[0] === 'rest' && parts[1] === 'v1' && parts[2] === 'rpc' && parts.length === 4) {
           if (method !== 'POST') throw apiError(405, 'PGRST117', 'Call functions with POST');
           a = await callFunction(tx, parts[3], body ?? {});

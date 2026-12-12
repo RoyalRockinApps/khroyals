@@ -15,6 +15,7 @@ export const apiError = (status: number, code: string, message: string, details:
 
 /** PostgREST's table from SQLSTATE to HTTP status (docs: "Errors" → "SQL errors"). */
 export function statusFor(code: string, signedIn: boolean): number {
+  if (/^PT[1-5][0-9]{2}$/.test(code)) return Number(code.slice(2));   // raise sqlstate 'PT401': the status itself
   if (code === '42501') return signedIn ? 403 : 401;
   if (code === '23503' || code === '23505') return 409;
   if (code === '25006') return 405;

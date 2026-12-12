@@ -154,6 +154,21 @@ async function setRedirects() {
   console.log('✓ sign-in links may return to the app and the web portal');
 }
 
+/**
+ * Short-lived access tokens and one-use refresh tokens. One sign-in per account (…_one_session.sql) refuses a replaced
+ * sign-in's database requests at once, but Realtime and Storage only see that once its token runs out: 10 minutes.
+ * Not fatal: a plan or API that refuses a field keeps Supabase's defaults (an hour).
+ */
+async function setSessionLimits() {
+  const r = await fetch(`https://api.supabase.com/v1/projects/${REF}/config/auth`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jwt_exp: 600, refresh_token_rotation_enabled: true, security_refresh_token_reuse_interval: 10 }),
+  });
+  if (!r.ok) console.log(`· token lifetimes unchanged (${r.status}): ${await r.text()}`);
+  else console.log('✓ sign-in tokens last 10 minutes and refresh tokens are used once');
+}
+
 /** Sign-in emails show the 6-digit code the app asks for (instead of only a magic link). */
 async function configureAuthEmail() {
   const [{ name }] = await sql(`select app.brand('connect_name') as name`);
@@ -202,8 +217,10 @@ if (seed) {
 if (deployOnly) {
   await deployPush();
   await setRedirects();
+  await setSessionLimits();
 } else if (TOKEN) {
   await configureAuthEmail();
+  await setSessionLimits();
   await deployPush();
   const director = process.argv.find((a) => a.startsWith('--director='))?.split('=')[1];
   if (director) {

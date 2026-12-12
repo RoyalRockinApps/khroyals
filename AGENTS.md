@@ -59,6 +59,19 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   `src/comms/SsoButtons.tsx` shows only the providers switched on in Supabase, `ssoProviders`).
   Same-email accounts are linked; new people still wait for approval, and `app.handle_new_user`
   names them from what the provider sends. Don't reintroduce passwords or demo logins in the app.
+- **One sign-in per account, held by its device** (`app.active_sessions`, private; `src/api/oneSession.ts`): signing in
+  anywhere (phone or web) signs the account out everywhere else. `session()` claims each new sign-in (`session_claim`:
+  ends the account's other `auth.sessions` and drops other devices' push tokens, `push_tokens.session_id`) with a secret
+  made on the device (`src/api/deviceKey.ts`: keychain/keystore, this device only, after first unlock so background
+  check-ins work; `deviceKey.web.ts`: a non-extractable WebCrypto key in IndexedDB). Every `/rest/v1` and
+  `/functions/v1` request then carries `x-device-proof` (`src/api/deviceProof.ts`: HMAC of `<session id>.<seconds>`,
+  on the server's clock), and `app.check_request` (PostgREST's `db_pre_request`, set on the `authenticator` role; the AWS
+  API's `actAs` calls it too) answers PT401 `session_replaced` to a sign-in older than the claim and `device_proof` to the
+  claimed sign-in without a fresh proof; the app then signs out here and says why on the sign-in card, which also warns
+  before logging in. Edge Functions that call as the caller pass the header on and allow it in CORS
+  (`tests/one-session.test.ts`). Settings: `one_session` 'off' turns it off; `one_session_strict` 'true' refuses sign-ins
+  that never claimed (apps from before it) once they're gone. Realtime and Storage don't run the check: they stop when
+  the token runs out (10 minutes, `setSessionLimits`). Never add a request path that skips the check for signed-in people.
 - **Demo accounts (`--demo` only) must never get admin powers.** Admin roles
   (`admin_roles`; director is built in) and permissions are only for real accounts.
   There may be several directors but never zero (trigger `app.keep_a_director`);

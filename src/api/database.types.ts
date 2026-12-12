@@ -2649,12 +2649,14 @@ export type Database = {
       push_tokens: {
         Row: {
           platform: string | null
+          session_id: string | null
           token: string
           updated_at: string
           user_id: string
         }
         Insert: {
           platform?: string | null
+          session_id?: string | null
           token: string
           updated_at?: string
           user_id: string
@@ -5306,6 +5308,7 @@ export type Database = {
         }
       }
       sent_forms: { Args: never; Returns: Json }
+      session_claim: { Args: { p_key: string; p_platform?: string }; Returns: Json }
       send_notification: {
         Args: {
           p_audience: string

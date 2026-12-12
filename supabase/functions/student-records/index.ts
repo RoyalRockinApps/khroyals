@@ -27,7 +27,7 @@ import { systemFor } from './systems.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-device-proof',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 const reply = (status: number, body: unknown) =>
@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
     const apikey = req.headers.get('apikey') ?? Deno.env.get('SUPABASE_ANON_KEY');
     if (!auth || !apikey) return reply(401, { error: 'Sign in first.' });
     // As the caller: the database decides whose records they read.
-    const caller = createClient(URL_, apikey, { auth: { persistSession: false }, global: { headers: { Authorization: auth } } });
+    const caller = createClient(URL_, apikey, { auth: { persistSession: false }, global: { headers: { Authorization: auth, 'x-device-proof': req.headers.get('x-device-proof') ?? '' } } });
     const { data: access, error } = await caller.rpc('student_record_access', body.studentId ? { p_student: body.studentId } : {});
     if (error) return reply(error.code === '42501' ? 403 : 400, { error: error.message });
 
