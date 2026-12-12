@@ -694,9 +694,11 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   Supabase-only pieces. A migration that adds, changes or drops a `cron.schedule` job changes `aws/db/jobs.ts` too; a
   new `subscribeChanges` filter needs its column in both `realtime.routes` (compat.sql) and `ROUTES`
   (`aws/api/realtime.ts`); a table query with a filter or select the AWS API doesn't read yet (`aws/api/rest.ts`) is
-  better as a function. The tests check all three. The infrastructure (`aws/infra`, CDK) has its own `package.json`
-  and isn't in `npm test`: after changing it or `aws/lambda/`, run `npm install && npm run typecheck && npm run synth`
-  there. A new school is picked up from `schools/index.js`.
+  better as a function. The tests check all three. The infrastructure is Terraform (`aws/terraform`: `bootstrap/`, `foundation/`,
+  `platform/` with `modules/school`; us-east-2) with its own `package.json`, outside `npm test`: after changing it or
+  `aws/lambda/`, run `npm install && npm run validate` there (bundles the Lambdas, `terraform validate`, `terraform test`
+  against mocked providers). A new school goes in both `platform/envs/*.tfvars` (`tests/aws-terraform.test.ts` checks).
+  Never put a password, key or state file in it.
 - All writes go through `SECURITY DEFINER` functions that call `app.can()` /
   `app.require_permission()`; tables are read-only to clients (except `events`).
   Keep it that way — new write paths need a function + a DB test.

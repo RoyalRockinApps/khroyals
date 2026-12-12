@@ -1,6 +1,6 @@
 /**
  * Bundles the Lambdas (aws/lambda/*.ts) into dist/<name>/index.js, one file each with node-postgres inside, for the
- * stack to upload. The migration Lambda also carries the SQL it runs: the compatibility layer, the shared migrations
+ * Terraform to zip and upload (platform/lambdas.tf). The migration Lambda also carries the SQL it runs: the compatibility layer, the shared migrations
  * and each school's own (dist/migrate/sql/).
  */
 import { build } from 'esbuild';
@@ -31,6 +31,7 @@ for (const name of ['api', 'scheduler', 'cognito', 'migrate']) {
 }
 
 const sql = join(dist, 'migrate', 'sql');
+/** @param {string} f */
 const sqlOnly = (f) => statSync(f).isDirectory() || f.endsWith('.sql');
 mkdirSync(join(sql, 'migrations'), { recursive: true });
 cpSync(join(root, 'aws', 'db', 'compat.sql'), join(sql, 'compat.sql'));

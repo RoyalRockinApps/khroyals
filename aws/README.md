@@ -2,7 +2,7 @@
 
 The app's backend is moving to AWS's own services (ROADMAP → *Move from Supabase to AWS*). This folder is that work.
 Nothing here runs in production yet, and no AWS account exists for it; everything is checked by tests in PGlite, and
-the infrastructure code (`infra/`) builds a CloudFormation template without touching AWS.
+the infrastructure code (`terraform/`) validates and plans against mocked providers without touching AWS.
 
 **The idea:** keep the database exactly as it is (every migration, function and RLS policy unchanged) and rebuild the
 Supabase services around it on AWS, answering the app in the same shape Supabase does. Then the app changes only in
@@ -34,7 +34,7 @@ Supabase services around it on AWS, answering the app in the same shape Supabase
 | Realtime (postgres_changes) | AppSync Events: "this changed" pokes, the app fetches again | `api/realtime.ts`, `realtime.poke` in `db/compat.sql` |
 | pg_net calls to Edge Functions | The outbox: sent after the transaction commits | `aws.outbox` / `aws.drain`, `api/effects.ts` |
 | pg_cron | EventBridge (every minute) → scheduler Lambda | `db/jobs.ts`, `api/scheduler.ts` |
-| The Supabase project itself | One CDK stack: network, Aurora, RDS Proxy, the Lambdas, and each school's pieces | `infra/` |
+| The Supabase project itself | Terraform: the accounts, then per environment the network, Aurora, RDS Proxy, the Lambdas, and each school's pieces | `terraform/` |
 | Edge Functions (7) | Node Lambdas | not ported yet (below) |
 
 ### How a request works
@@ -85,9 +85,9 @@ Supabase services around it on AWS, answering the app in the same shape Supabase
 | Database layer for plain Postgres (`db/compat.sql`) | Done; every migration and the seed run on it |
 | API core: functions, table reads, errors, caller, outbox | Done, tested end to end against the real schema |
 | Files, live updates, step-up MFA, Cognito linking, scheduler | Done, tested |
-| Lambda entry points (`lambda/`: API, scheduler, Cognito trigger, migrations) | Written; bundled by `infra/build.mjs`; not deployed |
+| Lambda entry points (`lambda/`: API, scheduler, Cognito trigger, migrations) | Written; bundled by `terraform/build.mjs`; not deployed |
 | AWS account (Organization, billing alerts) | **Needs Ben** |
-| Infrastructure as code (CDK, `infra/`) | Written; builds a valid template (`npm run synth`); not deployed |
+| Infrastructure as code (Terraform, `terraform/`) | Written for us-east-2: accounts, platform, backups; `terraform validate` and `terraform test` pass; not deployed |
 | Edge Functions → Lambdas (7) | Not started |
 | The app's AWS backend in `src/api/` | Not started |
 | Moving the data, then a test school, WCA, KH | Not started |
@@ -102,7 +102,7 @@ both in `npm test`.
    (`EXPO_PUBLIC_BACKEND`), so the same app can talk to either. Sign-in (`src/api/auth.ts`), files
    (`src/api/storage.ts` and the other `storage.from` calls), live updates (`src/api/realtime.ts`), the car pass
    (`src/carline/carPass.ts`) and the four `functions.invoke` calls get AWS versions; `rpc()` and `from()` don't change.
-2. **Build AWS for a test school** — the account, the CDK stacks, the database (`compat.sql`, migrations,
+2. **Build AWS for a test school** — the accounts (`terraform/foundation`), the platform (`terraform/platform`), the database (`compat.sql`, migrations,
    `select realtime.sync()`), the seven Lambdas, a test school's pool, bucket and Events API.
 3. **Prove it** — the app's web test (`npm run test:web`) and a real phone against the test school; a car line load
    test with 20–30 schools' worth of traffic in one hour.
@@ -115,28 +115,30 @@ both in `npm test`.
 **Needs Ben:** an AWS account (best: an Organization with separate accounts for production and testing), billing
 alerts, and who owns it (the platform's account, not a school's: the agreement's subprocessor list names AWS).
 
-**Infrastructure (`infra/`, CDK):** one stack, `SchoolAppsPlatform` (`lib/platform-stack.ts`), for every school in
-`schools/index.js`. Shared: a VPC (two zones, one NAT gateway), Aurora PostgreSQL 17 Serverless v2 (0.5–16 capacity
-units, encrypted, IAM sign-in, 14 days of backups and point-in-time restore, deletion protection), RDS Proxy (IAM and
-TLS required; it signs in to the database as `school_api` with its own secret), the API, scheduler and migration
-Lambdas (Node 22 on ARM, in the VPC, logs kept three months), the HTTP API (`/{proxy+}`, throttled to 1,000 requests a
-second, bursts of 2,000) and an EventBridge rule every minute. Per school: a Cognito user pool (Essentials plan,
-passwordless email code, self sign-up, the pre-token-generation trigger Lambda, one public app client, a year's
-refresh token; kept if the stack is deleted), an S3 bucket (private, SSL only, versions kept 30 days, CORS for the web
-app; kept), and an AppSync Events API (namespace `db`: subscribe with the school's Cognito tokens, publish with IAM).
-The API and scheduler may publish there, delete that school's Cognito users and files, and invoke `<school>-*`
-Lambdas. `build.mjs` bundles the Lambdas (with node-postgres) into `dist/`, and the SQL into the migration Lambda.
+**Infrastructure (`terraform/`, see [terraform/README.md](terraform/README.md)):** three steps from the management
+account. `bootstrap/` makes the state bucket; `foundation/` the Organization, the prod, test and backup accounts, root
+access locked down (no root passwords in member accounts), alerts on any root or break-glass sign-in, the organization's
+audit trail, the budget and Identity Center admins; `platform/` (per environment, us-east-2) a VPC (two zones, one NAT
+gateway, S3 through a gateway endpoint), Aurora PostgreSQL 17 Serverless v2 (0.5–16 capacity units, encrypted with its
+own KMS key, IAM sign-in, TLS only, 14 days of point-in-time restore, deletion protection in prod), RDS Proxy (IAM and
+TLS required; it signs in as `school_api` with a secret that is never in Terraform's state), the API, scheduler and
+migration Lambdas (Node 22 on ARM, in the VPC, logs kept three months), the HTTP API (`/{proxy+}`, throttled to 1,000
+requests a second, bursts of 2,000, access logs without query strings), an EventBridge rule every minute, alarms, and
+daily AWS Backup copies (35 days here, 90 in a locked vault in the backup account). Per school (`modules/school`): a
+Cognito user pool (Essentials, passwordless email code, the pre-token-generation trigger, one public app client with
+15-minute tokens and rotating 30-day refresh tokens; kept if Terraform would delete it), an S3 bucket (private, TLS
+only, versions kept 30 days, CORS for the web app; kept) and an AppSync Events API (namespace `db`: subscribe with the
+school's sign-in, publish with IAM). `build.mjs` bundles the Lambdas (with node-postgres) into `dist/`, and the SQL into
+the migration Lambda.
 
-To try it: `cd aws/infra && npm install && npm run typecheck && npm run synth` (writes `cdk.out/`; no AWS account
-needed). The first real deploy needs the account, `npx cdk bootstrap`, then `npm run deploy` and the migration Lambda
-(`MigrateFunction` in the stack's outputs) invoked once.
+To try it: `cd aws/terraform && npm install && npm run validate` (needs the terraform CLI; no AWS account needed).
 
-Still to add or decide before the first deploy:
-- How Lambdas in the VPC reach AWS's APIs: the NAT gateway now (simplest; about $33 a month plus data), or VPC
-  endpoints for S3, Secrets Manager, Lambda, Cognito and AppSync. Price both with the AWS pricing calculator.
+Still to add or decide before the first deploy (also in terraform/README.md → Open choices):
+- How Lambdas in the VPC reach AWS's APIs: the NAT gateway now, or VPC endpoints. Price both with the AWS pricing
+  calculator.
 - RDS Proxy (now) vs the RDS Data API: cost against connection handling.
-- SES as the sign-in code sender (a verified domain per school; `sesFrom` in `SchoolConfig`), Apple and Google as
-  identity providers on each pool, WAF on the API, a custom domain, alarms and billing alerts.
+- SES as the sign-in code sender (`ses_from` per school), Apple and Google as identity providers on each pool, WAF on
+  the API, a custom domain.
 - The schools' own Lambdas (below), with their secrets in Secrets Manager.
 - **How long file links last.** Links are signed with the API Lambda's role, whose credentials last a few hours, so a
   link can stop working before the `expiresIn` it was asked for. The app keeps profile photo links for 20 hours

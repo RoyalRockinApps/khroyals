@@ -1,0 +1,10 @@
+# Copy to foundation.tfvars (kept out of git) and fill in.
+accounts = {
+  prod   = "aws-prod@net-incorporated.com"
+  test   = "aws-test@net-incorporated.com"
+  backup = "aws-backup@net-incorporated.com"
+}
+alert_emails       = ["aws-alerts@net-incorporated.com"]
+monthly_budget_usd = 400
+identity_center    = false
+admins             = []

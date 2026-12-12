@@ -1,0 +1,11 @@
+.terraform/
+.terraform.lock.hcl.bak
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+dist/
+node_modules/
+*.tfvars
+!*.tfvars.example
+!platform/envs/*.tfvars

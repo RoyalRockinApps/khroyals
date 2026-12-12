@@ -1,0 +1,2 @@
+# terraform init -backend-config=envs/prod.s3.tfbackend -backend-config="bucket=<bootstrap's state_bucket>"
+key = "platform/prod/terraform.tfstate"
