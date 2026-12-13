@@ -38,7 +38,7 @@ function AppsTabButton({ onPress, 'aria-selected': selected }: { onPress?: (e: a
           style={({ pressed }) => [hs.apps, pressed && { transform: [{ scale: 0.94 }] }]}>
           <GoldRing size={BUTTON} />
           <View style={hs.face}>
-            <Image source={require('@school/assets/icon.png')} style={hs.shield} />
+            <Image source={require('@school/assets/icon.png')} fadeDuration={0} style={hs.shield} />
           </View>
         </Pressable>
         <Text accessible={false} allowFontScaling={false} style={[hs.homeLabel, { color: on ? TAB_ACTIVE : TAB_INACTIVE }]}>Home</Text>

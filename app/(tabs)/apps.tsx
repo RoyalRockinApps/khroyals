@@ -148,6 +148,8 @@ export default function Apps() {
   });
   useEffect(() => () => setTourPage(null), []);
   return (
+    // Android fades every picture in again (300 ms) whenever the tab comes back into view, so the tiles turn that off
+    // (fadeDuration={0}); without it the whole page flashes as if it were loading each time Home is tapped.
     <View ref={tour.box} collapsable={false} style={s.screen}>
       <ScrollView ref={tour.ref} onScroll={tour.onScroll} scrollEventThrottle={32} style={{ flex: 1 }}>
       {!staff && <GoldBar />}
@@ -176,7 +178,7 @@ export default function Apps() {
             <View>
               <View style={{ width: 84, height: 84, borderRadius: 24, overflow: 'hidden', backgroundColor: a.color, alignItems: 'center', justifyContent: 'center',
                 borderWidth: a.elevated ? 3 : 0, borderColor: GOLD }}>
-                {a.image ? <Image source={a.image} style={{ width: a.elevated ? 78 : 84, height: a.elevated ? 78 : 84 }} accessible={false} />
+                {a.image ? <Image source={a.image} fadeDuration={0} style={{ width: a.elevated ? 78 : 84, height: a.elevated ? 78 : 84 }} accessible={false} />
                   : <Ionicons name={a.icon} size={42} color="#fff" />}
               </View>
               {a.elevated && (
