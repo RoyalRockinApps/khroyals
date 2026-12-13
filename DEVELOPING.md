@@ -119,12 +119,10 @@ npx expo export --platform web --output-dir dist   # production build (served un
 2. Commit and push to **`main`**.
 3. GitHub Actions runs:
    - **Android APK** — typecheck + tests, then a release APK (≈25 min) → artifact.
-   - **Web app (GitHub Pages)** — web export → https://royalrockinapps.github.io/khroyals/ (≈2 min).
 4. If a run fails at `npm ci` with `ECONNRESET`, it's a network blip on the
    runner: use **Re-run failed jobs**. Anything else is a real failure — read the log.
 
-GitHub Pages must be set to **Settings → Pages → Source: GitHub Actions**. If
-it's "Deploy from a branch", GitHub publishes the README instead of the app.
+The web app isn't deployed by a push any more (README → Web app).
 
 ## 5. Backend (Supabase)
 

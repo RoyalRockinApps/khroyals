@@ -904,17 +904,17 @@ coach, student, a muted student, or a parent and watch permissions change.
 4. Push notifications via `expo-notifications`; builds via EAS (`eas build -p all`).
 5. Student data: plan for FERPA/COPPA review, records retention, and district approval.
 
-## Web app (GitHub Pages)
+## Web app
 
-**Actions → Web app (GitHub Pages)** publishes the web version (school site,
-Royals Connect and the admin portal) to **https://royalrockinapps.github.io/khroyals/**
-on every push to `main`. One-time setup: *Settings → Pages → Source: GitHub Actions*.
-The build is served under `/khroyals` (`expo.experiments.baseUrl`).
+The web version (school site, Royals Connect and the admin portal) isn't published automatically any more: the
+GitHub Pages workflow was removed once the repo went private. Build it with
+`npx expo export --platform web --output-dir dist` (`SCHOOL=wca` and `--output-dir dist/wca` for WCA) and host
+`dist/` wherever the school's web app will live. It's built for `/khroyals` (`expo.experiments.baseUrl`), and deep links
+need the host to send unknown paths to the app's `index.html`.
 
-**Demo overview:** **https://royalrockinapps.github.io/khroyals/overview/** is a one-page
-summary of every feature (tap one for its workflow and safeguards) with a running-cost tab
-(Supabase vs AWS, with a slider from 300 to 50,000 people, monthly or yearly). It's `overview/index.html`, copied into the
-site by the web workflow, and deliberately not linked from the app. Update it when features change.
+**Demo overview:** `overview/index.html` is a one-page summary of every feature (tap one for its workflow and
+safeguards) with a running-cost tab (Supabase vs AWS, with a slider from 300 to 50,000 people, monthly or yearly),
+deliberately not linked from the app. Host it with the web app. Update it when features change.
 
 ## Download the Android APK
 
