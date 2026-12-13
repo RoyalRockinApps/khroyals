@@ -24,6 +24,7 @@ import { GOLD, NAVY } from '../../src/sports/ui';
 import { SCHOOL } from '../../src/school';
 import { MainFolder } from '../../src/schoolForms/MainFolder';
 import { EDGE_WIDTH } from '../../src/ScreenEdge';
+import { saveHomeSnapshot, useHomeSnapshot, type HomeSnapshot } from '../../src/homeSnapshot';
 import { useStaffViewSetting } from '../../src/staffView';
 import { setTourPage, useTourScroller } from '../../src/tour/tour';
 import { TourSpot } from '../../src/tour/TourSpot';
@@ -73,10 +74,12 @@ const APPS = ALL_APPS.filter((a) => a.href !== '/handbook' || PAGES.length > 0);
  * The signed-in person (which apps they see depends on their role). Coming back to the page picks up a changed profile
  * but never forgets who's signed in while it's loading; signing out reaches it through onAuthChange.
  */
-function usePerson() {
+function usePerson(snap: HomeSnapshot | null) {
   const [person, setPerson] = useState<Person | null>(() => me());
+  // Until the profile is in, the one this phone saw last for this account.
+  useEffect(() => { if (snap?.person) setPerson((was) => was ?? snap.person!); }, [snap]);
   useEffect(() => {
-    const check = () => session().then(setPerson).catch(() => {});
+    const check = () => session().then((p) => { setPerson(p); if (p) saveHomeSnapshot({ person: p }); }).catch(() => {});
     check();
     return onAuthChange(check);
   }, []);
@@ -100,37 +103,47 @@ function useActiveAlerts(staff: boolean) {
  * Staff with admin powers (a tier or single permissions) get the Admin portal's card in staff view, and those who send
  * the school's notifications the Announcements tile.
  */
-function useHasAdmin(staff: boolean) {
+function useHasAdmin(staff: boolean, snap: HomeSnapshot | null) {
   const [powers, setPowers] = useState({ admin: false, announce: false });
+  const [known, setKnown] = useState(false);   // the live answer is in
+  // The last answer this phone saw, until the live one comes in.
+  useEffect(() => { if (snap && !known) setPowers({ admin: !!snap.admin, announce: !!snap.announce }); }, [snap, known]);
   useEffect(() => {
     if (!staff) { setPowers({ admin: false, announce: false }); return; }
     if (!live) { setPowers({ admin: true, announce: true }); return; }  // demo builds show them (nothing is really sent)
-    myAccess().then((a) => setPowers({ admin: !!a && (!!a.tier || a.granted.length > 0), announce: mayHave(a, 'push.send') }))
-      .catch(() => setPowers({ admin: false, announce: false }));
+    myAccess().then((a) => {
+      const next = { admin: !!a && (!!a.tier || a.granted.length > 0), announce: mayHave(a, 'push.send') };
+      setKnown(true); setPowers(next); saveHomeSnapshot(next);
+    }).catch(() => { /* keep what's shown (no connection) */ });
   }, [staff]);
   return powers;
 }
 
 /** Whether this person is a parent here: a parent account, or staff with children (asked once). */
-function useIsParent(person: Person | null, staff: boolean) {
+function useIsParent(person: Person | null, staff: boolean, snap: HomeSnapshot | null) {
   const [kids, setKids] = useState(false);
+  const [known, setKnown] = useState(false);
+  useEffect(() => { if (snap && !known) setKids(!!snap.kids); }, [snap, known]);
   useEffect(() => {
     if (!staff || !live) { setKids(false); return; }
-    myChildren().then((c) => setKids(c.length > 0)).catch(() => setKids(false));
+    myChildren().then((c) => { setKnown(true); setKids(c.length > 0); saveHomeSnapshot({ kids: c.length > 0 }); })
+      .catch(() => { /* keep what's shown (no connection) */ });
   }, [staff]);
   return !!person && !person.pending && (person.schoolRole === 'parent' || kids);
 }
 
 export default function Apps() {
-  const person = usePerson();
+  // What this phone saw last for this account, so the page draws complete at once and the network only confirms it.
+  const snap = useHomeSnapshot();
+  const person = usePerson(snap);
   const staff = isSchoolStaff(person);
   // Active alerts show in both views: staff on Standard still need to see them.
   const active = useActiveAlerts(staff);
-  const { admin, announce } = useHasAdmin(staff);
+  const { admin, announce } = useHasAdmin(staff, snap);
   const [staffSetting, setStaffSetting] = useStaffViewSetting();
   const staffView = staff && staffSetting;
   const student = !!person && !person.pending && person.schoolRole === 'student';
-  const parent = useIsParent(person, staff);
+  const parent = useIsParent(person, staff, snap);
   // Until we know who's signed in (the app is still loading their profile), no tiles: never someone else's set.
   const tiles = live && !person ? [] : visibleTiles(APPS, { staffView, family: isFamily(person), admin, announce, student, substitute: isSubstitute(person),
     grade: person?.grade, parent });

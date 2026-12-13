@@ -1,6 +1,7 @@
 /** session: internal API implementation. Screens import the connect facade. */
 import * as mock from './mockApi';
 import type { Person } from './types';
+import { clearHomeSnapshot } from '../homeSnapshot';
 import { live, run, sb } from './client';
 import { avatarUrl, signAvatars } from './storage';
 import { toPerson } from './mappers';
@@ -67,13 +68,13 @@ export async function hasSignIn(): Promise<boolean> {
 
 export async function signOut() {
   if (live) { const { error } = await sb().auth.signOut(); if (error) throw error; }
-  accountId = null; clearSession();
+  accountId = null; clearSession(); clearHomeSnapshot();
 }
 
 /** Sign out on this device only, without asking the server (once the account is deleted there). */
 export async function signOutHere() {
   if (live) await sb().auth.signOut({ scope: 'local' }).catch(() => {});
-  accountId = null; clearSession();
+  accountId = null; clearSession(); clearHomeSnapshot();
 }
 
 export const onAuthChange = (cb: () => void) => {
