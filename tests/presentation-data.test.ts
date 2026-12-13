@@ -256,7 +256,8 @@ test('loads, shows up for the parent, their class and the student, loads again, 
     [['maps', 'Red Chevrolet Tahoe SUV'], ['estimate', 'Green Toyota Camry Car']], 'two on their way, in their cars');
   // What the test logins see: the parent's own tickets, invite and group; the teacher's turned-in work; the sub's days.
   await as(ME);
-  assert.equal(await count(`select jsonb_array_elements(my_tickets())`), 3);
+  // Their paid tickets (my_tickets() hides a show more than a day past by the real clock; the sample show is Dec 11).
+  assert.equal(await count(`select 1 from tickets t join ticket_orders o on o.id = t.order_id where o.buyer_id = auth.uid() and o.status = 'paid'`), 3);
   assert.deepEqual((await db.query<any>(`select status from volunteer_invites`)).rows.map((r) => r.status), ['pending']);
   assert.equal(await count(`select 1 from posts`), 11, 'the Room Parents group, and the 6th and 2nd grade chats');
   const extras = Object.values((await one(`select post_extras(array_agg(id)) as x from posts`)).x) as any[];
