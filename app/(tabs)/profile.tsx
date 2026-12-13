@@ -11,7 +11,7 @@ import { router, useFocusEffect } from 'expo-router';
 import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  ROLE_LABELS, isSchoolStaff, live, mySettings, myVehicles, signOut, type MySettings, type Vehicle,
+  ROLE_LABELS, isSchoolStaff, live, myAccess, mySettings, myVehicles, signOut, type Access, type MySettings, type Vehicle,
 } from '../../src/api/connect';
 import { forgetCarPass } from '../../src/carline/carPass';
 import { disableAutoCheckIn } from '../../src/carline/autoCheckIn';
@@ -32,10 +32,12 @@ export default function Profile() {
   const [me] = useMe();
   const [settings, setSettings] = useState<MySettings | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[] | null>(null);
+  const [access, setAccess] = useState<Access | null>(null);
   // What each row says is set now, fresh whenever the tab comes back into view.
   useFocusEffect(useCallback(() => {
     mySettings().then(setSettings).catch(() => {});
     myVehicles().then(setVehicles).catch(() => {});
+    myAccess().then(setAccess).catch(() => {});
   }, []));
 
   if (me === undefined) return <Loading />;
@@ -58,7 +60,11 @@ export default function Profile() {
   const drives = !me.pending && (adult || family);
   const alerts = isSchoolStaff(me) || sub;
   const quiet = settings?.quietStart && settings.quietEnd ? `Quiet hours ${timeLabel(settings.quietStart)} – ${timeLabel(settings.quietEnd)}` : null;
-  const role = `${ROLE_LABELS[me.schoolRole] ?? me.schoolRole}${me.grade != null ? ` · grade ${me.grade}` : ''}`;
+  // An admin role (Director, Office…) names the job better than the account type: an admin shows just the role, anyone
+  // else with one (a teacher in the Office role) shows both.
+  const adminRole = access?.isDirector ? 'Director' : access?.roleName ?? null;
+  const kind = ROLE_LABELS[me.schoolRole] ?? me.schoolRole;
+  const role = `${adminRole && me.schoolRole === 'admin' ? adminRole : adminRole ? `${kind} · ${adminRole}` : kind}${me.grade != null ? ` · grade ${me.grade}` : ''}`;
   const leave = () => disablePush().then(disableAutoCheckIn).then(forgetCarPass).then(signOut).then(() => router.replace('/connect'));
 
   return (

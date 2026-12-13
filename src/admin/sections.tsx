@@ -3,9 +3,9 @@
  * dashboard (app/admin/index.tsx) on its own screen (app/admin/[section].tsx), and the admin tools that live in
  * other apps. What each admin sees follows their role and permissions; the database enforces the same rules.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { ComponentProps } from 'react';
-import { Alert, Platform, Text, View } from 'react-native';
+import { Alert, Platform, ScrollView, Text, View } from 'react-native';
 import type { Href } from 'expo-router';
 import type { Ionicons } from '@expo/vector-icons';
 import {
@@ -19,6 +19,7 @@ import { gradeLabel } from '../comms/grades';
 import type { SchoolRole } from '../comms/types';
 import { Avatar, Button, C, Card, Chip, Field, H, Loading, P, s } from '../ui';
 import { SCHOOL } from '../school';
+import { SectionPage, useScrollTop } from './SectionPage';
 
 const PAGE = 20;
 const ROLES: SchoolRole[] = ['admin', 'teacher', 'staff', 'substitute', 'parent', 'family', 'student'];
@@ -31,6 +32,11 @@ const pill = (label: string, on: boolean, onPress: () => void, color = C.primary
   <Text key={label} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
     style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', borderWidth: 1,
       borderColor: C.line, backgroundColor: on ? color : '#fff', color: on ? '#fff' : C.ink }}>{label}</Text>
+);
+/** Choices in one line that scrolls sideways, so a pinned filter row stays short. */
+const pillRow = (pills: ReactNode[]) => (
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -16 }}
+    contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>{pills}</ScrollView>
 );
 const link = (label: string, onPress: () => void, color = C.primary) => (
   <Text onPress={onPress} accessibilityRole="button" style={{ color, fontWeight: '700' }}>{label}</Text>
@@ -178,12 +184,14 @@ function PersonCard({ p, links, access, roles, onChange }: {
 }
 
 function Pager({ offset, total, onPage }: { offset: number; total: number; onPage: (o: number) => void }) {
+  const toTop = useScrollTop();
   if (total <= PAGE) return null;
+  const go = (o: number) => { onPage(o); toTop(); };
   return (
     <View style={[s.row, { justifyContent: 'space-between' }]}>
-      <Button label="‹ Previous" kind="ghost" disabled={offset === 0} onPress={() => onPage(Math.max(0, offset - PAGE))} />
+      <Button label="‹ Previous" kind="ghost" disabled={offset === 0} onPress={() => go(Math.max(0, offset - PAGE))} />
       <Text style={{ color: C.muted }}>{offset + 1}–{Math.min(offset + PAGE, total)} of {total}</Text>
-      <Button label="Next ›" kind="ghost" disabled={offset + PAGE >= total} onPress={() => onPage(offset + PAGE)} />
+      <Button label="Next ›" kind="ghost" disabled={offset + PAGE >= total} onPress={() => go(offset + PAGE)} />
     </View>
   );
 }
@@ -200,18 +208,23 @@ function People({ access, roles, initialFilter = 'all' }: { access: Access; role
   useEffect(() => setOffset(0), [q, filter]);
   const changed = () => { setReload((n) => n + 1); loadLinks(); };
 
-  return (
+  // The search, filters and count stay pinned on top while the list scrolls.
+  const top = (
     <>
       <Field label="Search people" placeholder="Name or email" autoCapitalize="none" value={q} onChangeText={setQ} />
-      <View style={[s.row, { flexWrap: 'wrap' }]}>{FILTERS.map(([k, l]) => pill(l, filter === k, () => setFilter(k)))}</View>
+      {pillRow(FILTERS.map(([k, l]) => pill(l, filter === k, () => setFilter(k))))}
+      {page && <P muted>{page.total === 0 ? 'Nobody matches.' : `${page.total} ${page.total === 1 ? 'person' : 'people'}`}</P>}
+    </>
+  );
+  return (
+    <SectionPage top={top}>
       {!page ? <Loading /> : (
         <>
-          <P muted>{page.total === 0 ? 'Nobody matches.' : `${page.total} ${page.total === 1 ? 'person' : 'people'}`}</P>
           {page.people.map((p) => <PersonCard key={p.id} p={p} links={links} access={access} roles={roles} onChange={changed} />)}
           <Pager offset={offset} total={page.total} onPage={setOffset} />
         </>
       )}
-    </>
+    </SectionPage>
   );
 }
 
@@ -326,22 +339,34 @@ function AccessCard({ p, roles, catalog, onChange }: { p: AdminPerson; roles: Ad
   );
 }
 
+type AdminTab = 'admins' | 'roles' | 'give';
+const ADMIN_TABS: [AdminTab, string][] = [['admins', 'Directors & admins'], ['roles', 'Roles'], ['give', 'Give access']];
+
 function Admins({ catalog, roles, reloadRoles }: { catalog: PermissionInfo[]; roles: AdminRole[]; reloadRoles: () => void }) {
   const [reload, setReload] = useState(0);
   const [q, setQ] = useState('');
   const [offset, setOffset] = useState(0);
   const [newRole, setNewRole] = useState(false);
+  const [tab, setTab] = useState<AdminTab>('admins');
+  const toTop = useScrollTop();
   const admins = usePeople('', 'admins', 100, 0, reload);
   const search = usePeople(q.trim(), 'all', PAGE, offset, reload, q.trim() !== '');
   useEffect(() => setOffset(0), [q]);
   const changed = () => { setReload((n) => n + 1); reloadRoles(); };
   const meId = me()?.id;
-  if (!admins) return <Loading />;
-  const directors = admins.people.filter((p) => p.adminTier === 'director');
-  const others = admins.people.filter((p) => p.adminTier !== 'director');
+  const directors = admins?.people.filter((p) => p.adminTier === 'director') ?? [];
+  const others = admins?.people.filter((p) => p.adminTier !== 'director') ?? [];
+  // Three short pages instead of one long one; the tabs stay pinned on top, and giving access starts with its search.
+  const top = (
+    <>
+      {pillRow(ADMIN_TABS.map(([k, l]) => pill(l, tab === k, () => { setTab(k); toTop(); })))}
+      {tab === 'give' && <Field label="Find a person" placeholder="Name or email" autoCapitalize="none" value={q} onChangeText={setQ} />}
+    </>
+  );
 
   return (
-    <>
+    <SectionPage top={top}>
+      {!admins ? <Loading /> : tab === 'admins' ? (<>
       <H>Directors</H>
       <P muted>Directors have every permission and manage admins and roles. You can have several, but never none — add the new director before the old one steps down.</P>
       {directors.map((p) => (
@@ -360,18 +385,17 @@ function Admins({ catalog, roles, reloadRoles }: { catalog: PermissionInfo[]; ro
         </Card>
       ))}
 
+      <H>People with admin access</H>
+      {others.length === 0 ? <P muted>Nobody else yet. Find someone under Give access.</P>
+        : others.map((p) => <AccessCard key={`${p.id}:${p.adminTier}:${p.granted.join()}`} p={p} roles={roles} catalog={catalog} onChange={changed} />)}
+      </>) : tab === 'roles' ? (<>
       <H>Roles</H>
-      <P muted>Roles bundle permissions. Create one for each job (for example "Athletics Director" with calendar and notifications), then assign it below.</P>
+      <P muted>Roles bundle permissions. Create one for each job (for example "Athletics Director" with calendar and notifications), then give it to people under Give access.</P>
       {roles.map((r) => <RoleCard key={`${r.id}:${r.name}:${r.permissions.join()}`} role={r} catalog={catalog} onChange={changed} />)}
       {newRole ? <RoleCard role={null} catalog={catalog} onChange={changed} startOpen onCancel={() => setNewRole(false)} />
         : <Button label="+ New role" kind="ghost" onPress={() => setNewRole(true)} />}
-
-      <H>People with admin access</H>
-      {others.length === 0 ? <P muted>Nobody else yet.</P>
-        : others.map((p) => <AccessCard key={`${p.id}:${p.adminTier}:${p.granted.join()}`} p={p} roles={roles} catalog={catalog} onChange={changed} />)}
-
-      <H>Give someone access</H>
-      <Field label="Find a person" placeholder="Name or email" autoCapitalize="none" value={q} onChangeText={setQ} />
+      </>) : (<>
+      {q.trim() === '' && <P muted>Search for a staff member by name or email, then give them a role, extra permissions or make them a director.</P>}
       {q.trim() !== '' && (!search ? <Loading /> : (
         <>
           {search.people.filter((p) => !p.pending && p.adminTier !== 'director').map((p) =>
@@ -380,7 +404,8 @@ function Admins({ catalog, roles, reloadRoles }: { catalog: PermissionInfo[]; ro
           <Pager offset={offset} total={search.total} onPage={setOffset} />
         </>
       ))}
-    </>
+      </>)}
+    </SectionPage>
   );
 }
 

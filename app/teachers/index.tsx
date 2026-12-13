@@ -3,11 +3,12 @@
  * children's teachers and writes to them about that child (`?family=1` conversations: the child's parents and the
  * teacher; the child isn't in them), and reads their children's own conversations. A teacher switches between their
  * students' conversations and their students' parents', and can start either. Admins with Student messages read all
- * of them. Staff who are parents get both sides (`?show=students|parents|children`; `?child=` narrows a parent's view
+ * of them, kept apart from their own and folded away. A teacher's tabs read top to bottom: write to someone new (a
+ * searchable list), their conversations, then Help sessions. Staff who are parents get both sides (`?show=students|parents|children`; `?child=` narrows a parent's view
  * to one child, from the Student app). Students and teachers also find Help sessions here (app/teachers/help.tsx).
  */
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, Text, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -18,7 +19,7 @@ import {
 import { gradeLabel } from '../../src/comms/grades';
 import { SCHOOL } from '../../src/school';
 import { SectionTitle } from '../../src/volunteer/parts';
-import { Button, C, Card, H, Loading, P, s } from '../../src/ui';
+import { Button, C, Card, Field, H, Loading, P, s } from '../../src/ui';
 
 type View_ = 'students' | 'parents' | 'children';
 type Data = {
@@ -91,58 +92,100 @@ export default function AskTheTeacher() {
     <>
       {header}
       {views.length > 1 && <ViewSwitch views={views} view={view} onChange={setPicked} dot={unreadIn} />}
-      {staff && view !== 'children' && <HelpLink sub="Offer extra help to the classes you lead" />}
     </>
   );
 
   if (view === 'children') return <ChildrenView top={top} me={me} kids={kids} data={data} kidIds={kidIds} />;
 
-  // A teacher's side: their students' conversations, or their students' parents'.
-  if (view === 'parents') {
-    const list = data.families.filter((c) => !kidIds.has(c.studentId));
-    const started = new Set(list.filter((c) => c.teacherId === me.id).map((c) => c.studentId));
-    const others = data.contacts.filter((x) => !started.has(x.studentId));
-    return (
-      <FlatList style={s.screen} contentContainerStyle={s.pad} data={list} keyExtractor={(c) => c.id}
-        ListHeaderComponent={<>{top}<P muted>Conversations with your students' parents, about their child. The students don't see these.</P></>}
-        ListEmptyComponent={<Card><P muted>No conversations with parents yet.</P></Card>}
-        renderItem={({ item: c }) => (
-          <Row title={c.teacherId === me.id ? `${c.studentName}'s parents` : `${c.studentName}'s parents · ${c.teacherName}`}
-            sub={c.parents ?? undefined} last={c.lastBody} at={c.lastMessageAt} unread={c.unread} onPress={() => router.push(`/teachers/${c.id}?family=1`)} />
-        )}
-        ListFooterComponent={others.length > 0 ? (
-          <View style={{ gap: 8, marginTop: 8 }}>
-            <SectionTitle icon="people-outline" title="Write to a student's parents" />
-            {others.map((x) => (
-              <Row key={x.studentId} title={`${x.studentName}'s parents`} sub={[x.parents, gradeLabel(x.grade), x.classes].filter(Boolean).join(' · ')}
-                onPress={() => router.push({ pathname: '/teachers/[id]', params: { id: 'new', student: x.studentId, teacher: me.id, family: '1',
-                  who: `${x.studentName}'s parents` } })} />
-            ))}
-          </View>
-        ) : null} />
-    );
-  }
+  // A teacher's side, the same three steps on both tabs: write to someone new, your conversations, and (for admins who
+  // review student messages) other teachers' conversations, kept apart and folded away.
+  const parents = view === 'parents';
+  const mineAll = parents ? data.families.filter((c) => !kidIds.has(c.studentId)) : data.conversations.filter((c) => !kidIds.has(c.studentId));
+  const mine = mineAll.filter((c) => c.teacherId === me.id);
+  const others = mineAll.filter((c) => c.teacherId !== me.id);
+  const started = new Set(mine.map((c) => c.studentId));
+  const people: Pick[] = parents
+    ? data.contacts.filter((x) => !started.has(x.studentId)).map((x) => ({
+      id: x.studentId, title: `${x.studentName}'s parents`, sub: [x.parents, gradeLabel(x.grade), x.classes].filter(Boolean).join(' · '),
+      go: () => router.push({ pathname: '/teachers/[id]', params: { id: 'new', student: x.studentId, teacher: me.id, family: '1', who: `${x.studentName}'s parents` } }),
+    }))
+    : data.students.filter((x) => !started.has(x.studentId)).map((x) => ({
+      id: x.studentId, title: x.studentName, sub: [gradeLabel(x.grade), x.classes].filter(Boolean).join(' · '),
+      go: () => router.push({ pathname: '/teachers/[id]', params: { id: 'new', student: x.studentId, teacher: me.id } }),
+    }));
+  const teaches = (parents ? data.contacts : data.students).length > 0 || mine.length > 0;
+  const open = (c: { id: string }) => router.push(parents ? `/teachers/${c.id}?family=1` : `/teachers/${c.id}`);
+  const row = (c: TeacherConversation | FamilyConversation, theirs: boolean) => (
+    <Row key={c.id} title={parents ? `${c.studentName}'s parents` : c.studentName}
+      sub={[parents ? (c as FamilyConversation).parents : null, theirs ? `with ${c.teacherName}` : null].filter(Boolean).join(' · ') || undefined}
+      last={c.lastBody} at={c.lastMessageAt} unread={c.unread} onPress={() => open(c)} />
+  );
 
-  const list = data.conversations.filter((c) => !kidIds.has(c.studentId));
-  const started = new Set(list.filter((c) => c.teacherId === me.id).map((c) => c.studentId));
-  const others = data.students.filter((x) => !started.has(x.studentId));
   return (
-    <FlatList style={s.screen} contentContainerStyle={s.pad} data={list} keyExtractor={(c) => c.id}
-      ListHeaderComponent={<>{top}<P muted>Conversations with the students in your classes. Their parents can read them too.</P></>}
-      ListEmptyComponent={<Card><P muted>No conversations yet.</P></Card>}
-      renderItem={({ item: c }) => (
-        <Row title={c.teacherId === me.id ? c.studentName : `${c.studentName} · ${c.teacherName}`}
-          last={c.lastBody} at={c.lastMessageAt} unread={c.unread} onPress={() => router.push(`/teachers/${c.id}`)} />
-      )}
-      ListFooterComponent={others.length > 0 ? (
-        <View style={{ gap: 8, marginTop: 8 }}>
-          <SectionTitle icon="people-outline" title="Your students" />
-          {others.map((x) => (
-            <Row key={x.studentId} title={x.studentName} sub={[gradeLabel(x.grade), x.classes].filter(Boolean).join(' · ')}
-              onPress={() => router.push({ pathname: '/teachers/[id]', params: { id: 'new', student: x.studentId, teacher: me.id } })} />
-          ))}
-        </View>
-      ) : null} />
+    <ScrollView style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
+      {top}
+      <P muted>{parents
+        ? 'You and a student\'s parents, about their child. The student doesn\'t see these.'
+        : 'You and the students in your classes. Their parents can read along.'}</P>
+
+      {people.length > 0 && <NewMessage label={parents ? 'Write to a student\'s parents' : 'Write to a student'} people={people} />}
+
+      {teaches && (<>
+        <SectionTitle icon="chatbubbles-outline" title="Your conversations" />
+        {mine.length ? mine.map((c) => row(c, false))
+          : <Card><P muted>None yet. Use {parents ? 'Write to a student\'s parents' : 'Write to a student'} above to start one.</P></Card>}
+      </>)}
+
+      {others.length > 0 && <Others count={others.length} startOpen={!teaches}>{others.map((c) => row(c, true))}</Others>}
+      {!teaches && !others.length && <Card><P muted>Nothing here: you don't lead a class yet.</P></Card>}
+
+      {teaches && <View style={{ marginTop: 12 }}><HelpLink sub="Offer extra help to the classes you lead" /></View>}
+    </ScrollView>
+  );
+}
+
+type Pick = { id: string; title: string; sub: string; go: () => void };
+
+/** Step one: a button that opens a searchable list of the people this teacher can write to. */
+function NewMessage({ label, people }: { label: string; people: Pick[] }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const term = q.trim().toLowerCase();
+  const shown = people.filter((p) => !term || `${p.title} ${p.sub}`.toLowerCase().includes(term));
+  if (!open) return <Button label={`＋ ${label}`} onPress={() => setOpen(true)} />;
+  return (
+    <Card style={{ gap: 8 }}>
+      <View style={s.row}>
+        <Text style={{ flex: 1, fontWeight: '800', color: C.ink }}>{label}</Text>
+        <Text onPress={() => { setOpen(false); setQ(''); }} accessibilityRole="button" style={{ color: C.muted, fontWeight: '700' }}>Cancel</Text>
+      </View>
+      {people.length > 6 && <Field label="Search" placeholder="Name or class" value={q} onChangeText={setQ} autoFocus />}
+      {shown.slice(0, 40).map((p) => (
+        <Pressable key={p.id} onPress={p.go} accessibilityRole="button" accessibilityLabel={p.title}
+          style={({ pressed }) => [s.row, { paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.line }, pressed && { opacity: 0.6 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', color: C.ink }}>{p.title}</Text>
+            {!!p.sub && <Text style={{ color: C.muted }} numberOfLines={1}>{p.sub}</Text>}
+          </View>
+          <Ionicons name="create-outline" size={18} color={C.primary} />
+        </Pressable>
+      ))}
+      {!shown.length && <P muted>Nobody matches.</P>}
+    </Card>
+  );
+}
+
+/** Other teachers' conversations, which admins with Student messages may read: apart from the person's own, folded. */
+function Others({ count, startOpen, children }: { count: number; startOpen: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = useState(startOpen);
+  return (
+    <View style={{ gap: 8, marginTop: 8 }}>
+      <SectionTitle icon="eye-outline" title={`Other teachers' conversations (${count})`}
+        right={<Text onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }}
+          style={{ color: C.primary, fontWeight: '700' }}>{open ? 'Hide' : 'Show'}</Text>} />
+      {open && <P muted>You can read these because you review student messages; only the teacher and the family write in them.</P>}
+      {open && children}
+    </View>
   );
 }
 

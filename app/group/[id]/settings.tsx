@@ -41,7 +41,7 @@ export default function GroupSettingsScreen() {
     <ScrollView style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: 'Group settings' }} />
       {!archived && (<>
-        <SettingsForm value={v} onChange={setV} />
+        <SettingsForm value={v} onChange={setV} lockable />
         <Button label="Save" onPress={save} />
       </>)}
 

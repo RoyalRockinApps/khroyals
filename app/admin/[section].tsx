@@ -3,11 +3,12 @@
  * on Needs approval), /admin/students, /admin/classes, /admin/admins, /admin/activity, /admin/usage. Behind the authenticator code
  * (MfaGate) and the section's permission, like the dashboard.
  */
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import type { PeopleFilter } from '../../src/api/connect';
 import { ClassesPanel } from '../../src/admin/ClassesPanel';
 import { ActivitySection, AdminsSection, PEOPLE_FILTERS, PeopleSection, SECTIONS } from '../../src/admin/sections';
+import { SectionPage } from '../../src/admin/SectionPage';
 import { StudentsPanel } from '../../src/admin/StudentsPanel';
 import { UsageSection } from '../../src/admin/UsageSection';
 import { MfaGate } from '../../src/comms/MfaGate';
@@ -24,14 +25,17 @@ export default function AdminSection() {
       <MfaGate>{(access) => (!def ? box('There’s no such page in the Admin portal.')
         : !access.permissions.includes(def.perm) ? box(`${def.title} is for admins with that permission.`)
         : (
-          <ScrollView style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
-            {def.key === 'people' && <PeopleSection access={access} filter={start} />}
-            {def.key === 'students' && <StudentsPanel />}
-            {def.key === 'classes' && <ClassesPanel />}
-            {def.key === 'admins' && <AdminsSection />}
-            {def.key === 'activity' && <ActivitySection />}
-            {def.key === 'usage' && <UsageSection />}
-          </ScrollView>
+          // People and Admins & roles lay out their own page, with a pinned search or tabs on top.
+          def.key === 'people' ? <PeopleSection access={access} filter={start} />
+            : def.key === 'admins' ? <AdminsSection />
+            : (
+              <SectionPage>
+                {def.key === 'students' && <StudentsPanel />}
+                {def.key === 'classes' && <ClassesPanel />}
+                {def.key === 'activity' && <ActivitySection />}
+                {def.key === 'usage' && <UsageSection />}
+              </SectionPage>
+            )
         ))}</MfaGate>
     </>
   );
