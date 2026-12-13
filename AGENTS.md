@@ -768,7 +768,9 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   notification that starts the app) still has the tabs underneath and a back button. Keep it.
 - **An app's settings go behind its header gear** (`ManageButton`, `src/ManageButton.tsx`): one gear, shown only to
   people who can use what's behind it; one item opens it, more open a "Manage …" sheet. Don't add settings buttons or
-  links to a screen's content; buttons that make something (+ Add event, + Opportunity) stay on the screen.
+  links to a screen's content; buttons that make something (+ Add event, + Opportunity) stay on the screen. Mount it with
+  `headerRight: manageHeader(app, items)`, never an always-set `headerRight` that may render nothing: iOS 26 draws a glass
+  circle around every header item, so an empty one shows as a blank circle (`tests/manage-button.test.ts`).
 - **Needs you today** (the staff Planner): `staff_today` counts what's waiting on a teacher or staff member (admin
   counts only with the permission, so in an `aal2` session) and `src/info/needsYou.ts` turns each key into a row that
   opens its screen. A new key goes in both (`tests/needs-you.test.ts` compares them). Counts only; never names.

@@ -14,7 +14,7 @@ import {
   campusCheckFor, errorText, onSiteList, onSiteToday, removeVisitor, setDismissalTime, signInVisitor, signOutVisitor, visitorsToday,
   type ExpectedVisitor, type OnSiteBucket, type OnSiteList, type OnSiteStudent, type OnSiteToday, type Visitor,
 } from '../src/api/connect';
-import { ManageButton } from '../src/ManageButton';
+import { manageHeader } from '../src/ManageButton';
 import { clock } from '../src/carline/format';
 import { gradeLabel } from '../src/comms/grades';
 import { MfaGate } from '../src/comms/MfaGate';
@@ -72,10 +72,8 @@ function Desk() {
     return () => clearInterval(timer);
   }, [load]));
 
-  const gear = <Stack.Screen options={{ headerRight: () => (
-    <ManageButton app="On-Site Attendance" items={[{ icon: 'time-outline', label: 'Dismissal time',
-      sub: 'After it, students still here show as at activities, in extended care or not sent home yet', onPress: () => setEditing(true) }]} />
-  ) }} />;
+  const gear = <Stack.Screen options={{ headerRight: manageHeader('On-Site Attendance', [{ icon: 'time-outline', label: 'Dismissal time',
+    sub: 'After it, students still here show as at activities, in extended care or not sent home yet', onPress: () => setEditing(true) }]) }} />;
   if (error && !t) return <View style={[s.screen, s.pad]}>{gear}<Card><P>{error}</P></Card></View>;
   if (!t || !list || !visitors) return <>{gear}<Loading /></>;
 

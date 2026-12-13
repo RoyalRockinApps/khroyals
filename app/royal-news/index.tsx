@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   deleteNewsletter, errorText, importNewsletter, issueDate, listNewsletters, live, myAccess, session, type NewsletterSummary,
 } from '../../src/api/connect';
-import { ManageButton } from '../../src/ManageButton';
+import { manageHeader } from '../../src/ManageButton';
 import { mayHave, needsCodeFor } from '../../src/comms/mfa';
 import { VerifyCard } from '../../src/comms/MfaGate';
 import { Button, C, Card, Field, H, Loading, P, s } from '../../src/ui';
@@ -64,10 +64,9 @@ export default function RoyalNews() {
   const remove = (n: NewsletterSummary) => confirm('Delete this issue?', `${n.title}, ${issueDate(n.sentOn)}`,
     () => deleteNewsletter(n.id).then(load).catch((e) => Alert.alert('Not deleted', errorText(e))));
 
-  const header = <Stack.Screen options={{ title: SCHOOL.newsName, headerRight: () => (
-    <ManageButton app={SCHOOL.newsName} items={canTest ? [{ icon: 'flask-outline', label: 'A/B test: the Planner card',
-      sub: `Which ${SCHOOL.newsName} card gets more people reading`, href: { pathname: '/experiments/[key]', params: { key: 'royal_news_card' } } }] : []} />
-  ) }} />;
+  const header = <Stack.Screen options={{ title: SCHOOL.newsName, headerRight: manageHeader(SCHOOL.newsName, canTest ? [{ icon: 'flask-outline',
+    label: 'A/B test: the Planner card', sub: `Which ${SCHOOL.newsName} card gets more people reading`,
+    href: { pathname: '/experiments/[key]', params: { key: 'royal_news_card' } } }] : []) }} />;
   if (!issues) return <>{header}<Loading /></>;
   const byMonth = new Map<string, NewsletterSummary[]>();
   issues.forEach((n) => byMonth.set(month(n.sentOn), [...(byMonth.get(month(n.sentOn)) ?? []), n]));

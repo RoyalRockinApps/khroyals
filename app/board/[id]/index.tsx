@@ -15,7 +15,7 @@ import {
 import { BoardFrame, BoardHeading, PhotoStrip, PinnedItem, PinnedItems, backgroundOf, boardInset } from '../../../src/boards/Corkboard';
 import { boardHeading } from '../../../src/boards/decor';
 import { PostCard } from '../../../src/boards/News';
-import { ManageButton } from '../../../src/ManageButton';
+import { manageHeader } from '../../../src/ManageButton';
 import { GOLD, NAVY } from '../../../src/sports/ui';
 import { confirmThen, stamp } from '../../../src/sports/team/parts';
 import { oops } from '../../../src/study/ui';
@@ -78,7 +78,7 @@ export default function BoardScreen() {
 
   return (
     <ScrollView ref={scroll} style={s.screen} contentContainerStyle={[s.pad, { gap: 18 }]}>
-      <Stack.Screen options={{ title, headerRight: () => <ManageButton app="board" items={gear} /> }} />
+      <Stack.Screen options={{ title, headerRight: manageHeader('board', gear) }} />
 
       <View onLayout={(e) => setBoardWidth(e.nativeEvent.layout.width)}>
         <BoardFrame background={board.background} border={board.border}>
