@@ -4343,7 +4343,8 @@ test('lunch visits: the office opens lunch times, families book after reading th
   const schoolDays = (await rows(`select d::date as day from generate_series('${ymd}'::date, '${ymd}'::date + 13, interval '1 day') d
     where not app.lunch_closed(d::date)`)).map((x) => iso(x.day));
   assert.deepEqual(openDays, schoolDays);
-  assert.ok(openDays.length >= 5 && schoolDays.every((d) => ![0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay())));
+  // A break (Christmas, spring) can close most of two weeks, so only some open day is required; never a weekend.
+  assert.ok(openDays.length > 0 && schoolDays.every((d) => ![0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay())));
   await as('u-p01');
   const notes = await one(`select * from lunch_allergy_notes('${w.id}', '${ava}')`);
   assert.equal(notes.own, 'Peanuts (severe)');

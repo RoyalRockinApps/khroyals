@@ -27,6 +27,7 @@ import { coverLine } from './coverLine';
 import { Folder } from './Folder';
 import { pastForms, pastNotes } from './folderLists';
 import { usesForms } from './FormsGate';
+import { loadHomeSnapshot, saveHomeSnapshot } from '../homeSnapshot';
 
 const OUTSIDE = SCHOOL.theme.dark;
 const TRIM = C.accent;
@@ -41,12 +42,24 @@ export const readOnlyFolder = (p: Person | null | undefined) => !!p && !p.pendin
 function useFolderData(person: Person | null, staffView: boolean) {
   const [data, setData] = useState<Data | null>(null);
   const eligible = !!person && (usesForms(person) || readOnlyFolder(person)) && !staffView;
+  // The papers this phone saw last for this account, at once, so the Folder doesn't pop in after the network answers;
+  // the live ones replace them.
+  const fresh = useRef(false);
+  useEffect(() => {
+    if (!eligible) return;
+    loadHomeSnapshot().then((s) => { if (!fresh.current && s?.folder) setData(s.folder as Data); }).catch(() => {});
+  }, [eligible]);
   const load = useCallback(async () => {
     if (!eligible) { setData(null); return; }
     try {
-      if (live && isSchoolStaff(person) && (await myChildren()).length === 0) { setData(null); return; }
-      const [news, forms, notes] = await Promise.all([listNewsletters().catch(() => []), myForms(), myFolderNotes()]);
-      setData({ news: news[0] ?? null, forms, notes });
+      const staff = live && isSchoolStaff(person);
+      const [kids, news, forms, notes] = await Promise.all([
+        staff ? myChildren() : null, listNewsletters().catch(() => []), myForms(), myFolderNotes(),
+      ]);
+      const next = kids && kids.length === 0 ? null : { news: news[0] ?? null, forms, notes };
+      fresh.current = true;
+      setData(next);
+      saveHomeSnapshot({ folder: next });
     } catch { /* keep what's shown; it loads again when the page comes back */ }
   }, [eligible, person]);
   useFocusEffect(useCallback(() => { load(); }, [load]));

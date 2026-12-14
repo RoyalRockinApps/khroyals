@@ -41,7 +41,7 @@ export async function removeMyAvatar() {
 /** Staff with people.roles: take down someone's photo. */
 export async function adminClearAvatar(userId: string) {
   await rpc('admin_clear_avatar', { p_user: userId });
-  await session({ refresh: true });
+  await session({ refresh: 'all' });
 }
 
 export async function mySettings(): Promise<MySettings> {

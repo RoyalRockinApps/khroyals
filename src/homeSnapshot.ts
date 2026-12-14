@@ -1,7 +1,7 @@
 /**
  * The Home page's last-known answers, kept on this phone so the page draws complete at once on weak service: who's
  * signed in (their role, grade and approval), whether they hold admin powers or send announcements, and whether they
- * have children here. The page shows these straight away and replaces them as the live answers come in. It's only
+ * have children here, and the Class Folder's papers. The page shows these straight away and replaces them as the live answers come in. It's only
  * what to draw: the database still decides what anyone may do. Kept per account (the sign-in's user id), so another
  * account signing in on this phone never sees someone else's tiles.
  */
@@ -12,7 +12,8 @@ import type { Person } from './api/types';
 
 const KEY = 'khroyals.home.v1';
 
-export type HomeSnapshot = { uid: string; person?: Person; admin?: boolean; announce?: boolean; kids?: boolean };
+/** `folder`: the Class Folder's papers as last loaded (src/schoolForms/MainFolder.tsx); null when it has none to show. */
+export type HomeSnapshot = { uid: string; person?: Person; admin?: boolean; announce?: boolean; kids?: boolean; folder?: unknown };
 
 /** The signed-in account's id, from the sign-in stored on the phone (no network). */
 async function signedInId(): Promise<string | null> {
