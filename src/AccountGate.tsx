@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Animated, AppState, Easing, Keyboard, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { deviceChoice, errorText, hasSignIn, live, me, onAuthChange, onSignedOutNotice, session, signOut, updateMyName } from './api/connect';
+import { deviceChoice, errorText, hasSignIn, live, me, onAuthChange, onPeopleChange, onSignedOutNotice, session, signOut, updateMyName } from './api/connect';
 import { DeviceChoice } from './comms/DeviceChoice';
 import { disableAutoCheckIn } from './carline/autoCheckIn';
 import { forgetCarPass } from './carline/carPass';
@@ -39,8 +39,10 @@ export function useAccountGate(): { gate: Gate; recheck: (refresh?: boolean) => 
     recheck();
     const off = onAuthChange(() => recheck());
     const offDevice = onSignedOutNotice(() => recheck());
+    // A profile read again in the background (approved meanwhile, say) updates the gate without waiting.
+    const offPeople = onPeopleChange(() => { const p = me(); if (p) setGate(gateFor(p, !!deviceChoice())); });
     const front = AppState.addEventListener('change', (state) => { if (state === 'active') recheck(true); });
-    return () => { off(); offDevice(); front.remove(); };
+    return () => { off(); offDevice(); offPeople(); front.remove(); };
   }, [recheck]);
   // Waiting for approval: notice the office's yes without a restart.
   useEffect(() => {

@@ -722,6 +722,12 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
 - All writes go through `SECURITY DEFINER` functions that call `app.can()` /
   `app.require_permission()`; tables are read-only to clients (except `events`).
   Keep it that way — new write paths need a function + a DB test.
+- **Screens never wait on the people directory** (`src/api/session.ts`): everyone's profile (names, roles, grades, photo
+  paths, the photos' signed links; never emails or anything else) is kept on the phone per account and forgotten on
+  sign-out. `session()` answers from it and reloads the server's copy in the background a page at a time (at start, then
+  every 15 minutes) and your own profile on its own; `onPeopleChange` tells screens. It waits only for your own profile on
+  a phone that has none, after `refresh` (your own change) or `refresh: 'all'`. The Main Page's tiles, admin powers and
+  Folder papers are kept the same way (`src/homeSnapshot.ts`): only what to draw, never what anyone may do.
 - **Reads ride out a dropped connection** (`src/api/retryFetch.ts`): table reads and the
   functions in `READ_ONLY_RPCS` are sent again when no answer came back; writes never
   are. Only list `STABLE` functions there (`tests/retry-fetch.test.ts` checks). Asking

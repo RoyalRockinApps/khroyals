@@ -12,7 +12,7 @@ import { Image, Pressable, ScrollView, Text, View, type ImageSourcePropType } fr
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  isFamily, isSchoolStaff, isSubstitute, listAlerts, live, me, myAccess, myChildren, onAuthChange, session, subscribeAlerts, type CriticalAlert, type Person,
+  isFamily, isSchoolStaff, isSubstitute, listAlerts, live, me, myAccess, myChildren, onAuthChange, onPeopleChange, session, subscribeAlerts, type CriticalAlert, type Person,
 } from '../../src/api/connect';
 import { TILES } from '@school/tiles';
 import { AdminButton } from '../../src/admin/AdminButton';
@@ -81,7 +81,10 @@ function usePerson(snap: HomeSnapshot | null) {
   useEffect(() => {
     const check = () => session().then((p) => { setPerson(p); if (p) saveHomeSnapshot({ person: p }); }).catch(() => {});
     check();
-    return onAuthChange(check);
+    // A fresh profile read in the background (role or grade changed) redraws the page.
+    const offPeople = onPeopleChange(() => { const p = me(); if (p) setPerson(p); });
+    const offAuth = onAuthChange(check);
+    return () => { offPeople(); offAuth(); };
   }, []);
   useFocusEffect(useCallback(() => { setPerson((was) => me() ?? was); }, []));
   return person;
