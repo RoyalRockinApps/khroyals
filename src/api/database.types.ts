@@ -5589,6 +5589,7 @@ export type Database = {
       student_course: { Args: { p_course: string }; Returns: Json }
       staff_today: { Args: { p_day?: string }; Returns: Json }
       daily_verse_delete: { Args: { p_day: string }; Returns: undefined }
+      daily_verse_import: { Args: { p_rows: Json }; Returns: Json }
       daily_verse_save: {
         Args: { p_day: string; p_reference: string; p_thought?: string; p_verse: string }
         Returns: {

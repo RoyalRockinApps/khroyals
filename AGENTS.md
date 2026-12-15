@@ -705,9 +705,11 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   it went to. Results are counts only, never names. Don't use a splash page for safety or consent messages (alerts,
   pickup, forms keep their own screens). **Daily verse** (`daily_verses`; Announcements → Daily verse,
   `app/announcements/verses.tsx`): `push.send` holders write a day's reference, verse and thought ahead
-  (`daily_verse_save`, `daily_verse_delete`); students see it on top of their Planner (`src/devotion/VerseCard.tsx`,
-  `daily_verse_today`: today's, else the last week's latest). Everyone signed in may read them; quote a translation the
-  school may use (the KJV is free to quote).
+  (`daily_verse_save`, `daily_verse_delete`), or many days at once from a spreadsheet read on the device (Load verses
+  from a file: `src/devotion/verseFile.ts`, `tests/verse-file.test.ts`; `daily_verse_import` checks every row by
+  `daily_verse_save`'s rules first, so a file loads whole or not at all; the file is never uploaded); students see it on
+  top of their Planner (`src/devotion/VerseCard.tsx`, `daily_verse_today`: today's, else the last week's latest).
+  Everyone signed in may read them; quote a translation the school may use (the KJV is free to quote).
 - **New tables need explicit grants.** Supabase no longer auto-grants new `public`
   tables to the Data API (from Oct 30, 2026), so the migration that creates a table must
   `grant select … to authenticated` (and `anon` if signed-out visitors read it) and

@@ -67,7 +67,7 @@ export {
   type FolderAttachment, type AttachmentUpload,
 } from './folderNotes';
 export { lunchWindows, saveLunchWindow, deleteLunchWindow, lunchClosedDays, closeLunchDay, lunchRules, setLunchRules, lunchKids, lunchSlots, lunchAllergyNotes, bookLunchVisit, cancelLunchVisit, myLunchVisits, lunchVisitors, type LunchWindow, type LunchSlot, type LunchKid, type MyLunchVisit, type LunchVisitor } from './lunch';
-export { dailyVerseToday, dailyVerses, saveDailyVerse, deleteDailyVerse, type DailyVerse } from './dailyVerse';
+export { dailyVerseToday, dailyVerses, saveDailyVerse, deleteDailyVerse, importDailyVerses, type DailyVerse, type VerseImportRow } from './dailyVerse';
 export { helpSessionsMine, saveHelpSession, cancelHelpSession, bookHelpSession, type HelpSession, type HelpSessionInput } from './helpSessions';
 export {
   hallPassesMine, hallPassStudents, hallPassPeople, sendHallPass, hallPassArrived, cancelHallPass, nurseChoices, setNurse,

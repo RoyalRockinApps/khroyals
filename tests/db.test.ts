@@ -6835,6 +6835,46 @@ test("daily verse: the announcement senders write a day's verse ahead; students 
   await db.exec(`delete from daily_verses`);
 });
 
+test('daily verse from a file: many days at once, every row checked first, so a file loads whole or not at all', async () => {
+  const day = async (n: number) => (await one(`select (app.school_today() + ${n})::text as d`)).d as string;
+  const row = (line: number, d: string, reference = 'Psalm 118:24', verse = 'This is the day which the LORD hath made.', thought = '') =>
+    ({ line, day: d, reference, verse, thought });
+  const load = (list: unknown[]) => `select daily_verse_import('${JSON.stringify(list).replace(/'/g, "''")}'::jsonb) as r`;
+  const [d1, d2, d3] = [await day(1), await day(2), await day(3)];
+
+  for (const who of ['u-eng', 'u-p01', 'u-s01']) {
+    await as(who);
+    await rejects(load([row(2, d1)]), /permission/);
+  }
+  await as('u-admin');
+  await rejects(load([row(2, d1)]), /authenticator|permission|verif/i);
+
+  await as('u-admin', true);
+  await one(`select * from daily_verse_save(app.school_today() + 2, 'John 3:16', 'For God so loved the world.', '')`);
+  await rejects(load([]), /no verses/);
+  // A bad row names its row in the spreadsheet, and nothing in the file is saved.
+  await rejects(load([row(2, d1), row(3, await day(-1))]), /Row 3: Pick today or a day coming up/);
+  await rejects(load([row(2, d1), row(3, await day(400))]), /Row 3: Pick a day within the next year/);
+  await rejects(load([row(2, d1), row(3, 'Jan 5')]), /Row 3: Pick today/);
+  await rejects(load([row(2, d1), row(3, d3, ' ')]), /Row 3: Add the reference/);
+  await rejects(load([row(2, d1), row(3, d3, 'Psalm 1:1', '')]), /Row 3: Add the verse/);
+  await rejects(load([row(2, d1), row(3, d3, 'Psalm 1:1', 'x'.repeat(801))]), /Row 3: Keep the verse to 800/);
+  await rejects(load([row(2, d1), row(3, d1)]), /Row 3: That day is in the file twice/);
+  await asSuper();
+  assert.equal((await rows(`select 1 from daily_verses`)).length, 1, 'only the verse written before');
+
+  // A good file saves every day; a day that had one gets the file's.
+  await as('u-admin', true);
+  const r = (await one(load([row(2, d1, 'Psalm 118:24', 'This is the day.', 'A new start.'), row(3, d2, 'Philippians 4:13', 'I can do all things.'), row(4, d3)]))).r;
+  assert.deepEqual(r, { saved: 3, replaced: 1 });
+  await as('u-s01');
+  const saved = await rows(`select day::text, reference, thought from daily_verses order by day`);
+  assert.deepEqual(saved.map((v: any) => [v.day, v.reference, v.thought]),
+    [[d1, 'Psalm 118:24', 'A new start.'], [d2, 'Philippians 4:13', ''], [d3, 'Psalm 118:24', '']]);
+  await asSuper();
+  await db.exec(`delete from daily_verses`);
+});
+
 test('announcements: senders reach an audience now or later; a splash page shows once to each person it went to', async () => {
   const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
   const admin = await uid('u-admin');
