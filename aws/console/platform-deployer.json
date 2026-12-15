@@ -52,7 +52,6 @@
       "Action": [
         "account:CloseAccount",
         "account:PutContactInformation",
-        "account:PutChallengeQuestions",
         "account:DisableRegion",
         "account:EnableRegion",
         "organizations:CloseAccount",
