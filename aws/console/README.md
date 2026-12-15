@@ -1,36 +1,66 @@
-# Console access for deploying (Platform permission set)
+# Console access: your Owner sign-in and a short-lived role for an AI
 
-`platform-deployer.json` is the inline policy for the **Platform** permission set in IAM Identity Center: everyday,
-MFA-protected sign-in that can build and change everything in `aws/terraform` (bootstrap, foundation, platform) in
-every account, on top of `AdministratorAccess`. Its denies, which win over any allow:
+Two ways in, and nothing else for everyday work (root and `breakglass` stay sealed):
+
+| Who | What | How long | Files |
+| --- | --- | --- | --- |
+| You | **Owner** permission set in IAM Identity Center: `AdministratorAccess` minus billing and closing accounts | 4-hour sign-in, MFA every time | `owner.json` |
+| An AI agent | **`ai-agent`** IAM role that only an Owner session can switch into, with session names starting `ai-` | Keys last 1 hour; it has no password and no user | `ai-agent-trust.json`, `ai-agent-policy.json` |
+
+`owner.json` is one deny: payment methods, billing and tax settings, closing accounts and deleting the Organization.
+
+`ai-agent-policy.json` adds these denies on top of `AdministratorAccess` (a deny always wins over an allow):
 
 | Deny | Why |
 | --- | --- |
-| Any region but us-east-2 (and us-east-1, where root sign-in alerts and global services live) | Nothing of ours runs elsewhere; a resource there would be unwatched cost or a hiding place |
-| Closing accounts, deleting or leaving the Organization, payment methods, billing settings, contact info, regions | Owner decisions, done as root |
-| Stopping or changing the `organization` trail; deleting or disabling the root sign-in alert rules or `account-alerts` | The audit trail and break-in alerts stay on (SCPs already do this in member accounts, but SCPs don't apply to the management account) |
-| Resetting, deleting or taking the MFA off the `breakglass` user | Only the sealed kit opens it |
-| Creating access keys or other long-lived credentials | Sign-in is through Identity Center; keys leak |
-| Attaching `AdministratorAccess`, `IAMFullAccess`, `PowerUserAccess`, `AWSOrganizationsFullAccess` to a role, group or user (but `breakglass`) | The Lambdas' roles never need them |
-| Reading school data: files in S3 (all buckets but the Terraform state), secret values, connecting to the database, the RDS Data API, reading or changing Cognito users, restoring backups or snapshots | Deploying never reads families' data |
+| Any region but us-east-2 (and us-east-1, where root sign-in alerts and global services live) | Nothing of ours runs elsewhere |
+| Closing accounts, the Organization, payment methods, billing, contact info | Owner decisions |
+| Stopping or changing the `organization` trail, the root sign-in alert rules or `account-alerts` | The audit trail and break-in alerts stay on |
+| Touching the `breakglass` user | Only the sealed kit opens it |
+| Access keys or other long-lived credentials | The AI only ever holds keys that run out within the hour |
+| Attaching `AdministratorAccess`, `IAMFullAccess`, `PowerUserAccess`, `AWSOrganizationsFullAccess` | The Lambdas' roles never need them |
+| Reading school data: S3 files (except Terraform state), secret values, the database, Cognito users, restoring backups | Deploying never reads families' data |
+| Changing or deleting the `ai-agent` role itself | It can't give itself more |
+| Switching into any other role (`OrganizationAccountAccessRole` is full admin in every member account) | It stays inside these limits |
+| Console passwords, and creating or changing Identity Center users, groups and permission sets | It can't make itself a login |
 
-**What it can't stop:** whoever can deploy can also change the Lambdas' code or their roles, or Identity Center
-itself, and so get to the data or more access. These denies prevent mistakes and casual access; the alerts and the
-organization's trail are what catch misuse. Restoring a backup, closing an account or changing a denied alert is done
-with the `breakglass` user or root.
+**What it can't stop:** whoever can deploy can change the Lambdas' code or roles and so reach the data. The denies
+prevent mistakes and casual access; the organization's trail is what catches misuse, and every call the AI makes is
+logged under the role session `ai-…`.
 
-## Set it up (console, management account, us-east-2)
+The trust policy names this account (`119335496592`, NET DEV). The role is per account: another account needs its own
+`ai-agent` with that account's number in `ai-agent-trust.json`.
 
-1. **IAM Identity Center → Permission sets → Create permission set → Custom permission set.**
-2. Policies: **AWS managed policies** → tick `AdministratorAccess`. **Inline policy** → paste `platform-deployer.json`.
-3. Name `Platform`, session duration **4 hours**. Create.
-4. **AWS accounts** → tick the management account and `school-apps-prod`, `-test`, `-backup` → **Assign users or
-   groups** → yourself → `Platform` → Submit.
-5. **Settings → Authentication → MFA**: every sign-in, security keys or authenticator apps only, and "Block sign-in"
-   when a user has no MFA device.
-6. Sign out, sign in at your Identity Center portal (`https://<your-id>.awsapps.com/start`), choose an account →
-   `Platform`. For Terraform: `aws configure sso`, then `aws sso login --profile <name>`.
-7. Once this works, stop using root and any other admin user. Remove access keys any of them have.
+## Set it up (console, us-east-2)
 
-Changing the policy later: edit the permission set's inline policy, then **Accounts → Update** (re-provision) so every
-account gets the new copy.
+**Owner (you):**
+
+1. IAM Identity Center → **Permission sets → Create permission set → Custom permission set**.
+2. AWS managed policies → tick `AdministratorAccess`. Inline policy → paste `owner.json`.
+3. Name `Owner`, session duration **4 hours**. Create.
+4. **Users → Add user**: yourself, your real email. Finish the email invite and register an MFA device.
+5. **AWS accounts** → tick the account → **Assign users or groups** → you → `Owner` → Submit.
+6. **Settings → Authentication → MFA**: every sign-in, security keys or authenticator apps only, block sign-in
+   without an MFA device.
+
+**The AI's role** (signed in as Owner from your access portal):
+
+1. IAM → **Roles → Create role → Custom trust policy** → paste `ai-agent-trust.json` → Next.
+2. Tick `AdministratorAccess` → Next. Name `ai-agent` → Create role.
+3. Open `ai-agent` → **Add permissions → Create inline policy → JSON** → paste `ai-agent-policy.json` → name
+   `ai-limits` → Create.
+4. On the role's Summary → **Edit** maximum session duration → **1 hour** → Save.
+
+**Handing keys to an AI** (each time; they stop working after an hour): open **CloudShell** as Owner and run
+
+```sh
+aws sts assume-role --role-arn arn:aws:iam::119335496592:role/ai-agent \
+  --role-session-name ai-$(date +%Y%m%d-%H%M) --duration-seconds 3600
+```
+
+Give the AI the `AccessKeyId`, `SecretAccessKey` and `SessionToken` (as `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
+`AWS_SESSION_TOKEN`, with `AWS_REGION=us-east-2`). Never paste them into the repo. To cut it off early: the role →
+**Revoke active sessions**.
+
+Changing a policy later: edit `owner.json` here and the Owner permission set's inline policy, then **Accounts →
+Update** (re-provision); edit `ai-agent-policy.json` here and the role's inline policy.
