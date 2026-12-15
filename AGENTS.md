@@ -772,6 +772,11 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
 - **Every screen has a way back.** `app/_layout.tsx` sets `unstable_settings.initialRouteName
   = '(tabs)'`, so a screen opened straight from a link (khroyals://…, a web address, a
   notification that starts the app) still has the tabs underneath and a back button. Keep it.
+- **Store listings** (`schools/<id>/store/`: listing text, privacy answers, ratings, reviewer notes, privacy policy and
+  account deletion drafts, screenshots; its README is the release checklist). The privacy answers (`privacy.md`, Apple's
+  label and Google's Data safety) and the privacy policy must stay true: a feature that starts keeping a new kind of data
+  (health, location, files, messages…) or a new permission updates them in the same commit. `node scripts/store_check.mjs
+  <id>` checks the text against the stores' limits; `node scripts/store_frames.mjs <id>` makes the screenshots.
 - **An app's settings go behind its header gear** (`ManageButton`, `src/ManageButton.tsx`): one gear, shown only to
   people who can use what's behind it; one item opens it, more open a "Manage …" sheet. Don't add settings buttons or
   links to a screen's content; buttons that make something (+ Add event, + Opportunity) stay on the screen. Mount it with
