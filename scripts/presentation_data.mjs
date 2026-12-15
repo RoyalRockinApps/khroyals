@@ -800,15 +800,36 @@ export function buildSql({ day, today = day, me, children, student = null, volle
   ];
   const verseDays = Array.from({ length: VERSES.length }, (_, i) => sd(i - 3));
 
-  // --- College & Career: the counselor's dates, the high schoolers' progress and transcript requests
+  // --- College & Career: the counselor's dates, scholarships and grants, the high schoolers' progress and transcript requests
   const collegeDates = [
     ['act', 'test', 'ACT', addDays(day, 26), addDays(day, 5), 'https://www.act.org', 'At school, 8:00 AM. Bring two No. 2 pencils, an approved calculator and your ticket.'],
     ['sat', 'test', 'SAT', addDays(day, 47), addDays(day, 20), 'https://satsuite.collegeboard.org', 'At the high school down the road. Digital: bring your charged device.'],
     ['psat', 'test', 'PSAT 10', addDays(day, 75), addDays(day, 40), null, 'For 10th graders, during the school day. Sign up with the counselor.'],
     ['fair', 'event', 'College Fair', addDays(day, 12), null, null, 'In the gym, 6–8 PM. More than 40 colleges, plus a FAFSA help table.'],
-    ['rotary', 'scholarship', 'Rotary Club Scholarship', addDays(day, 33), null, null, '$2,500 for a senior with a record of community service. One-page essay.'],
-    ['teach', 'scholarship', 'Future Teachers Scholarship', addDays(day, 61), null, 'https://www.example.org/future-teachers', '$1,000 for a senior planning to study education.'],
   ].map(([key, kind, title, on, reg, link, details]) => ({ id: uid(`cdate:${key}`), kind, title, on, reg, link, details }));
+  // Scholarships and grants, for some grades or the students the counselor picked (the first two keep the ids they had
+  // on the Dates list), and what the high schoolers marked: applied or won. One closed already.
+  const ALL_HIGH = [9, 10, 11, 12];
+  const opportunities = [
+    { id: uid('cdate:rotary'), kind: 'scholarship', title: 'Rotary Club Scholarship', amount: '$2,500', on: addDays(day, 33), link: null,
+      details: 'For a junior or senior with a record of community service. A one-page essay and a letter from a teacher.', grades: [11, 12] },
+    { id: uid('cdate:teach'), kind: 'scholarship', title: 'Future Teachers Scholarship', amount: '$1,000', on: addDays(day, 61),
+      link: 'https://www.example.org/future-teachers', details: 'For a senior planning to study education.', grades: [12] },
+    { id: uid('copp:state'), kind: 'grant', title: 'State Opportunity Grant', amount: 'Up to $4,000', on: addDays(day, 75), link: 'https://studentaid.gov',
+      details: 'Need-based aid for students going to a college in the state. Fill out the FAFSA first.', grades: [11, 12] },
+    { id: uid('copp:engineers'), kind: 'scholarship', title: 'Young Engineers Award', amount: '$1,500', on: addDays(day, 19), link: null,
+      details: 'For a student with a strong science fair project. Bring your project board to the interview.', grades: ALL_HIGH,
+      picked: [...(senior ? [senior] : []), kid('collins')] },
+    { id: uid('copp:essay'), kind: 'scholarship', title: 'Hometown Essay Contest', amount: '$500', on: addDays(day, -10), link: null,
+      details: 'A 500-word essay on someone in our town who makes a difference.', grades: ALL_HIGH },
+  ];
+  const opportunityMarks = [
+    ...(senior ? [[uid('cdate:rotary'), senior, 'applied']] : []),
+    [uid('cdate:rotary'), kid('turner'), 'applied'],
+    [uid('cdate:teach'), kid('turner'), 'awarded'],
+    [uid('copp:engineers'), kid('collins'), 'applied'],
+    [uid('copp:essay'), kid('reed'), 'awarded'],
+  ];
   // Steps done (by grade and title from the school's checklist), as of a few weeks ago.
   const stepsDone = [
     ...(senior ? [[senior, 10, ['Take the PSAT/NMSQT in October', 'Visit colleges']]] : []),
@@ -1145,6 +1166,7 @@ export function buildSql({ day, today = day, me, children, student = null, volle
     `delete from public.study_notes where id in ${inList(notes.map((n) => n.id))};`,
     `delete from public.daily_verses where updated_by = ${lit(staff('garcia'))};`,
     `delete from public.college_dates where id in ${inList(['act', 'sat', 'psat', 'fair', 'rotary', 'teach'].map((k) => uid(`cdate:${k}`)))};`,
+    `delete from public.college_opportunities where id in ${inList(opportunities.map((o) => o.id))};`,
     `delete from public.transcript_requests where id in ${inList(['state', 'summer', 'turner', 'turner2'].map((k) => uid(`transcript:${k}`)))};`,
     // The senior's own checks stay through a refresh; --remove takes the sample progress out.
     remove && senior ? `delete from public.college_steps_done where student_id = ${lit(senior)};` : '',
@@ -1188,6 +1210,11 @@ export function buildSql({ day, today = day, me, children, student = null, volle
       .replace(/;$/, ' on conflict (day) do nothing;'),
     insert('college_dates', ['id', 'kind', 'title', 'day', 'register_by', 'link', 'details', 'created_by'],
       collegeDates.map((d) => [d.id, d.kind, d.title, d.on, d.reg, d.link, d.details, staff('garcia')])),
+    insert('college_opportunities', ['id', 'kind', 'title', 'amount', 'deadline', 'link', 'details', 'grades', 'for_students', 'created_by', 'created_at'],
+      opportunities.map((o) => [o.id, o.kind, o.title, o.amount, o.on, o.link, o.details, o.grades, !!o.picked, staff('garcia'), at(sd(-20), '15:00')])),
+    insert('college_opportunity_students', ['opportunity_id', 'student_id'], opportunities.flatMap((o) => (o.picked ?? []).map((who) => [o.id, who]))),
+    insert('college_opportunity_marks', ['opportunity_id', 'student_id', 'status', 'updated_at'],
+      opportunityMarks.map(([o, who, status]) => [o, who, status, at(sd(-5), '19:00')])),
     ...stepsDone.map(([who, through, titles]) => `insert into public.college_steps_done (step_id, student_id, done_at) select s.id, ${lit(who)}, ${lit(at(sd(-15), '19:00').ts)}::timestamptz
       from public.college_steps s where s.grade <= ${through} or s.title in ${inList(titles)} on conflict do nothing;`),
     insert('transcript_requests', ['id', 'student_id', 'send_to', 'method', 'address', 'needed_by', 'note', 'status', 'counselor_note', 'handled_by', 'handled_at', 'created_at'],
@@ -1388,7 +1415,8 @@ async function main() {
     (select count(*) from public.section_meetings) as class_times, (select count(*) from public.help_sessions) as help_sessions,
     (select count(*) from public.folder_notes) as folder_notes, (select count(*) from public.folder_note_attachments) as attachments,
     (select count(*) from public.daily_verses) as verses,
-    (select count(*) from public.college_dates) as college_dates, (select count(*) from public.transcript_requests) as transcripts,
+    (select count(*) from public.college_dates) as college_dates, (select count(*) from public.college_opportunities) as scholarships,
+    (select count(*) from public.transcript_requests) as transcripts,
     (select count(*) from public.assignments where id::text like '%') as assignments,
     (select count(*) from public.forms) as forms, (select count(*) from public.market_listings where status = 'open') as listings,
     (select count(*) from public.sports) as activities, (select count(*) from public.volunteer_opportunities where status = 'open') as volunteer`);

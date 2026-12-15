@@ -4378,6 +4378,18 @@ export type Database = {
       transcript_request_cancel: { Args: { p_id: string }; Returns: undefined }
       transcript_request_sent: { Args: { p_id: string; p_note?: string }; Returns: undefined }
       transcript_requests_all: { Args: never; Returns: Json }
+      college_opportunities: { Args: { p_student?: string }; Returns: Json }
+      college_opportunities_all: { Args: never; Returns: Json }
+      college_opportunity_delete: { Args: { p_id: string }; Returns: undefined }
+      college_opportunity_mark: { Args: { p_id: string; p_status: string | null }; Returns: undefined }
+      college_opportunity_save: {
+        Args: {
+          p_amount?: string; p_deadline: string; p_details?: string; p_grades?: number[]; p_id: string | null; p_kind: string; p_link?: string
+          p_students?: string[]; p_tell?: boolean; p_title: string
+        }
+        Returns: string
+      }
+      college_progress: { Args: never; Returns: Json }
       my_safety_reports: { Args: never; Returns: Json }
       safety_report: {
         Args: { p_kind: string; p_named?: boolean; p_people?: string; p_place?: string; p_what: string; p_when?: string }

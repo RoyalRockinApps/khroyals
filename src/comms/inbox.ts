@@ -66,7 +66,12 @@ export function notificationHref(data: Record<string, unknown> | null | undefine
   if (data.questionId) return `/questions/${data.questionId}`;
   if (data.helpSessionId) return '/teachers/help';
   if (data.studentRecord) return '/student';
-  if (data.transcriptRequestId) return data.counsel ? '/college/counsel' : '/college?tab=transcripts';
+  if (data.transcriptRequestId) return data.counsel ? '/college/counsel?tab=requests' : '/college?tab=transcripts';
+  // A new scholarship or grant (a parent's names the child), or a student who won one (the counselors).
+  if (data.collegeOpportunityId) {
+    if (data.counsel) return '/college/counsel?tab=aid';
+    return typeof data.childId === 'string' ? `/college?tab=aid&child=${data.childId}` : '/college?tab=aid';
+  }
   if (data.safetyReportId) return data.reports ? '/safety/reports' : '/safety';
   if (data.teacherThreadId) return `/teachers/${data.teacherThreadId}`;
   if (data.familyThreadId) return `/teachers/${data.familyThreadId}?family=1`;

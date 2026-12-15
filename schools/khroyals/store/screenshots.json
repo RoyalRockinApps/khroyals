@@ -1,0 +1,21 @@
+{
+  "background": "#0A1F4D",
+  "background2": "#00239C",
+  "accent": "#E3C27A",
+  "text": "#FFFFFF",
+  "featureGraphic": {
+    "title": "KH Royals",
+    "subtitle": "Kingdom Heights Preparatory School",
+    "line": "Car line, forms, Royal News, chats and every school day in one place"
+  },
+  "shots": [
+    { "capture": "home", "title": "Everything at Kingdom Heights", "subtitle": "In one app for families, students and staff" },
+    { "capture": "carline", "title": "Check in at the car line", "subtitle": "Or tell the school you're on your way" },
+    { "capture": "folder", "title": "The Folder", "subtitle": "Royal News, class bulletins and forms to sign" },
+    { "capture": "chat", "title": "Royals Connect", "subtitle": "Chats for your grade, class and team" },
+    { "capture": "calendar", "title": "Never miss a school day", "subtitle": "The calendar, dress-up days and events" },
+    { "capture": "activities", "title": "Games, concerts and clubs", "subtitle": "Schedules, team pages and tickets" },
+    { "capture": "student", "title": "Grades and attendance", "subtitle": "From the school's records, whenever you look" },
+    { "capture": "planner", "title": "A Planner for every student", "subtitle": "Classes, assignments and the daily verse" }
+  ]
+}

@@ -7,7 +7,8 @@ import { live, rpc, run, sb } from './client';
 import { current } from './session';
 import { schoolToday } from '../calendar/past';
 
-export type CollegeDateKind = 'test' | 'scholarship' | 'event';
+/** Tests and college events; scholarships and grants have their own list (CollegeOpportunity). */
+export type CollegeDateKind = 'test' | 'event';
 export type CollegeDate = { id: string; kind: CollegeDateKind; title: string; day: string; registerBy: string | null; link: string | null; details: string };
 export type CollegeStep = { id: string; grade: number; title: string; details: string; doneAt: string | null };
 export type TranscriptMethod = 'portal' | 'email' | 'mail';
@@ -22,6 +23,27 @@ export type CollegePlan = {
   steps: CollegeStep[]; requests: TranscriptRequest[];
 };
 export type CollegeStudent = { id: string; name: string; grade: number; done: number; waiting: number };
+export type OpportunityKind = 'scholarship' | 'grant';
+export type OpportunityStatus = 'applied' | 'awarded';
+/** A scholarship or grant as a student (or their parent) sees it, with what the student marked. */
+export type CollegeOpportunity = {
+  id: string; kind: OpportunityKind; title: string; amount: string; deadline: string; link: string | null; details: string;
+  status: OpportunityStatus | null;
+};
+export type OpportunityMark = { studentId: string; name: string; grade: number | null; status: OpportunityStatus; at: string };
+/** For the counselors: who it's for (grades, or the students picked), how many students that is, and who applied or won. */
+export type CounselorOpportunity = Omit<CollegeOpportunity, 'status'> & {
+  grades: number[]; forStudents: boolean; students: { id: string; name: string; grade: number | null }[]; reach: number; marks: OpportunityMark[];
+};
+export type OpportunityInput = {
+  id?: string | null; kind: OpportunityKind; title: string; amount: string; deadline: string; link: string | null; details: string;
+  grades: number[]; students: string[]; tell: boolean;
+};
+/** A 9th–12th grader's progress, for the counselors. */
+export type CollegeProgress = {
+  id: string; name: string; grade: number; hasLogin: boolean; done: number; total: number; behind: number;
+  applied: number; awarded: number; waiting: number; lastDoneAt: string | null;
+};
 
 const noServer = () => { throw new Error('College & Career needs the school server; this build is running on demo data.'); };
 const plus = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -49,10 +71,27 @@ function sampleDates(): CollegeDate[] {
   const t = schoolToday();
   return [
     { id: 'demo-d1', kind: 'test', title: 'ACT', day: plus(t, 26), registerBy: plus(t, 5), link: 'https://www.act.org', details: 'At the school, 8:00 AM. Bring two pencils and your ticket.' },
-    { id: 'demo-d2', kind: 'scholarship', title: 'Community Foundation Scholarship', day: plus(t, 40), registerBy: null, link: null, details: '$2,000 for a senior planning to study education.' },
     { id: 'demo-d3', kind: 'event', title: 'College Fair', day: plus(t, 12), registerBy: null, link: null, details: 'In the gym, 6–8 PM. Over 40 colleges.' },
   ];
 }
+function sampleOpportunities(): CounselorOpportunity[] {
+  const t = schoolToday();
+  return [
+    { id: 'demo-o1', kind: 'scholarship', title: 'Community Foundation Scholarship', amount: '$2,000', deadline: plus(t, 40), link: null,
+      details: 'For a senior planning to study education. A one-page essay and a teacher\'s letter.', grades: [11, 12], forStudents: false, students: [], reach: 2,
+      marks: [{ studentId: 'demo', name: 'Ava Reyes', grade: 11, status: 'applied', at: '2026-12-01T15:00:00Z' }] },
+    { id: 'demo-o2', kind: 'grant', title: 'State Opportunity Grant', amount: 'Up to $4,000', deadline: plus(t, 75), link: 'https://studentaid.gov',
+      details: 'Need-based aid for students going to a college in the state. Fill out the FAFSA first.', grades: [12], forStudents: false, students: [], reach: 1, marks: [] },
+    { id: 'demo-o3', kind: 'scholarship', title: 'Young Engineers Award', amount: '$1,500', deadline: plus(t, 9), link: null,
+      details: 'For a student with a strong science project. Bring your project board to the interview.', grades: [9, 10, 11, 12], forStudents: true,
+      students: [{ id: 'demo', name: 'Ava Reyes', grade: 11 }], reach: 1, marks: [] },
+  ];
+}
+const sampleProgress = (): CollegeProgress[] => [
+  { id: 'demo', name: 'Ava Reyes', grade: 11, hasLogin: true, done: 1, total: 4, behind: 0, applied: 1, awarded: 0, waiting: 1, lastDoneAt: '2026-10-01T12:00:00Z' },
+  { id: 'demo-2', name: 'Noah Turner', grade: 12, hasLogin: true, done: 2, total: 5, behind: 3, applied: 0, awarded: 0, waiting: 0, lastDoneAt: '2026-09-12T12:00:00Z' },
+  { id: 'demo-3', name: 'Maya Collins', grade: 10, hasLogin: false, done: 0, total: 3, behind: 4, applied: 0, awarded: 0, waiting: 0, lastDoneAt: null },
+];
 
 export async function collegeDates(): Promise<CollegeDate[]> {
   if (!live) return sampleDates();
@@ -97,3 +136,34 @@ export async function saveCollegeStep(s: { id?: string | null; grade: number; ti
   return rpc('college_step_save', { p_id: s.id ?? null, p_grade: s.grade, p_title: s.title, p_details: s.details });
 }
 export async function deleteCollegeStep(id: string) { if (!live) noServer(); await rpc('college_step_delete', { p_id: id }); }
+
+// Scholarships and grants
+/** The scholarships and grants for a student: their own, or a parent's child's or (for a counselor) any 9th–12th grader's. */
+export async function collegeOpportunities(studentId?: string | null): Promise<CollegeOpportunity[]> {
+  if (!live) return sampleOpportunities().filter((o) => o.grades.includes(11) || o.students.some((x) => x.id === 'demo'))
+    .map(({ grades: _g, forStudents: _f, students: _s, reach: _r, marks, ...o }) => ({ ...o, status: marks.find((m) => m.studentId === 'demo')?.status ?? null }));
+  if (!current) return [];
+  return ((await rpc('college_opportunities', studentId ? { p_student: studentId } : {})) as unknown as CollegeOpportunity[] | null) ?? [];
+}
+/** A student marks one applied, won or neither (null); winning tells the counselors. */
+export async function markCollegeOpportunity(id: string, status: OpportunityStatus | null) {
+  if (!live) noServer();
+  await rpc('college_opportunity_mark', { p_id: id, p_status: status });
+}
+export async function collegeOpportunitiesAll(): Promise<CounselorOpportunity[]> {
+  if (!live) return sampleOpportunities();
+  return ((await rpc('college_opportunities_all')) as unknown as CounselorOpportunity[]).map((o) => ({ ...o, reach: Number(o.reach) }));
+}
+export async function saveCollegeOpportunity(o: OpportunityInput): Promise<string> {
+  if (!live) noServer();
+  return rpc('college_opportunity_save', { p_id: o.id ?? null, p_kind: o.kind, p_title: o.title, p_deadline: o.deadline, p_amount: o.amount,
+    p_link: o.link ?? '', p_details: o.details, p_grades: o.grades, p_students: o.students, p_tell: o.tell });
+}
+export async function deleteCollegeOpportunity(id: string) { if (!live) noServer(); await rpc('college_opportunity_delete', { p_id: id }); }
+/** Every 9th–12th grader's progress, for the counselors. */
+export async function collegeProgress(): Promise<CollegeProgress[]> {
+  if (!live) return sampleProgress();
+  return ((await rpc('college_progress')) as unknown as CollegeProgress[]).map((p) => ({
+    ...p, done: Number(p.done), total: Number(p.total), behind: Number(p.behind), applied: Number(p.applied), awarded: Number(p.awarded), waiting: Number(p.waiting),
+  }));
+}

@@ -2,22 +2,24 @@
  * College & Career (a 9th–12th grader's tile; parents reach their child's from the Student app with `?child=`, and
  * counselors any student's with `?student=` from the counseling tools). Three tabs (`?tab=`): Checklist (each grade's
  * steps, the student's own grade first, checked off by the student), Dates (the school's tests with their registration
- * deadlines, scholarships and college events still to come; past ones behind Show past) and Transcripts (the student asks
- * for one to go to a college, and sees it waiting, sent or called off). Parents and counselors read; only the student
- * checks off and asks. Counselors get the gear: the counseling tools (app/college/counsel.tsx).
+ * deadlines and college events still to come; past ones behind Show past), Aid (the scholarships and grants the counselors
+ * posted for the student, which the student marks applied or won; closed ones behind Show) and Transcripts (the student
+ * asks for one to go to a college, and sees it waiting, sent or called off). Parents and counselors read; only the
+ * student checks off, marks and asks. Counselors get the gear: the counseling tools (app/college/counsel.tsx).
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  cancelTranscriptRequest, checkCollegeStep, collegeDates, collegePlan, errorText, isFamily, live, me as currentPerson, myAccess, myChildren,
-  requestTranscript, session, type CollegeDate, type CollegePlan, type Person, type TranscriptMethod,
+  cancelTranscriptRequest, checkCollegeStep, collegeDates, collegeOpportunities, collegePlan, errorText, isFamily, live, markCollegeOpportunity,
+  me as currentPerson, myAccess, myChildren, requestTranscript, session, type CollegeDate, type CollegeOpportunity, type CollegePlan,
+  type OpportunityStatus, type Person, type TranscriptMethod,
 } from '../../src/api/connect';
 import { PAST_STYLE, PastToggle, usePastToggle } from '../../src/calendar/PastToggle';
 import { schoolToday } from '../../src/calendar/past';
-import { DateCard, RequestCard, StepRow } from '../../src/college/parts';
-import { METHOD_LABEL, gradeOrder, splitDates, stepsFor } from '../../src/college/lists';
+import { DateCard, OpportunityCard, RequestCard, StepRow } from '../../src/college/parts';
+import { METHOD_LABEL, gradeOrder, splitByDeadline, splitDates, stepsFor } from '../../src/college/lists';
 import { mayHave } from '../../src/comms/mfa';
 import { DateField } from '../../src/forms/DateTimeField';
 import { Band, BandTabs, Stat, Stats } from '../../src/hub';
@@ -25,10 +27,10 @@ import { ManageButton } from '../../src/ManageButton';
 import { NAVY } from '../../src/sports/ui';
 import { Button, C, Card, Field, H, Loading, P, PLACEHOLDER, ask, s } from '../../src/ui';
 
-type Tab = 'checklist' | 'dates' | 'transcripts';
-const TABS: [Tab, string][] = [['checklist', 'Checklist'], ['dates', 'Dates'], ['transcripts', 'Transcripts']];
+type Tab = 'checklist' | 'dates' | 'aid' | 'transcripts';
+const TABS: [Tab, string][] = [['checklist', 'Checklist'], ['dates', 'Dates'], ['aid', 'Aid'], ['transcripts', 'Transcripts']];
 const oops = (e: unknown) => Alert.alert('College & Career', errorText(e));
-type Data = { me: Person | null; plan: CollegePlan | null; dates: CollegeDate[]; kids: Person[]; counselor: boolean };
+type Data = { me: Person | null; plan: CollegePlan | null; dates: CollegeDate[]; aid: CollegeOpportunity[]; kids: Person[]; counselor: boolean };
 
 export default function College() {
   const params = useLocalSearchParams<{ tab?: string; child?: string; student?: string }>();
@@ -39,6 +41,7 @@ export default function College() {
   const [form, setForm] = useState<{ sendTo: string; method: TranscriptMethod; address: string; neededBy: string; note: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const past = usePastToggle();
+  const pastAid = usePastToggle();
   useEffect(() => { if (params.tab && TABS.some(([k]) => k === params.tab)) setTab(params.tab as Tab); }, [params.tab]);
 
   const load = useCallback(async () => {
@@ -51,16 +54,17 @@ export default function College() {
       ]);
       const teens = kids.filter((k) => (k.grade ?? 0) >= 9 && (k.grade ?? 0) <= 12);
       const whose = params.student ?? (student ? null : kid ?? teens[0]?.id ?? null);
-      const [plan, dates] = await Promise.all([
-        whose || student || !live ? collegePlan(whose) : Promise.resolve(null), collegeDates(),
+      const theirs = !!(whose || student || !live);
+      const [plan, dates, aid] = await Promise.all([
+        theirs ? collegePlan(whose) : Promise.resolve(null), collegeDates(), theirs ? collegeOpportunities(whose) : Promise.resolve([]),
       ]);
-      setData({ me, plan, dates, kids: teens, counselor: !live || mayHave(access, 'college.manage') });
-    } catch (e) { oops(e); setData((d) => d ?? { me: null, plan: null, dates: [], kids: [], counselor: false }); }
+      setData({ me, plan, dates, aid, kids: teens, counselor: !live || mayHave(access, 'college.manage') });
+    } catch (e) { oops(e); setData((d) => d ?? { me: null, plan: null, dates: [], aid: [], kids: [], counselor: false }); }
   }, [kid, params.student]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const gear = data?.counselor
-    ? () => <ManageButton app="College & Career" items={[{ icon: 'school-outline', label: 'Counseling tools', sub: 'Requests, students, dates, checklist', href: '/college/counsel' }]} />
+    ? () => <ManageButton app="College & Career" items={[{ icon: 'school-outline', label: 'Counseling tools', sub: 'Students, aid, transcripts, dates, checklist', href: '/college/counsel' }]} />
     : undefined;
   const header = <Stack.Screen options={{ title: 'College & Career', headerRight: gear }} />;
   if (!data) return <>{header}<Loading /></>;
@@ -76,6 +80,17 @@ export default function College() {
   const today = schoolToday();
   const { ahead, past: gone } = splitDates(dates, today);
   const waiting = plan?.requests.filter((r) => r.status === 'requested').length ?? 0;
+  const aid = splitByDeadline(data.aid, today);
+  const mark = (id: string, status: OpportunityStatus | null) => markCollegeOpportunity(id, status).then(load).catch(oops);
+  const marks = (o: CollegeOpportunity) => !self ? null : o.status === null ? <Button label="I applied" kind="ghost" onPress={() => mark(o.id, 'applied')} /> : (
+    <View style={[s.row, { gap: 14, flexWrap: 'wrap' }]}>
+      {o.status === 'applied'
+        ? <Text style={{ color: C.primary, fontWeight: '800' }} accessibilityRole="button" onPress={() => mark(o.id, 'awarded')}>I won it!</Text>
+        : <Text style={{ color: '#15803D', fontWeight: '800' }}>Congratulations!</Text>}
+      <Text style={{ color: C.muted, fontWeight: '700' }} accessibilityRole="button"
+        onPress={() => mark(o.id, o.status === 'awarded' ? 'applied' : null)}>{o.status === 'awarded' ? 'I didn\'t win it' : 'I didn\'t apply'}</Text>
+    </View>
+  );
   const grade = plan?.student.grade ?? null;
   const toggle = (id: string, done: boolean) => checkCollegeStep(id, done).then(load).catch(oops);
   const set = (p: Partial<NonNullable<typeof form>>) => setForm((f) => (f ? { ...f, ...p } : f));
@@ -103,7 +118,7 @@ export default function College() {
           {!self && <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>{plan.student.name}{grade ? ` · ${grade}th grade` : ''}</Text>}
           <Stats>
             <Stat n={stepsFor(plan.steps, grade ?? 9).done} label={`of ${stepsFor(plan.steps, grade ?? 9).steps.length} steps this year`} />
-            <Stat n={ahead.length} label="Dates coming up" />
+            <Stat n={aid.open.length} label="Scholarships open" />
             <Stat n={waiting} label="Transcripts waiting" alert={waiting > 0} />
           </Stats>
           <BandTabs tabs={TABS} value={tab} onChange={setTab} />
@@ -137,10 +152,23 @@ export default function College() {
 
       {tab === 'dates' && (
         <>
-          {ahead.length === 0 && <Card><P muted>No test dates, scholarships or college events coming up yet.</P></Card>}
+          {ahead.length === 0 && <Card><P muted>No test dates or college events coming up yet.</P></Card>}
           {ahead.map((d) => <DateCard key={d.id} d={d} today={today} />)}
           <PastToggle count={gone.length} shown={past.shown} onToggle={past.toggle} noun="dates" />
           {past.shown && gone.map((d) => <View key={d.id} style={PAST_STYLE}><DateCard d={d} today={today} /></View>)}
+        </>
+      )}
+
+      {plan && tab === 'aid' && (
+        <>
+          <P muted>{self ? 'Scholarships and grants your counselor found for you. Mark the ones you apply for, and tell us when you win one.'
+            : `The scholarships and grants for ${plan.student.firstName}. Only ${plan.student.firstName} marks them applied or won.`}</P>
+          {aid.open.length === 0 && <Card><P muted>No scholarships or grants open right now. Your counselor adds them here.</P></Card>}
+          {aid.open.map((o) => <OpportunityCard key={o.id} o={o} today={today} status={o.status}>{marks(o)}</OpportunityCard>)}
+          <PastToggle count={aid.closed.length} shown={pastAid.shown} onToggle={pastAid.toggle} noun="closed ones" />
+          {pastAid.shown && aid.closed.map((o) => (
+            <View key={o.id} style={PAST_STYLE}><OpportunityCard o={o} today={today} status={o.status}>{marks(o)}</OpportunityCard></View>
+          ))}
         </>
       )}
 
