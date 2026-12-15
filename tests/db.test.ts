@@ -6213,7 +6213,7 @@ test('college & career: the counselor keeps dates and the checklist and sends tr
   await asId(counselor, true);
   await rejects(`select college_date_save(null, 'test', 'ACT', app.school_today() + 20, app.school_today() + 25)`, /closes before the test/);
   await rejects(`select college_date_save(null, 'test', 'ACT', app.school_today() + 20, null, 'http://act.org')`, /https/);
-  await rejects(`select college_date_save(null, 'fair', 'ACT', app.school_today() + 20)`, /test, a scholarship or an event/);
+  await rejects(`select college_date_save(null, 'fair', 'ACT', app.school_today() + 20)`, /test or an event/);
   const act = (await one(`select college_date_save(null, 'test', 'ACT', app.school_today() + 20, app.school_today() + 5, 'https://www.act.org', 'At school.') as id`)).id;
   await rejects(`select college_step_save(null, 8, 'Visit colleges')`, /9th to 12th/);
   const step = (await one(`select college_step_save(null, 10, 'Shadow someone at work', '') as id`)).id;
@@ -6270,6 +6270,108 @@ test('college & career: the counselor keeps dates and the checklist and sends tr
   await one(`select college_step_delete('${step}')`);
   await asSuper();
   await db.exec(`delete from transcript_requests; delete from college_dates`);
+});
+
+test('college & career: scholarships and grants reach the students they are for; students mark them; counselors see progress', async () => {
+  const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
+  const [ava, zoe, chloe] = [await uid('u-s01'), await uid('u-s05'), await uid('u-s07')];
+  await asSuper();
+  await db.exec(`update profiles set grade = 10 where id = '${ava}'; update profiles set grade = 11 where id = '${zoe}';
+    update profiles set grade = 12 where id = '${chloe}'; update profiles set admin_tier = 'counselor' where id = ${id('u-eng')}`);
+  assert.deepEqual((await one(`select permissions from admin_roles where id = 'counselor'`)).permissions, ['college.manage']);
+  const aid = async (student = '') => (await one(`select college_opportunities(${student ? `'${student}'` : ''}) as l`)).l as any[] | null;
+  const told = async () => rows(`select title, data from my_notifications() where data ? 'collegeOpportunityId'`);
+  const save = (args: string) => one(`select college_opportunity_save(${args}) as id`).then((r) => r.id as string);
+
+  // A teacher given the College counselor role posts them once verified; scholarships have left the Dates list.
+  await as('u-eng');
+  await rejects(`select college_opportunity_save(null, 'scholarship', 'Rotary', app.school_today() + 30)`, /authenticator/);
+  await as('u-s01');
+  await rejects(`select college_opportunity_save(null, 'scholarship', 'Rotary', app.school_today() + 30)`, /permission/);
+  await as('u-eng', true);
+  await rejects(`select college_date_save(null, 'scholarship', 'Rotary', app.school_today() + 30)`, /their own list/);
+  await rejects(`select college_opportunity_save(null, 'loan', 'Rotary', app.school_today() + 30)`, /scholarship or a grant/);
+  await rejects(`select college_opportunity_save(null, 'scholarship', 'Rotary', app.school_today() - 1)`, /hasn't passed/);
+  await rejects(`select college_opportunity_save(null, 'scholarship', 'Rotary', app.school_today() + 30, '', 'http://x.org')`, /https/);
+  await rejects(`select college_opportunity_save(null, 'scholarship', 'Rotary', app.school_today() + 30, '', null, '', array[8])`, /who it's for/);
+  await rejects(`select college_opportunity_save(null, 'scholarship', 'Rotary', app.school_today() + 30, '', null, '', null, array[${id('u-p01')}])`,
+    /9th to 12th graders/);
+  const upper = await save(`null, 'scholarship', 'Rotary Club Scholarship', app.school_today() + 30, '$2,500', 'https://example.org', 'One-page essay.',
+    array[12, 11, 11], null, true`);
+  const picked = await save(`null, 'grant', 'Young Engineers Grant', app.school_today() + 10, 'Up to $1,000', null, '', null, array['${ava}']::uuid[], false`);
+
+  // Only the students it's for and their parents see one; with "tell them" they were told.
+  await as('u-s05');   // Zoe, 11th grade
+  assert.deepEqual((await aid())!.map((o) => o.title), ['Rotary Club Scholarship']);
+  assert.equal((await rows(`select id from college_opportunities`)).length, 1);
+  assert.ok((await told()).some((n) => n.title === '🎓 New scholarship: Rotary Club Scholarship' && n.data.collegeOpportunityId === upper));
+  await as('u-s01');   // Ava, 10th grade: only the grant picked for her, and she wasn't told
+  assert.deepEqual((await aid())!.map((o) => [o.title, o.kind, o.amount, o.status]), [['Young Engineers Grant', 'grant', 'Up to $1,000', null]]);
+  assert.equal((await told()).length, 0);
+  await as('u-p05');   // Zoe's parent: told once, naming her, and reads her list
+  const parent = (await told()).filter((n) => n.data.collegeOpportunityId === upper);
+  assert.deepEqual(parent.map((n) => [n.title, n.data.childId]), [['🎓 New scholarship for Zoe: Rotary Club Scholarship', zoe]]);
+  assert.deepEqual((await aid(zoe))!.map((o) => o.title), ['Rotary Club Scholarship']);
+  for (const who of ['u-p01', 'u-gran', 'u-libr']) {
+    await as(who);
+    assert.equal(await aid(chloe), null, who);
+    assert.equal((await rows(`select id from college_opportunities where id = '${upper}'`)).length, 0, who);
+  }
+
+  // Students mark the ones on their list; winning tells the counselors once. Parents only read.
+  await as('u-s01');
+  await rejects(`select college_opportunity_mark('${upper}', 'applied')`, /isn't on your list/);
+  await rejects(`select college_opportunity_mark('${picked}', 'maybe')`, /applied or won/);
+  await one(`select college_opportunity_mark('${picked}', 'applied')`);
+  await as('u-s05');
+  await one(`select college_opportunity_mark('${upper}', 'awarded')`);
+  await one(`select college_opportunity_mark('${upper}', 'awarded')`);
+  assert.equal((await aid())![0].status, 'awarded');
+  await as('u-p05');
+  await rejects(`select college_opportunity_mark('${upper}', 'applied')`, /9th to 12th/);
+  assert.equal((await aid(zoe))![0].status, 'awarded');
+  await as('u-eng', true);
+  const won = (await told()).filter((n) => n.data.counsel);
+  assert.equal(won.length, 1);
+  assert.match(won[0].title, /^🎉 Zoe .* won the Rotary Club Scholarship$/);
+
+  // The counselors see who each is for and who applied or won.
+  const all = (await one(`select college_opportunities_all() as l`)).l as any[];
+  const u = all.find((o) => o.id === upper);
+  assert.deepEqual([u.grades, u.forStudents, u.marks.map((m: any) => [m.studentId, m.status])], [[11, 12], false, [[zoe, 'awarded']]]);
+  assert.ok(Number(u.reach) >= 2, 'every 11th and 12th grader');
+  const g = all.find((o) => o.id === picked);
+  assert.deepEqual([g.forStudents, g.students.map((x: any) => x.id), Number(g.reach), g.marks.map((m: any) => m.status)], [true, [ava], 1, ['applied']]);
+
+  // Progress: this year's steps, steps left from earlier years, what they applied for and won.
+  await asSuper();
+  await db.exec(`insert into college_steps_done (step_id, student_id) select id, '${zoe}' from college_steps where grade < 11
+      or id = (select id from college_steps where grade = 11 order by position limit 1) on conflict do nothing;
+    delete from college_steps_done where student_id = '${chloe}'`);
+  await as('u-eng', true);
+  const progress = (await one(`select college_progress() as l`)).l as any[];
+  const of = (who: string) => progress.find((x) => x.id === who);
+  const elevenths = (await one(`select count(*)::int as n from college_steps where grade = 11`)).n;
+  assert.deepEqual([of(zoe).done, of(zoe).total, of(zoe).behind, of(zoe).applied, of(zoe).awarded], [1, elevenths, 0, 1, 1]);
+  assert.ok(of(chloe).behind > 0, 'nothing checked off in 9th to 11th grade');
+  assert.deepEqual([of(ava).applied, of(ava).awarded, of(ava).hasLogin], [1, 0, true]);
+  assert.ok(progress.every((x) => x.grade >= 9 && x.grade <= 12));
+  await as('u-eng');
+  await rejects(`select college_progress()`, /authenticator/);
+  await as('u-s01');
+  await rejects(`select college_progress()`, /permission/);
+
+  // Picking other students moves it; removing one takes the marks with it.
+  await as('u-eng', true);
+  await save(`'${picked}', 'grant', 'Young Engineers Grant', app.school_today() + 10, '', null, '', null, array['${zoe}']::uuid[]`);
+  await as('u-s01');
+  assert.deepEqual(await aid(), []);
+  await as('u-eng', true);
+  await one(`select college_opportunity_delete('${upper}')`);
+  await one(`select college_opportunity_delete('${picked}')`);
+  await asSuper();
+  assert.equal((await one(`select count(*)::int as n from college_opportunity_marks`)).n, 0);
+  await db.exec(`delete from college_steps_done where student_id = '${zoe}'; update profiles set admin_tier = null where id = ${id('u-eng')}`);
 });
 
 test('student alerts: new missing work and classes below the line reach the student and their parents once', async () => {

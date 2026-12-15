@@ -192,7 +192,8 @@ test('loads, shows up for the parent, their class and the student, loads again, 
   const n = async (t: string) => count(`select 1 from ${t}`);
   assert.deepEqual([await n('section_meetings'), await n('help_sessions'), await n('help_session_bookings'), await n('folder_notes'), await n('parent_notes'),
     await n('absence_reports'), await n('lunch_visits'), await n('study_decks'), await n('study_notes'), await n('daily_verses'), await n('college_dates'),
-    await n('transcript_requests'), await n('folder_note_attachments')], [8, 4, 7, 4, 2, 2, 2, 4, 2, 12, 6, 4, 6]);
+    await n('transcript_requests'), await n('folder_note_attachments')], [8, 4, 7, 4, 2, 2, 2, 4, 2, 12, 4, 4, 6]);
+  assert.deepEqual([await n('college_opportunities'), await n('college_opportunity_students'), await n('college_opportunity_marks')], [5, 2, 5]);
   assert.ok((await n('class_attendance')) > 50, 'five days of roll');
   assert.equal(await count(`select 1 from board_items i join boards b on b.id = i.board_id join profiles p on p.id = b.teacher_id where p.last_name = 'Taylor'`), 3);
   await as(ME);
@@ -229,6 +230,10 @@ test('loads, shows up for the parent, their class and the student, loads again, 
   assert.equal(plan.student.grade, 11);
   assert.ok(plan.steps.filter((x: any) => x.doneAt).length >= 7, 'every 9th and 10th grade step, and two of 11th');
   assert.deepEqual(plan.requests.map((r: any) => r.status).sort(), ['requested', 'sent']);
+  // Scholarships and grants for 11th grade, the one picked for them and the closed one (not the 12th graders' only).
+  const aid = (await one(`select college_opportunities() as l`)).l;
+  assert.deepEqual(aid.map((o: any) => `${o.title}: ${o.status ?? '-'}`), ['Hometown Essay Contest: -', 'Young Engineers Award: -',
+    'Rotary Club Scholarship: applied', 'State Opportunity Grant: -']);
   assert.equal(await count(`select * from help_sessions_mine() x`), 1);
 
   // The rest of the apps: My calendar, the office's check-ins, check-out lists, On-Site, activity teams, tickets,
@@ -294,7 +299,7 @@ test('loads, shows up for the parent, their class and the student, loads again, 
   assert.equal(await count(`select 1 from college_steps_done`), 0);
   for (const t of ['forms', 'market_listings', 'volunteer_opportunities', 'volunteer_events', 'assignments', 'rosters', 'teacher_threads', 'sport_events', 'sport_registrations',
     'sis_students', 'section_meetings', 'help_sessions', 'class_attendance', 'folder_notes', 'student_schedule_blocks', 'hall_passes',
-    'folder_note_attachments', 'parent_notes', 'absence_reports', 'lunch_visits', 'study_decks', 'study_notes', 'daily_verses', 'college_dates', 'transcript_requests', 'sis_alerts_sent',
+    'folder_note_attachments', 'parent_notes', 'absence_reports', 'lunch_visits', 'study_decks', 'study_notes', 'daily_verses', 'college_dates', 'college_opportunities', 'college_opportunity_students', 'college_opportunity_marks', 'transcript_requests', 'sis_alerts_sent',
     'ticketed_events', 'ticket_types', 'feedback_workshops', ...rest]) {
     assert.equal(await count(`select 1 from ${t}`), 0, t);
   }

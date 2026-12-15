@@ -336,9 +336,18 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   `studentApp` tile with `minGrade: 9`; parents from the Student app with `?child=`; counselors from the Admin portal's
   tools in other apps): 9th–12th graders (`app.college_student`) check off each grade's steps and ask for transcripts
   (`transcript_request`: the counselors are told, `data.counsel`); the counselors (**College counseling**,
-  `college.manage`, directors to start; an admin power, so `aal2`; `app/college/counsel.tsx` behind `MfaGate`) keep the
-  test dates, scholarships and events (`college_date_save`) and the checklist (`college_step_save`), see every plan, and
-  mark transcripts sent (`transcript_request_sent`: the student and parents are told). Plans are read by the student,
+  `college.manage`: directors, and the **College counselor** role (`counselor`) directors give to one or more faculty; an
+  admin power, so `aal2`; `app/college/counsel.tsx` behind `MfaGate`) keep the test dates and events (`college_date_save`)
+  and the checklist (`college_step_save`; the tools' gear, `app/college/checklist.tsx`), see every plan, and mark transcripts sent (`transcript_request_sent`: the
+  student and parents are told). **Progress** (`college_progress`, the tools' Students tab): each 9th–12th grader's steps
+  this year, steps left from earlier grades (Behind), scholarships applied for and won, transcripts waiting.
+  **Scholarships and grants** (`college_opportunities`, `college_opportunity_students`, `college_opportunity_marks`; the Aid
+  tabs; they left the Dates list): each for some of 9th–12th grade or the students picked (`app.opportunity_for`), seen
+  only by those students, their parents (never Family accounts) and the counselors (`app.sees_opportunity`). Saving with
+  "Tell them now" (`college_opportunity_save`'s `p_tell`) notifies those students with a login and their parents once each
+  (`data.collegeOpportunityId`, a parent's with `childId`); students mark one applied or won (`college_opportunity_mark`;
+  winning tells the counselors). Kinds and marks are in both `src/college/lists.ts` and the database checks
+  (`tests/college.test.ts`). Plans are read by the student,
   their parents (never Family accounts) and the counselors (`app.reads_college_plan`). `app.permission_holders(perm)`
   lists who holds a permission, for telling them.
 - **Tell Someone** (`safety_reports`, private: only through its functions; `app/safety`, a `studentApp` tile for every

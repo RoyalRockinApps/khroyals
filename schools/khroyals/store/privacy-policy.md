@@ -31,7 +31,8 @@ relatives such as grandparents get a Family account the office sets up.
   for the car line, forms, attendance and the people who need to see them.
 - **What you write and share:** messages in chats and with teachers, posts, questions to the school, form answers and
   signatures, notes, photos, videos and files you attach, volunteer sign-ups, Marketplace listings and feedback.
-  Students' work they turn in, study notes and flash cards, College & Career checklists and Tell Someone reports.
+  Students' work they turn in, study notes and flash cards, College & Career checklists and the scholarships they mark
+  applied or won, and Tell Someone reports.
 - **School records the staff keep in the app:** class attendance, check-ins and check-outs, hall passes, absence
   reports, student schedules, lunch visits, and pickup records with who released each child and when.
 - **Health notes:** allergy notes for lunch visits, doctor's notes parents attach to absences, and the reason a

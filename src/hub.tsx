@@ -38,7 +38,7 @@ export function BandTabs<K extends string>({ tabs, value, onChange }: { tabs: re
         return (
           <Pressable key={k} onPress={() => onChange(k)} accessibilityRole="tab" accessibilityState={{ selected: on }}
             style={{ flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center', backgroundColor: on ? '#fff' : 'transparent' }}>
-            <Text style={{ fontWeight: '800', color: on ? NAVY : 'rgba(255, 255, 255, 0.85)' }}>{label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontWeight: '800', color: on ? NAVY : 'rgba(255, 255, 255, 0.85)' }}>{label}</Text>
           </Pressable>
         );
       })}

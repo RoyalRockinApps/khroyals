@@ -82,6 +82,9 @@ export { studentAlerts, type StudentAlerts } from './studentAlerts';
 export {
   collegeDates, collegePlan, checkCollegeStep, requestTranscript, cancelTranscriptRequest, transcriptRequestsAll, markTranscriptSent, collegeStudents,
   saveCollegeDate, deleteCollegeDate, saveCollegeStep, deleteCollegeStep,
+  collegeOpportunities, markCollegeOpportunity, collegeOpportunitiesAll, saveCollegeOpportunity, deleteCollegeOpportunity, collegeProgress,
   type CollegeDate, type CollegeDateKind, type CollegeStep, type CollegePlan, type CollegeStudent, type TranscriptRequest, type TranscriptMethod,
+  type CollegeOpportunity, type CounselorOpportunity, type OpportunityInput, type OpportunityKind, type OpportunityStatus, type OpportunityMark,
+  type CollegeProgress,
 } from './college';
 export { sendSafetyReport, mySafetyReports, safetyReportsAll, updateSafetyReport, type MySafetyReport, type SafetyReport } from './safety';
