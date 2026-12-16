@@ -5,7 +5,7 @@ Two ways in, and nothing else for everyday work (root and `breakglass` stay seal
 | Who | What | How long | Files |
 | --- | --- | --- | --- |
 | You | **Owner** permission set in IAM Identity Center: `AdministratorAccess` minus billing and closing accounts | 4-hour sign-in, MFA every time | `owner.json` |
-| An AI agent | **`ai-agent`** IAM role that only an Owner session can switch into, with session names starting `ai-` | Keys last 1 hour; it has no password and no user | `ai-agent-trust.json`, `ai-agent-policy.json` |
+| An AI agent | **`ai-agent`** IAM role that only an Owner session can switch into, with session names starting `ai-agent-` | Keys last 1 hour; it has no password and no user | `ai-agent-trust.json`, `ai-agent-policy.json` |
 
 `owner.json` is one deny: payment methods, billing and tax settings, closing accounts and deleting the Organization.
 
@@ -26,7 +26,7 @@ Two ways in, and nothing else for everyday work (root and `breakglass` stay seal
 
 **What it can't stop:** whoever can deploy can change the Lambdas' code or roles and so reach the data. The denies
 prevent mistakes and casual access; the organization's trail is what catches misuse, and every call the AI makes is
-logged under the role session `ai-…`.
+logged under the role session `ai-agent-…`.
 
 The trust policy names this account (`119335496592`, NET DEV). The role is per account: another account needs its own
 `ai-agent` with that account's number in `ai-agent-trust.json`.
@@ -55,7 +55,7 @@ The trust policy names this account (`119335496592`, NET DEV). The role is per a
 
 ```sh
 aws sts assume-role --role-arn arn:aws:iam::119335496592:role/ai-agent \
-  --role-session-name ai-$(date +%Y%m%d-%H%M) --duration-seconds 3600
+  --role-session-name ai-agent-$(date +%Y%m%d-%H%M) --duration-seconds 3600
 ```
 
 Give the AI the `AccessKeyId`, `SecretAccessKey` and `SessionToken` (as `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
