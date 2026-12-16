@@ -64,3 +64,10 @@ Give the AI the `AccessKeyId`, `SecretAccessKey` and `SessionToken` (as `AWS_ACC
 
 Changing a policy later: edit `owner.json` here and the Owner permission set's inline policy, then **Accounts →
 Update** (re-provision); edit `ai-agent-policy.json` here and the role's inline policy.
+
+## Spending limit ($83 a month; root, management account)
+
+AWS has no hard cap: a budget emails and can act, a few hours late, and running things keep billing. The budget
+`cap-83` emails at 50% and 80% spent and at 100% forecast, and at 100% spent attaches `budget-stop-ai.json` (deny
+everything) to `ai-agent` through the role `budget-actions`, so the AI stops building. The AI can't change any of the
+three (`LeaveTheCapAlone` in `ai-agent-policy.json`). Running services are not stopped: the school app stays up.
