@@ -207,7 +207,7 @@ Working in the app and on the server today.
 | Students | Event check-out | In Classes, below the classes: teachers, coaches and directors check each student out of a field trip, class event or Activities event to someone on their pickup list, and see who's still waiting before they leave; parents are notified |
 | Students | Turning in work | Students turn in files or photos of their work for a class assignment; the class's teachers see who turned in what (late marked) and Download all as a ZIP |
 | Students | Study practice | A deck as a quiz, matching or typing, with a score and the cards missed; nothing saved |
-| Students | Daily verse | The verse and a thought for the day on students' Planner, written ahead in Announcements |
+| Students | Daily verse | The verse and a thought for the day on students' Planner, written ahead in Announcements, one day at a time or loaded from a spreadsheet |
 | Students | Help sessions | Teachers offer extra help for their classes; students book a spot; the teacher sees who's coming |
 | Students | My schedule | Class times and rooms set by the teacher or office; the week in the Student app and Now / Next class on students' Planner |
 | Students | Hall Pass | A teacher sends a student checked in to their class to another teacher or staff member; both see a timer until the other confirms they arrived, and the sender is told |

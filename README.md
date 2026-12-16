@@ -351,7 +351,9 @@ what's scheduled, showing and sent this month, offers quick starts (Early dismis
 what went out, each with a picture of it and bars for the counts: reached, opened, splash pages seen and button taps.
 
 **Daily verse** (Announcements → *Daily verse*, the same people). The school writes a verse for each day ahead of
-time: the reference, the verse and an optional thought for the day. Students see it at the top of their Planner, the
+time: the reference, the verse and an optional thought for the day, one day at a time or a semester at once from a
+spreadsheet saved as CSV (*Load verses from a file*: columns Date, Reference, Verse, Thought; the app shows every day
+and any row it can't use before saving). Students see it at the top of their Planner, the
 verse in italics on the school's dark color, with the thought behind *Today's thought*; on a weekend or a day without
 one, the last one from the week. Quote a translation the school may use (the King James Version is free to quote).
 

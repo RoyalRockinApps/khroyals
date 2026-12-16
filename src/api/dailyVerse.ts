@@ -7,6 +7,8 @@ import { current } from './session';
 import { schoolToday } from '../calendar/past';
 
 export type DailyVerse = { day: string; reference: string; verse: string; thought: string };
+/** A day's verse read from a spreadsheet, with its row there so a problem points at it (src/devotion/verseFile.ts). */
+export type VerseImportRow = DailyVerse & { line: number };
 
 /** Demo builds show one (the King James Version, which anyone may quote). */
 const SAMPLE: DailyVerse = {
@@ -40,4 +42,10 @@ export async function saveDailyVerse(v: DailyVerse) {
 export async function deleteDailyVerse(day: string) {
   if (!live) throw new Error('Daily verses need the school server; this build is running on demo data.');
   await rpc('daily_verse_delete', { p_day: day });
+}
+
+/** Saves many days' verses at once (a file read on the device): all of them, or none if a row has a problem. */
+export async function importDailyVerses(rows: VerseImportRow[]): Promise<{ saved: number; replaced: number }> {
+  if (!live) throw new Error('Daily verses need the school server; this build is running on demo data.');
+  return (await rpc('daily_verse_import', { p_rows: rows })) as unknown as { saved: number; replaced: number };
 }

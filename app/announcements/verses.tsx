@@ -1,20 +1,24 @@
 /**
  * Daily verse (Announcements → Daily verse; the people who send announcements, push.send, in an authenticator-verified
  * session): the verse and thought for each day on students' Planner (src/devotion/VerseCard.tsx). Days ahead first,
- * then the last week's. Write one for a day (a reference, the verse, a thought for the day), change it or remove it.
- * Quote a translation the school may use (the King James Version is free to quote).
+ * then the last week's. Write one for a day (a reference, the verse, a thought for the day), change it or remove it, or
+ * load many days at once from a spreadsheet (src/devotion/verseFile.ts, daily_verse_import: all of it or none). Quote a translation the school may use (the King James Version is free to quote).
  */
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Stack, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { dailyVerses, deleteDailyVerse, errorText, live, saveDailyVerse, type DailyVerse } from '../../src/api/connect';
+import { dailyVerses, deleteDailyVerse, errorText, importDailyVerses, live, saveDailyVerse, type DailyVerse } from '../../src/api/connect';
 import { schoolToday } from '../../src/calendar/past';
 import { MfaGate } from '../../src/comms/MfaGate';
+import { pickVerseFile } from '../../src/devotion/pickVerseFile';
+import { readVerseFile, rowsToLoad, type VerseFile } from '../../src/devotion/verseFile';
 import { DateField } from '../../src/forms/DateTimeField';
 import { Heading } from '../../src/hub';
 import { GOLD, NAVY } from '../../src/sports/ui';
-import { Button, C, Card, Field, Loading, P, PLACEHOLDER, ask, s } from '../../src/ui';
+import { Button, C, Card, Field, H, Loading, P, PLACEHOLDER, ask, s } from '../../src/ui';
+
+const AMBER = '#B45309';
 
 export default function VersesScreen() {
   return (
@@ -40,6 +44,10 @@ function Verses() {
   const [list, setList] = useState<DailyVerse[] | null>(null);
   const [form, setForm] = useState<DailyVerse | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Loading from a file: the how-to card, the picked file's verses, and what was saved. */
+  const [loader, setLoader] = useState(false);
+  const [file, setFile] = useState<(VerseFile & { name: string }) | null>(null);
+  const [result, setResult] = useState<{ saved: number; replaced: number } | null>(null);
   const today = schoolToday();
   const load = useCallback(() => dailyVerses().then(setList).catch((e) => Alert.alert('Daily verse', errorText(e))), []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -55,13 +63,54 @@ function Verses() {
   };
   const remove = (v: DailyVerse) => ask('Remove this verse?', `${dayName(v.day)}: ${v.reference}`, 'Remove',
     () => deleteDailyVerse(v.day).then(() => { setForm(null); load(); }).catch((e) => Alert.alert('Not removed', errorText(e))));
+  const choose = async () => {
+    try {
+      const f = await pickVerseFile();
+      if (f) { setFile({ ...readVerseFile(f.name, f.text, today), name: f.name }); setLoader(false); setResult(null); }
+    } catch (e) { Alert.alert('Daily verse', errorText(e)); }
+  };
+  const loadFile = () => {
+    if (!file) return;
+    setBusy(true);
+    importDailyVerses(rowsToLoad(file)).then((r) => { setResult(r); setFile(null); load(); })
+      .catch((e) => Alert.alert('Not loaded', errorText(e))).finally(() => setBusy(false));
+  };
   const box = { minHeight: 90, fontSize: 16, lineHeight: 22, color: C.ink, backgroundColor: C.bg, borderRadius: 12, borderWidth: 1,
     borderColor: C.line, padding: 12, textAlignVertical: 'top' } as const;
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
       <P muted>Students see the day's verse at the top of their Planner. On a weekend, or a day without one, they see the last one from the week.</P>
-      {!form && <Button label="+ Add a verse" onPress={() => setForm({ day: nextOpenDay(list, today), reference: '', verse: '', thought: '' })} />}
+      {!form && !loader && !file && (
+        <>
+          <Button label="+ Add a verse" onPress={() => { setResult(null); setForm({ day: nextOpenDay(list, today), reference: '', verse: '', thought: '' }); }} />
+          <Button label="Load verses from a file" kind="ghost" onPress={() => { setResult(null); setLoader(true); }} />
+        </>
+      )}
+      {loader && (
+        <Card style={{ gap: 8 }}>
+          <View style={s.row}>
+            <Ionicons name="document-text-outline" size={22} color={C.primary} />
+            <H>Load verses from a file</H>
+          </View>
+          <P muted>A spreadsheet saved as CSV, a row for each day, with these column headers:</P>
+          <Text style={{ fontFamily: 'Courier', color: C.ink, fontSize: 13 }}>Date, Reference, Verse, Thought</Text>
+          <P muted>Dates like “1/5/2027”, today or up to a year ahead. Thought may be left empty. A day that already has a verse gets the one in the file.</P>
+          <Button label="Choose a file" onPress={choose} />
+          <Button label="Cancel" kind="ghost" onPress={() => setLoader(false)} />
+        </Card>
+      )}
+      {file && <FilePreview file={file} have={list} busy={busy} onLoad={loadFile} onCancel={() => setFile(null)} />}
+      {result && (
+        <Card style={{ gap: 6 }}>
+          <View style={s.row}>
+            <Ionicons name="checkmark-circle" size={22} color="#15803D" />
+            <H>Loaded {result.saved} {result.saved === 1 ? 'verse' : 'verses'}</H>
+          </View>
+          {result.replaced > 0 && <P muted>{result.replaced} of them replaced {result.replaced === 1 ? 'a verse' : 'verses'} written before.</P>}
+          <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => setResult(null)}>Done</Text>
+        </Card>
+      )}
       {form && (
         <Card style={{ gap: 10, borderColor: NAVY, borderWidth: 2 }}>
           <DateField label="Day" value={form.day} onChange={(day) => set({ day })} min={today} />
@@ -83,6 +132,37 @@ function Verses() {
       {past.length > 0 && <Heading text="THE LAST WEEK" />}
       {past.map((v) => <VerseRow key={v.day} v={v} today={today} />)}
     </ScrollView>
+  );
+}
+
+/** What a picked file holds before it's loaded: its days, the ones it replaces, and the rows it can't use. */
+function FilePreview({ file, have, busy, onLoad, onCancel }: {
+  file: VerseFile & { name: string }; have: DailyVerse[]; busy: boolean; onLoad: () => void; onCancel: () => void;
+}) {
+  const ok = rowsToLoad(file).sort((a, b) => a.day.localeCompare(b.day));
+  const bad = file.rows.filter((r) => r.problem);
+  const replacing = ok.filter((r) => have.some((v) => v.day === r.day)).length;
+  return (
+    <Card style={{ gap: 8 }}>
+      <H>{file.name}</H>
+      {file.missing.length > 0 ? (
+        <P>This file needs a header row with these columns: {file.missing.join(', ')}. Add them in the first row and save it as CSV again.</P>
+      ) : ok.length > 0 ? (
+        <P>{ok.length} {ok.length === 1 ? 'verse' : 'verses'}, {dayName(ok[0].day)}{ok.length > 1 ? ` to ${dayName(ok[ok.length - 1].day)}` : ''}.
+          {replacing > 0 ? ` ${replacing} of these days already ${replacing === 1 ? 'has a verse' : 'have verses'}; the file's replace them.` : ''}</P>
+      ) : (
+        <P>No verses in this file can be loaded.</P>
+      )}
+      {ok.slice(0, 5).map((r) => <Text key={r.line} style={{ color: C.ink }} numberOfLines={1}>{dayName(r.day)} · {r.reference}</Text>)}
+      {ok.length > 5 && <Text style={{ color: C.muted }}>…and {ok.length - 5} more.</Text>}
+      {bad.length > 0 && <P muted>{bad.length} {bad.length === 1 ? 'row is' : 'rows are'} left out:</P>}
+      {bad.slice(0, 20).map((r) => <Text key={r.line} style={{ color: AMBER }}>Row {r.line}{r.reference ? ` (${r.reference})` : ''}: {r.problem}</Text>)}
+      {bad.length > 20 && <Text style={{ color: C.muted }}>…and {bad.length - 20} more.</Text>}
+      <View style={[s.row, { justifyContent: 'flex-end' }]}>
+        <Button kind="ghost" label="Cancel" onPress={onCancel} />
+        {ok.length > 0 && <Button label={busy ? 'Loading…' : `Load ${ok.length}`} disabled={busy} onPress={onLoad} />}
+      </View>
+    </Card>
   );
 }
 
