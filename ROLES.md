@@ -12,9 +12,9 @@ role changes.
    parents or the office give them a login.
 3. **Until it's approved you have the basic role:** the school's public screens (calendar, news, Royal News, handbook,
    menu) and your profile. My profile shows your role and whether it's waiting, approved or declined (with the reason).
-4. **The school approves it.** Parent and Family: anyone with `people.approve` (Office, Administrator, Director).
-   Teacher, Staff and Substitute: `people.roles` (Administrator, Director). A parent's children are approved separately,
-   as today.
+4. **The office approves, declines (with a reason) or changes it** (Staff → Teacher, say): anyone with `people.approve`
+   (Office, Administrator, Director). A parent's children are approved separately, as today. A new hire goes the same way:
+   the office whitelists them, they pick their role, the office decides.
 5. **Admin roles and duties are never picked,** only given by the people allowed to give them (below). The school can
    also set someone's role on their whitelist entry, so they skip the wait.
 
@@ -40,7 +40,7 @@ portal → Admins & roles).
 | `admins.manage` | Give and take admin roles; make and change roles | ✓ | | | | |
 | `people.delete` | Delete accounts | ✓ | | | | |
 | `people.view` | See everyone's details, emails included | ✓ | ✓ | ✓ | | |
-| `people.approve` | Approve new accounts (the whitelist replaces this, Clean start step 4) | ✓ | ✓ | ✓ | | |
+| `people.approve` | The whitelist, and approving, declining or changing the role people pick | ✓ | ✓ | ✓ | | |
 | `people.roles` | Change someone's kind of account (parent → teacher) | ✓ | ✓ | | | |
 | `people.family` | Add students, link children to parents, pickup people, student logins | ✓ | ✓ | ✓ | | |
 | `checkin.manage` | Late arrivals and early check-outs, On-Site Attendance, every class's roll | ✓ | ✓ | ✓ | | |
