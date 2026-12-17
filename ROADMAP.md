@@ -47,6 +47,23 @@ has every migration; nobody has an account yet.
 | Newsletter | — | Not started | What WCA sends families | WCA News imports Smore newsletters; adjust if WCA uses something else. |
 | App store accounts and push | — | Not started | WCA's Apple and Google accounts | Its own listings (`org.wcahsv.app`); same steps as Kingdom Heights (DEVELOPING §7, §9 with `SCHOOL=wca`). |
 
+## Clean start (Kingdom Heights live)
+
+The live project is wiped and rebuilt from scratch, so the real onboarding is tested end to end before families
+join (decided Dec 17, 2026). Pat and Ben join first as ordinary parents, then their wives, using only the whitelist.
+Work the rows top to bottom; **nothing is wiped until the owner says go** (step 7).
+
+| # | Item | Owner | Status | Notes |
+|---|---|---|---|---|
+| 1 | Resend domain | Pat | In progress | NET's Resend account is set up. Verify `khroyals.com` (Brenton adds the TXT and MX records in Squarespace; don't touch the school's Google mail records), with the school's written OK to send from it. |
+| 2 | Email through Resend | Pat, then an agent | Not started | Each project: custom SMTP (`smtp.resend.com`, 465, user `resend`, the API key), `RESEND_API_KEY` function secret, higher email rate limit, `node scripts/supabase_setup.mjs`. Then an agent moves Kingdom Heights' `email_from` to `noreply@khroyals.com` (a `supabase/schools/khroyals/` migration). |
+| 3 | Supabase Pro and a backup | Pat | Not started | Pro for the NET organization (backups, no pausing). Take a manual backup right before step 7. |
+| 4 | Whitelist: only invited emails get in | Agent | Not started | A private list of allowed emails (`app.allowed_emails`: email, role, name, who added it). Signing up with any other email is refused before an account exists (Supabase's before-user-created hook, plus a check in `app.handle_new_user`; Apple and Google sign-in too, so Hide My Email addresses need an entry). A listed person is approved on first sign-in with the role on their entry; no Waiting for approval. Admins with `people.family` add, change and remove entries (Admin portal → People), one by one or from a CSV; removing one blocks new sign-ins only. The approval queue goes away. DB tests: unlisted refused (email code, Apple, Google), listed approved with the right role, case and spaces ignored. App Review's reviewer account needs an entry too. |
+| 5 | Support mode: an hour of full access | Agent | Not started | For the people the server lists as support (`app.support_people`, set only by the service role, never from the app): My profile → Support mode, a switch that asks for the authenticator code (`aal2`) and lasts one hour (`app.support_until`; ends early when switched off or signed out). While on, `app.has_permission` and `app.is_director` answer yes, so every admin tool works; a banner shows the time left. Every switch on and off is in the audit log, and each action while on is logged as done in support mode. Never for demo accounts, students or substitutes. Mirror in `src/comms/permissions.ts`. Off, they're ordinary parents. |
+| 6 | Wipe script | Agent | Not started | `scripts/clean_start.mjs`: a dry run by default that counts what would go; `--go` needs the project ref typed back. Deletes every account (auth users, profiles, children, groups, posts, chats, files in every bucket, forms, car line history, notifications, push tokens, sessions, audit entries) and keeps the schema, settings, admin role definitions, academies, the school calendar, Royal News issues, dress-up days and lunch times. The keep list needs Pat's OK. Needs a change to `app.keep_a_director` (the last director can't be removed today): decide who the school's director is after the wipe (below). |
+| 7 | Wipe live | Pat says go | Not started | After 1–6 and the backup. Then add Pat and Ben to the whitelist as parents and to `app.support_people`. |
+| 8 | Onboard from scratch | Pat, Ben | Not started | Each signs in with the emailed code, adds their children (office approval in support mode), sets up the car line, and tries every parent screen; then the wives are added to the whitelist and linked as the other parent. Note every rough spot in the Feedback app. |
+
 ## Phase 1 — RFI development
 
 Done. The app was presented to Kingdom Heights, and the school wants it, so no proposal package was
@@ -143,6 +160,9 @@ Ongoing after release; bugs reported in beta and after release go here too.
 
 ## Open decisions
 
+- [ ] Who is the school's director after the clean start? `app.keep_a_director` needs at least one. A director
+  is an admin with every power, so it should be someone at the school (the head of school), not a support person,
+  who has support mode instead. Until the school names one, one support account could stay director.
 - [ ] How do Apple's reviewers get in? The app opens only for approved accounts, so App Review (and
   Beta App Review for a new version) needs a working sign-in. They can't read an emailed code; options
   are a reviewer account the team watches and approves on request, or Sign in with Apple (once
