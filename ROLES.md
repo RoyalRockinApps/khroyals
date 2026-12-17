@@ -1,0 +1,67 @@
+# Roles: who can do what
+
+Everyone has one **kind** of account. Staff can also hold one **admin role** (powers that need the authenticator
+code, `aal2`), single extra permissions, and **duties** (no code needed). The database is the source of truth
+(`app.has_permission`, `admin_roles`); this page explains it in plain words. Keep it in step when a permission or
+role changes.
+
+## Kinds of account
+
+| Kind | Who | Gets | Never |
+| --- | --- | --- | --- |
+| **Parent** | A child's mother or father (`guardians`) | The Folder (sign forms, teachers' notes, Royal News), car line check-in and pickup people, the Student app for their children (read-only), Ask the Teacher with their children's teachers, Ask the School, Excused Absence with doctor's notes, Lunch Visits, Activities sign-ups and tickets, Volunteer, Connect groups and their grade's chat, Photos, Marketplace, the calendar | Other families' children; anything staff-only |
+| **Student** | A child with a login | Their Student app, Assignments and turning in work, Ask the Teacher, Study (private to them), Tell Someone, College & Career (9th–12th), help sessions, a read-only Folder, groups | Signing forms; other students' data |
+| **Teacher** | Faculty who lead classes | Classes: roll, assignments, bulletins and notes to parents, class times, hall passes, help sessions, check-out lists, scheduling a sub; Ask the Teacher (teacher side); their bulletin board; My calendar; critical alerts (receive and answer); the car line board; On-Site check-in; starting groups and photo albums | Admin powers unless given an admin role; grade chats (even if they're a parent) |
+| **Staff** | Employees who don't lead classes | The staff tools without a class: critical alerts, the car line board, receiving hall passes, On-Site check-in, My calendar, starting groups and albums | Class tools for classes they don't lead |
+| **Admin** (kind) | Staff whose account kind is Admin | Everything Staff gets, and owner of every Connect group | Admin *powers*: those come only with an admin role below |
+| **Family** | Grandparents and other relatives | Car line pickup for the children the office links, Lunch Visits, Volunteer, following Activities, the public screens | Groups, child details, Ask the School, Marketplace, forms |
+| **Substitute** | A sub | Only while on duty: that class's roll, the sub plans, hall passes, the car line board, critical alerts | Everything else |
+
+## Admin roles
+
+Each is a set of the permissions below. Directors can make new roles or give one permission to one person (Admin
+portal → Admins & roles).
+
+| Permission | What it allows | Director | Administrator | Office | IT | College counselor |
+| --- | --- | :-: | :-: | :-: | :-: | :-: |
+| `admins.manage` | Give and take admin roles; make and change roles | ✓ | | | | |
+| `people.delete` | Delete accounts | ✓ | | | | |
+| `people.view` | See everyone's details, emails included | ✓ | ✓ | ✓ | | |
+| `people.approve` | Approve new accounts (the whitelist replaces this, Clean start step 4) | ✓ | ✓ | ✓ | | |
+| `people.roles` | Change someone's kind of account (parent → teacher) | ✓ | ✓ | | | |
+| `people.family` | Add students, link children to parents, pickup people, student logins | ✓ | ✓ | ✓ | | |
+| `checkin.manage` | Late arrivals and early check-outs, On-Site Attendance, every class's roll | ✓ | ✓ | ✓ | | |
+| `subs.manage` | Schedule substitutes for any class | ✓ | ✓ | ✓ | | |
+| `lunch.manage` | Lunch times, closed days, rules; cancel visits | ✓ | ✓ | ✓ | | |
+| `calendar.school` | The school calendar and dress-up days | ✓ | ✓ | ✓ | | |
+| `push.send` | Announcements, splash pages, Royal News, daily verse, A/B tests | ✓ | ✓ | ✓ | | |
+| `alerts.send` | Send critical alerts and give the all clear | ✓ | ✓ | ✓ | | |
+| `questions.manage` | Route Ask the School questions | ✓ | ✓ | ✓ | | |
+| `audit.view` | Activity log and App usage | ✓ | ✓ | ✓ | | |
+| `alerts.map` | The Alert map and Wi-Fi access points | ✓ | ✓ | | ✓ | |
+| `feedback.triage` | Every bug report and request, with status and replies | ✓ | ✓ | | ✓ | |
+| `groups.manage` | Run any Connect group; moderate grade chats | ✓ | ✓ | | | |
+| `forms.send` | Forms to whole grades or the school | ✓ | ✓ | | | |
+| `gallery.manage` | Photo categories; remove any album | ✓ | ✓ | | | |
+| `sports.manage` | Add activities and their coaches | ✓ | ✓ | | | |
+| `messages.review` | Read Ask the Teacher conversations | ✓ | ✓ | | | |
+| `college.manage` | College & Career tools and every high schooler's plan | ✓ | | | | ✓ |
+| `safety.reports` | Read Tell Someone reports | ✓ | | | | |
+
+There must always be at least one Director (`app.keep_a_director`).
+
+## Duties (no authenticator code)
+
+| Duty | Allows | Set by |
+| --- | --- | --- |
+| Car line lead | Car line settings, radius, hours, open now, pickup numbers | `people.family` |
+| Volunteer Leader | Volunteer events and opportunities, check-in codes, analytics | Directors |
+| Coach or activity director | That activity's seasons, schedule, sign-ups, team board and chat, tickets, check-out lists | `sports.manage` |
+| School nurse | Offered first for hall passes; passes to the nurse say why | `people.family` or `checkin.manage` |
+| Extended care staff | The daily extended care check-out list | `people.family` or `checkin.manage` |
+| Board editor | Helps keep a teacher's or academy's bulletin board | The board's teacher or `groups.manage` |
+
+## Support mode (Clean start step 5)
+
+For the people the server lists as support only (Pat and Ben). Off, they're ordinary parents. On (My profile → Support
+mode, with the authenticator code), they have every Director permission for one hour, logged in the activity log.

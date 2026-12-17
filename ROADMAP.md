@@ -52,19 +52,49 @@ has every migration; nobody has an account yet.
 The live project is wiped and rebuilt from scratch, so the real onboarding is tested end to end before families
 join (decided Dec 17, 2026). Pat and Ben join first as ordinary parents, then their wives, using only the whitelist.
 Work the rows top to bottom; **nothing is wiped until the owner says go** (step 7). The whitelist and support mode ship
-switched off (a `whitelist_only` setting), so pushing them changes nothing on live until step 7 turns them on. Emails
-for the whitelist and support list are entered on live at step 7, never in this repo (it's public).
+switched off (a `whitelist_only` setting), so pushing them changes nothing on live until step 7 turns them on. The
+whitelist is loaded on live at step 7 from Beta testers below.
 
 | # | Item | Owner | Status | Notes |
 |---|---|---|---|---|
 | 1 | Resend domain | Pat | In progress | NET's Resend account is set up. Verify `khroyals.com` (Brenton adds the TXT and MX records in Squarespace; don't touch the school's Google mail records), with the school's written OK to send from it. |
 | 2 | Email through Resend | Pat, then an agent | Not started | Each project: custom SMTP (`smtp.resend.com`, 465, user `resend`, the API key), `RESEND_API_KEY` function secret, higher email rate limit, `node scripts/supabase_setup.mjs`. Then an agent moves Kingdom Heights' `email_from` to `noreply@khroyals.com` (a `supabase/schools/khroyals/` migration). |
 | 3 | Supabase Pro and a backup | Pat | Not started | Pro for the NET organization (backups, no pausing). Take a manual backup right before step 7. |
-| 4 | Whitelist: only invited emails get in | Agent | Not started | A private list of allowed emails (`app.allowed_emails`: email, role, name, who added it). Signing up with any other email is refused before an account exists (Supabase's before-user-created hook, plus a check in `app.handle_new_user`; Apple and Google sign-in too, so Hide My Email addresses need an entry). A listed person is approved on first sign-in with the role on their entry; no Waiting for approval. Admins with `people.family` add, change and remove entries (Admin portal → People), one by one or from a CSV; removing one blocks new sign-ins only. The approval queue goes away. DB tests: unlisted refused (email code, Apple, Google), listed approved with the right role, case and spaces ignored. App Review's reviewer account needs an entry too. |
+| 4 | Whitelist: only invited emails get in | Agent | Not started | A private list of allowed emails (`app.allowed_emails`: email, role, name, who added it). Signing up with any other email is refused before an account exists (Supabase's before-user-created hook, plus a check in `app.handle_new_user`; Apple and Google sign-in too, so Hide My Email addresses need an entry). A listed person is approved on first sign-in with the kind, admin role and duties on their entry (Beta testers below); no Waiting for approval. Admins with `people.family` add, change and remove entries (Admin portal → People), one by one or from a CSV; removing one blocks new sign-ins only. The approval queue goes away. DB tests: unlisted refused (email code, Apple, Google), listed approved with the right role, case and spaces ignored. App Review's reviewer account needs an entry too. |
 | 5 | Support mode: an hour of full access | Agent | Not started | For the people the server lists as support (`app.support_people`, set only by the service role, never from the app): My profile → Support mode, a switch that asks for the authenticator code (`aal2`) and lasts one hour (`app.support_until`; ends early when switched off or signed out). While on, `app.has_permission` and `app.is_director` answer yes, so every admin tool works; a banner shows the time left. Every switch on and off is in the audit log, and each action while on is logged as done in support mode. Never for demo accounts, students or substitutes. Mirror in `src/comms/permissions.ts`. Off, they're ordinary parents. |
-| 6 | Wipe script | Agent | Not started | `scripts/clean_start.mjs`: a dry run by default that counts what would go; `--go` needs the project ref typed back. Deletes every account (auth users, profiles, children, groups, posts, chats, files in every bucket, forms, car line history, notifications, push tokens, sessions, audit entries) and keeps the schema, settings, admin role definitions, academies, the school calendar, Royal News issues, dress-up days and lunch times. Keep list approved by Pat (Dec 17, 2026). Needs a change to `app.keep_a_director` (the last director can't be removed today): decide who the school's director is after the wipe (below). |
-| 7 | Wipe live | Pat says go | Not started | After 1–6 and the backup. Run the wipe, switch `whitelist_only` on, then add Pat and Ben to the whitelist as parents and to `app.support_people` (their emails are given to the script when it runs) and set the director (open decision below). |
+| 6 | Wipe script | Agent | Not started | `scripts/clean_start.mjs`: a dry run by default that counts what would go; `--go` needs the project ref typed back. Deletes every account (auth users, profiles, children, groups, posts, chats, files in every bucket, forms, car line history, notifications, push tokens, sessions, audit entries) and keeps the schema, settings, admin role definitions, academies, the school calendar, Royal News issues, dress-up days and lunch times. Keep list approved by Pat (Dec 17, 2026). Needs a change to `app.keep_a_director` (the last director can't be removed today): the director after the wipe is Rachel Ballard (Beta testers below). |
+| 7 | Wipe live | Pat says go | Not started | After 1–6 and the backup. Run the wipe, switch `whitelist_only` on, then load the whitelist from Beta testers below (Rachel Ballard as Director), and add Pat and Ben as parents and to `app.support_people`. |
 | 8 | Onboard from scratch | Pat, Ben | Not started | Each signs in with the emailed code, adds their children (office approval in support mode), sets up the car line, and tries every parent screen; then the wives are added to the whitelist and linked as the other parent. Note every rough spot in the Feedback app. |
+
+### Beta testers
+
+Faculty and staff who agreed to beta test (list from Pat, Dec 17, 2026). They go on the whitelist at step 7 with the
+kind of account and role below; what each allows is in [ROLES.md](ROLES.md). **Needs:** each person's kind (Teacher or
+Staff) and any duty (school nurse, car line lead, office…) before step 7. This repo is private; if it's ever made
+public, move this list out first.
+
+| Name | Email | Kind | Admin role or duty | Notes |
+|---|---|---|---|---|
+| Rachel Ballard | rballard@khroyals.com | Admin | Director | The school's director (the database needs at least one). |
+| Brenton Calvert | bcalvert@khroyals.com | Staff | Administrator | Lead IT. Administrator is everything but managing admins, deleting accounts, Tell Someone reports and College & Career, and it includes IT's bug reports and the Alert map. Also adds the Resend DNS records (step 1). |
+| Ashlee Rodgers | arodgers@khroyals.com | Teacher or Staff? | — | |
+| Bianca Hughes | bhughes@khroyals.com | Teacher or Staff? | — | |
+| Brittany Cavin | bcalvin@khroyals.com | Teacher or Staff? | — | Email doesn't match the name (Calvin vs Cavin): check before step 7. |
+| Cathy Jones | cjones@khroyals.com | Teacher or Staff? | — | |
+| Daniel Jackson | djackson@khroyals.com | Teacher or Staff? | — | |
+| Dawn Kreusser | dkreusser@khroyals.com | Teacher or Staff? | — | |
+| Harriett Watson | hwatson@khroyals.com | Teacher or Staff? | — | |
+| Jeff Lombard | jlombard@khroyals.com | Teacher or Staff? | — | |
+| Jennifer Winebrener | jwinebrener@khroyals.com | Teacher or Staff? | — | |
+| Karla Murphy | kmurphy@khroyals.com | Teacher or Staff? | — | |
+| Kendrick Epps | kepps@khroyals.com | Teacher or Staff? | — | |
+| Massah Patrick | mpatrick@khroyals.com | Teacher or Staff? | — | |
+| Stella McCall | smccall@khroyals.com | Teacher or Staff? | — | |
+| Laura Simmons | lsimmons@khroyals.com | Teacher or Staff? | — | |
+| Kelly Wynn | kwynn@khroyals.com | Teacher or Staff? | — | |
+| Cheryl Bennett | cbennett@khroyals.com | Teacher or Staff? | — | |
+| Pat | (confirm at step 7) | Parent | Support mode | Plus his wife, added as the other parent. |
+| Ben Nelson | (confirm at step 7) | Parent | Support mode | Plus his wife, added as the other parent. |
 
 ## Phase 1 — RFI development
 
@@ -162,9 +192,6 @@ Ongoing after release; bugs reported in beta and after release go here too.
 
 ## Open decisions
 
-- [ ] Who is the school's director after the clean start? `app.keep_a_director` needs at least one. A director
-  is an admin with every power, so it should be someone at the school (the head of school), not a support person,
-  who has support mode instead. Until the school names one, one support account could stay director.
 - [ ] How do Apple's reviewers get in? The app opens only for approved accounts, so App Review (and
   Beta App Review for a new version) needs a working sign-in. They can't read an emailed code; options
   are a reviewer account the team watches and approves on request, or Sign in with Apple (once
