@@ -5588,6 +5588,17 @@ export type Database = {
       student_login_request: { Args: { p_email: string; p_student: string }; Returns: Json }
       student_course: { Args: { p_course: string }; Returns: Json }
       staff_today: { Args: { p_day?: string }; Returns: Json }
+      allowed_emails_list: { Args: never; Returns: Json }
+      allowed_email_save: { Args: { p_email: string; p_first?: string; p_last?: string; p_role?: string | null; p_tier?: string | null; p_note?: string }; Returns: undefined }
+      allowed_email_remove: { Args: { p_email: string }; Returns: undefined }
+      allowed_emails_import: { Args: { p_rows: Json }; Returns: number }
+      whitelist_set: { Args: { p_on: boolean }; Returns: undefined }
+      role_request: { Args: { p_role: string; p_note?: string }; Returns: string }
+      my_role_request: { Args: never; Returns: Json }
+      role_requests_waiting: { Args: never; Returns: Json }
+      role_request_decide: { Args: { p_id: string; p_role: string | null; p_reason?: string | null }; Returns: undefined }
+      support_status: { Args: never; Returns: Json }
+      support_mode: { Args: { p_on: boolean }; Returns: string | null }
       daily_verse_delete: { Args: { p_day: string }; Returns: undefined }
       daily_verse_import: { Args: { p_rows: Json }; Returns: Json }
       daily_verse_save: {

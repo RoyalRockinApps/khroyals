@@ -11,7 +11,7 @@ import { router, useFocusEffect } from 'expo-router';
 import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  ROLE_LABELS, isSchoolStaff, live, myAccess, mySettings, myVehicles, signOut, type Access, type MySettings, type Vehicle,
+  ROLE_LABELS, endSupportMode, isSchoolStaff, live, myAccess, mySettings, myVehicles, signOut, supportStatus, type Access, type MySettings, type SupportStatus, type Vehicle,
 } from '../../src/api/connect';
 import { forgetCarPass } from '../../src/carline/carPass';
 import { disableAutoCheckIn } from '../../src/carline/autoCheckIn';
@@ -22,6 +22,7 @@ import { timeLabel } from '../../src/forms/dates';
 import { Group, Row, useMe } from '../../src/profile/SettingsList';
 import { SCHOOL } from '../../src/school';
 import { startTour } from '../../src/tour/tour';
+import { minutesLeft } from '../../src/support/time';
 import { Avatar, Button, C, Card, Loading, P, s } from '../../src/ui';
 
 // The iPhone app is always version 1.0, so its build number tells builds apart.
@@ -33,11 +34,13 @@ export default function Profile() {
   const [settings, setSettings] = useState<MySettings | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[] | null>(null);
   const [access, setAccess] = useState<Access | null>(null);
+  const [support, setSupport] = useState<SupportStatus | null>(null);
   // What each row says is set now, fresh whenever the tab comes back into view.
   useFocusEffect(useCallback(() => {
     mySettings().then(setSettings).catch(() => {});
     myVehicles().then(setVehicles).catch(() => {});
     myAccess().then(setAccess).catch(() => {});
+    supportStatus().then(setSupport).catch(() => {});
   }, []));
 
   if (me === undefined) return <Loading />;
@@ -65,7 +68,7 @@ export default function Profile() {
   const adminRole = access?.isDirector ? 'Director' : access?.roleName ?? null;
   const kind = ROLE_LABELS[me.schoolRole] ?? me.schoolRole;
   const role = `${adminRole && me.schoolRole === 'admin' ? adminRole : adminRole ? `${kind} · ${adminRole}` : kind}${me.grade != null ? ` · grade ${me.grade}` : ''}`;
-  const leave = () => disablePush().then(disableAutoCheckIn).then(forgetCarPass).then(signOut).then(() => router.replace('/connect'));
+  const leave = () => disablePush().then(disableAutoCheckIn).then(forgetCarPass).then(endSupportMode).then(signOut).then(() => router.replace('/connect'));
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={[s.pad, { gap: 18 }]}>
@@ -105,6 +108,11 @@ export default function Profile() {
         {!me.pending && <Row icon="desktop" tint="#4F46E5" title="Use on a computer" sub="Link a computer for today; this phone keeps its alerts" onPress={() => router.push('/profile/computer')} />}
         {!me.pending && <Row icon="chatbubble-ellipses" tint="#059669" title="Send feedback" sub="A problem or an idea" onPress={() => router.push('/feedback')} />}
         {!me.pending && <Row icon="compass" tint="#CA8A04" title="Take the tour" sub="Where everything is in the app" onPress={startTour} />}
+        {support?.allowed && (
+          <Row icon="construct" tint="#7C2D12" title="Support mode"
+            sub={minutesLeft(support.until) !== null ? `On · ${minutesLeft(support.until)} min left` : 'An hour of full access, to fix problems'}
+            onPress={() => router.push('/profile/support')} />
+        )}
       </Group>
 
       <Group>

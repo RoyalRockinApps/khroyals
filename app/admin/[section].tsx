@@ -1,6 +1,6 @@
 /**
  * One of the Admin portal's sections, opened from its dashboard (/admin): /admin/people (`?filter=pending` starts
- * on Needs approval), /admin/students, /admin/classes, /admin/admins, /admin/activity, /admin/usage. Behind the authenticator code
+ * on Needs approval), /admin/whitelist, /admin/students, /admin/classes, /admin/admins, /admin/activity, /admin/usage. Behind the authenticator code
  * (MfaGate) and the section's permission, like the dashboard.
  */
 import { View } from 'react-native';
@@ -11,6 +11,7 @@ import { ActivitySection, AdminsSection, PEOPLE_FILTERS, PeopleSection, SECTIONS
 import { SectionPage } from '../../src/admin/SectionPage';
 import { StudentsPanel } from '../../src/admin/StudentsPanel';
 import { UsageSection } from '../../src/admin/UsageSection';
+import { WhitelistPanel } from '../../src/admin/WhitelistPanel';
 import { MfaGate } from '../../src/comms/MfaGate';
 import { Card, P, s } from '../../src/ui';
 
@@ -30,6 +31,7 @@ export default function AdminSection() {
             : def.key === 'admins' ? <AdminsSection />
             : (
               <SectionPage>
+                {def.key === 'whitelist' && <WhitelistPanel />}
                 {def.key === 'students' && <StudentsPanel />}
                 {def.key === 'classes' && <ClassesPanel />}
                 {def.key === 'activity' && <ActivitySection />}

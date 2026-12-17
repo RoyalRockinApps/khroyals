@@ -47,6 +47,8 @@ export function shownLocal(list: LocalNotice[], now = Date.now()): LocalNotice[]
 export function notificationHref(data: Record<string, unknown> | null | undefined): string | null {
   if (!data) return null;
   if (data.alertId) return '/alerts';
+  // A new account's role to approve (the office), or the answer (the person, now in).
+  if (data.roleRequestId) return data.approve ? '/admin/people?filter=pending' : '/';
   if (data.carline) return '/carline';
   if (data.classAttendance) return `/attendance/${data.classAttendance}`;
   if (data.hallPassId) return '/attendance/hall-pass';

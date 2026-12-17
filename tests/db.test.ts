@@ -7456,6 +7456,128 @@ test('one sign-in per account: claiming signs the other devices out, and a token
   await asSuper(); await db.exec(`delete from app.active_sessions where user_id = ${me}`);
 });
 
+test('clean start: only listed emails make accounts, people pick a role the office approves, and support mode lasts an hour', async () => {
+  const newUser = (legacy: string, email: string, meta: object = {}) =>
+    db.query(`insert into auth.users (id, email, raw_user_meta_data) values (${id(legacy)}, $1, $2)`, [email, meta]);
+  const hook = async (legacy: string, email: string) => {
+    await asSuper();
+    return (await one(`select public.hook_before_user_created(jsonb_build_object('user', jsonb_build_object('id', ${id(legacy)}, 'email', '${email}'))) as r`)).r;
+  };
+  // A director and an office manager of its own (earlier tests move the demo admins' roles around).
+  await asSuper();
+  await newUser('u-cs-dir', 'cs-dir@example.com'); await newUser('u-cs-off', 'cs-off@example.com');
+  await db.exec(`update profiles set school_role = 'admin', admin_tier = 'director' where id = ${id('u-cs-dir')};
+                 update profiles set school_role = 'staff', admin_tier = 'office' where id = ${id('u-cs-off')}`);
+  assert.ok((await one(`select 'people.approve' = any (app.tier_permissions('office')) as y`)).y);
+  // Off (as shipped): anyone can make an account, and it waits for a role.
+  assert.deepEqual(await hook('u-cs-open', 'open@example.com'), {});
+  await asSuper(); await newUser('u-cs-open', 'open@example.com', { first_name: 'Open', last_name: 'Door' });
+  assert.equal((await one(`select school_role from profiles where id = ${id('u-cs-open')}`)).school_role, null);
+
+  // On: unlisted emails are refused by the hook and by the account trigger.
+  await as('u-cs-off'); await rejects(`select whitelist_set(true)`, /permission|MFA/);
+  await as('u-cs-dir', true); await db.exec(`select whitelist_set(true)`);
+  assert.equal((await hook('u-cs-x', 'stranger@example.com')).error.http_code, 403);
+  await asSuper(); await rejects(`insert into auth.users (id, email) values (${id('u-cs-x')}, 'stranger@example.com')`, /isn't on the school's list/);
+  // A student login (the child's profile already exists) always gets through.
+  assert.deepEqual(await hook('u-s01', 'kid@example.com'), {});
+
+  // The office (people.approve) lists emails; admin roles need admins.manage. Case and spaces are ignored.
+  await as('u-cs-off'); await rejects(`select allowed_email_save('new.parent@example.com')`, /MFA/);
+  await as('u-cs-off', true);
+  await db.exec(`select allowed_email_save('  New.Parent@Example.com ', 'Nia', 'Parent')`);
+  await rejects(`select allowed_email_save('boss@example.com', 'Bo', 'Ss', 'admin', 'director')`, /permission/);
+  await rejects(`select allowed_email_save('not an email')`, /isn't an email/);
+  await as('u-cs-dir', true); await db.exec(`select allowed_email_save('boss@example.com', 'Bo', 'Ss', 'admin', 'director')`);
+  await as('u-cs-off', true); await rejects(`select allowed_email_remove('boss@example.com')`, /permission/);
+  assert.equal(await one(`select allowed_emails_import('[{"email":"t1@example.com","role":"teacher"},{"email":"t2@example.com"}]'::jsonb) as n`).then((r) => r.n), 2);
+  await rejects(`select allowed_emails_import('[{"email":"t3@example.com"},{"email":"bad"}]'::jsonb)`, /isn't an email/);
+  const list = (await one(`select allowed_emails_list() as l`)).l;
+  assert.equal(list.on, true);
+  assert.ok(list.entries.some((e: any) => e.email === 'new.parent@example.com' && e.firstName === 'Nia'));
+  assert.ok(!list.entries.some((e: any) => e.email === 't3@example.com'));
+  await as('u-p01'); await rejects(`select allowed_emails_list()`, /permission/);
+  await rejects(`select * from app.allowed_emails`, /permission denied/);
+
+  assert.deepEqual(await hook('u-cs-np', 'NEW.parent@example.com'), {});
+  await asSuper(); await newUser('u-cs-np', 'New.Parent@example.com');
+  assert.deepEqual(await one(`select first_name, last_name, school_role from profiles where id = ${id('u-cs-np')}`),
+    { first_name: 'Nia', last_name: 'Parent', school_role: null });
+  // A set role is approved at once (a director too).
+  await newUser('u-cs-boss', 'boss@example.com');
+  assert.deepEqual(await one(`select school_role, admin_tier from profiles where id = ${id('u-cs-boss')}`), { school_role: 'admin', admin_tier: 'director' });
+  await newUser('u-cs-t1', 't1@example.com');
+  assert.equal((await one(`select school_role from profiles where id = ${id('u-cs-t1')}`)).school_role, 'teacher');
+  assert.ok((await one(`select used_at from app.allowed_emails where email = 't1@example.com'`)).used_at);
+
+  // Picking a role: only someone not approved; the approvers are told.
+  await as('u-p01'); await rejects(`select role_request('teacher')`, /already has a role/);
+  await as('u-cs-np'); await rejects(`select role_request('admin')`, /Pick Parent/);
+  const first = (await one(`select role_request('staff') as r`)).r;
+  const asked = (await one(`select role_request('teacher', 'I teach 3rd grade') as r`)).r;   // replaces the first
+  assert.equal((await one(`select my_role_request() as r`)).r.role, 'teacher');
+  await asSuper();
+  assert.equal((await one(`select status from role_requests where id = '${first}'`)).status, 'withdrawn');
+  assert.ok((await rows(`select 1 from notifications where user_id = ${id('u-cs-off')} and data->>'roleRequestId' = '${asked}'`)).length > 0);
+  await as('u-p01'); assert.equal((await rows(`select * from role_requests`)).length, 0);
+  await rejects(`select role_requests_waiting()`, /permission/);
+  await as('u-cs-off', true);
+  assert.ok((await one(`select role_requests_waiting() as w`)).w.some((r: any) => r.id === asked && r.role === 'teacher'));
+
+  // Declining needs a reason; the person reads it and asks again. Approving another role says so.
+  await rejects(`select role_request_decide('${asked}', null)`, /Say why/);
+  await db.exec(`select role_request_decide('${asked}', null, 'We don''t have you on staff yet.')`);
+  await asSuper();
+  assert.ok((await rows(`select 1 from app.email_queue where to_email = 'New.Parent@example.com' and body like '%on staff yet%'`)).length);
+  await as('u-cs-np');
+  assert.deepEqual((({ status, reason }) => ({ status, reason }))((await one(`select my_role_request() as r`)).r),
+    { status: 'declined', reason: 'We don\'t have you on staff yet.' });
+  const again = (await one(`select role_request('teacher') as r`)).r;
+  await as('u-cs-off', true);
+  await db.exec(`select role_request_decide('${again}', 'staff')`);
+  await rejects(`select role_request_decide('${again}', 'parent')`, /already answered/);
+  await asSuper();
+  assert.equal((await one(`select school_role from profiles where id = ${id('u-cs-np')}`)).school_role, 'staff');
+  assert.deepEqual(await one(`select status, decided_role from role_requests where id = '${again}'`), { status: 'changed', decided_role: 'staff' });
+  assert.ok((await rows(`select 1 from audit_log where action = 'role.changed' and target_id = ${id('u-cs-np')}::text`)).length);
+  // Approved another way (People), the waiting request is answered too.
+  await as('u-cs-open'); const open = (await one(`select role_request('parent') as r`)).r;
+  await asSuper(); await db.exec(`update profiles set school_role = 'parent' where id = ${id('u-cs-open')}`);
+  assert.equal((await one(`select status from role_requests where id = '${open}'`)).status, 'approved');
+
+  // Support mode: only listed people, only verified, for an hour, and logged.
+  await as('u-p02'); assert.equal((await one(`select support_status() as s`)).s.allowed, false);
+  await rejects(`select support_mode(true)`, /isn't on for your account/);
+  await asSuper(); await db.exec(`insert into app.support_people values (${id('u-p02')})`);
+  await as('u-p02');
+  assert.deepEqual((await one(`select support_status() as s`)).s, { allowed: true, until: null });
+  await rejects(`select support_mode(true)`, /MFA_REQUIRED/);
+  await rejects(`select allowed_emails_list()`, /permission/);
+  await as('u-p02', true);
+  assert.ok((await one(`select support_mode(true) as t`)).t);
+  assert.ok((await one(`select support_status() as s`)).s.until);
+  assert.equal((await one(`select my_access() as a`)).a.isDirector, true);
+  assert.equal((await one(`select app.has_permission('admins.manage') as y`)).y, true);
+  await db.exec(`select allowed_email_save('helper@example.com')`);
+  await asSuper();
+  assert.equal((await one(`select detail->>'support' as s from audit_log where action = 'whitelist.saved' and target_id = 'helper@example.com'`)).s, 'true');
+  assert.ok((await rows(`select 1 from audit_log where action = 'support.on' and actor_id = ${id('u-p02')}`)).length);
+  // Not verified, it doesn't count; after the hour, nor does it.
+  await as('u-p02'); assert.equal((await one(`select app.has_permission('people.approve') as y`)).y, false);
+  await asSuper(); await db.exec(`update app.support_until set until = now() - interval '1 minute' where user_id = ${id('u-p02')}`);
+  await as('u-p02', true); assert.equal((await one(`select app.is_director() as y`)).y, false);
+  assert.equal((await one(`select support_status() as s`)).s.until, null);
+  // Switched off; never for a student even if listed.
+  await db.exec(`select support_mode(false)`);
+  await asSuper(); assert.equal((await rows(`select 1 from app.support_until where user_id = ${id('u-p02')}`)).length, 0);
+  await db.exec(`insert into app.support_people values (${id('u-s01')})`);
+  await as('u-s01', true); await rejects(`select support_mode(true)`, /isn't on for your account/);
+
+  // Back to how it ships.
+  await asSuper();
+  await db.exec(`delete from app.support_people; update app.settings set value = 'off' where key = 'whitelist_only'`);
+});
+
 test('notifications: everything the app sends reaches a bell and a phone, and opens what it\'s about', async () => {
   await asSuper();
   const log = await rows<{ title: string; data: any; audience: string; recipients: number; pushes: number; reachable: number; sent_from: string }>(

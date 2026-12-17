@@ -11,8 +11,8 @@ import type { Ionicons } from '@expo/vector-icons';
 import {
   adminClearAvatar, adminDeleteRole, adminDeleteUser, adminFamilyLinks, adminLinkGuardian, adminListPeople, adminRoles, adminSaveRole, adminSetAccess,
   adminSetCarlineDuty, adminSetDirector, adminSetVolunteerLead, adminUpdateProfile, getUser, listAudit, me, permissionCatalog,
-  ROLE_LABELS,
-  type Access, type AdminPerson, type AdminRole, type FamilyLink, type PeopleFilter, type PermissionInfo, type StaffToday,
+  ROLE_LABELS, ASKABLE_LABELS, ASKABLE_ROLES, decideRoleRequest, roleRequestsWaiting,
+  type Access, type AskableRole, type WaitingRequest, type AdminPerson, type AdminRole, type FamilyLink, type PeopleFilter, type PermissionInfo, type StaffToday,
 } from '../api/connect';
 import { GradePicker } from '../comms/GradePicker';
 import { gradeLabel } from '../comms/grades';
@@ -64,8 +64,51 @@ function usePeople(search: string, filter: PeopleFilter, limit: number, offset: 
 
 // ------------------------------------------------------------------ people
 
-function PersonCard({ p, links, access, roles, onChange }: {
-  p: AdminPerson; links: FamilyLink[]; access: Access; roles: AdminRole[]; onChange: () => void;
+/** "Dec 17" in the school's time. */
+const shortDay = (iso: string) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' }).format(new Date(iso));
+
+/**
+ * A new person's role request (ROADMAP → Clean start, 4b): approve what they asked for, approve another role, or
+ * decline with a reason they'll read on their waiting screen.
+ */
+function RoleRequestBox({ request, name, onChange }: { request: WaitingRequest; name: string; onChange: () => void }) {
+  const [other, setOther] = useState(false);
+  const [declining, setDeclining] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const decide = (role: AskableRole | null) => {
+    setBusy(true);
+    decideRoleRequest(request.id, role, reason).then(onChange).catch(fail).finally(() => setBusy(false));
+  };
+  const asked = ASKABLE_LABELS[request.role]?.label ?? request.role;
+  return (
+    <View style={{ gap: 8, padding: 10, borderRadius: 10, backgroundColor: '#FFFBEB' }}>
+      <Text style={{ color: C.ink }}>Asked to join as <Text style={{ fontWeight: '800' }}>{asked}</Text> on {shortDay(request.askedAt)}</Text>
+      {!!request.note && <P muted>“{request.note}”</P>}
+      {!declining && <Button label={busy ? 'Saving…' : `Approve as ${asked}`} disabled={busy} onPress={() => decide(request.role)} />}
+      {!declining && (other ? (
+        <View style={[s.row, { flexWrap: 'wrap' }]}>
+          {ASKABLE_ROLES.filter((r) => r !== request.role).map((r) =>
+            pill(`Approve as ${ASKABLE_LABELS[r].label}`, false, () => confirm(`Approve as ${ASKABLE_LABELS[r].label}?`,
+              `${name} asked for ${asked}. They'll be told the office approved them as ${ASKABLE_LABELS[r].label}.`, () => decide(r))))}
+          {link('Cancel', () => setOther(false), C.muted)}
+        </View>
+      ) : link('Approve a different role…', () => setOther(true)))}
+      {declining ? (
+        <View style={{ gap: 6 }}>
+          <Field label="Why (they'll read this)" placeholder="e.g. We don't have you on the staff list yet" value={reason} onChangeText={setReason} maxLength={500} />
+          <View style={[s.row, { gap: 8 }]}>
+            <View style={{ flex: 1 }}><Button kind="ghost" label="Cancel" onPress={() => setDeclining(false)} /></View>
+            <View style={{ flex: 1 }}><Button label="Decline" disabled={busy || !reason.trim()} onPress={() => decide(null)} /></View>
+          </View>
+        </View>
+      ) : link('Decline…', () => setDeclining(true), C.danger)}
+    </View>
+  );
+}
+
+function PersonCard({ p, links, access, roles, request, onChange }: {
+  p: AdminPerson; links: FamilyLink[]; access: Access; roles: AdminRole[]; request?: WaitingRequest; onChange: () => void;
 }) {
   const [open, setOpen] = useState(!!p.pending);
   const [grade, setGrade] = useState<number | null>(p.grade ?? null);
@@ -106,7 +149,9 @@ function PersonCard({ p, links, access, roles, onChange }: {
       )}
       {open && (
         <View style={{ gap: 8 }}>
-          {roleOptions.length > 0 && p.adminTier !== 'director' && (
+          {p.pending && request && <RoleRequestBox request={request} name={fullName(p)} onChange={onChange} />}
+          {p.pending && !request && <P muted>They haven't picked a role yet.</P>}
+          {roleOptions.length > 0 && p.adminTier !== 'director' && !(p.pending && request) && (
             <View style={[s.row, { flexWrap: 'wrap' }]}>
               {roleOptions.map((r) => pill(r, p.schoolRole === r && !p.pending, () => setRole(r)))}
               {!p.pending && p.id !== me()?.id && pill('revoke access', false, () => confirm('Revoke access?', `${p.firstName} will lose access to ${SCHOOL.connectName}.`, () => setRole(null)), C.danger)}
@@ -203,10 +248,13 @@ function People({ access, roles, initialFilter = 'all' }: { access: Access; role
   const [reload, setReload] = useState(0);
   const [links, setLinks] = useState<FamilyLink[]>([]);
   const page = usePeople(q.trim(), filter, PAGE, offset, reload);
+  const [requests, setRequests] = useState<WaitingRequest[]>([]);
   const loadLinks = useCallback(() => adminFamilyLinks().then(setLinks).catch(() => setLinks([])), []);
-  useEffect(() => { loadLinks(); }, [loadLinks]);
+  const approves = access.permissions.includes('people.approve');
+  const loadRequests = useCallback(() => { if (approves) roleRequestsWaiting().then(setRequests).catch(() => setRequests([])); }, [approves]);
+  useEffect(() => { loadLinks(); loadRequests(); }, [loadLinks, loadRequests]);
   useEffect(() => setOffset(0), [q, filter]);
-  const changed = () => { setReload((n) => n + 1); loadLinks(); };
+  const changed = () => { setReload((n) => n + 1); loadLinks(); loadRequests(); };
 
   // The search, filters and count stay pinned on top while the list scrolls.
   const top = (
@@ -220,7 +268,8 @@ function People({ access, roles, initialFilter = 'all' }: { access: Access; role
     <SectionPage top={top}>
       {!page ? <Loading /> : (
         <>
-          {page.people.map((p) => <PersonCard key={p.id} p={p} links={links} access={access} roles={roles} onChange={changed} />)}
+          {page.people.map((p) => <PersonCard key={p.id} p={p} links={links} access={access} roles={roles}
+            request={requests.find((r) => r.userId === p.id)} onChange={changed} />)}
           <Pager offset={offset} total={page.total} onPage={setOffset} />
         </>
       )}
@@ -462,8 +511,9 @@ export const ELSEWHERE: { perm: string; label: string; where: string; href: Href
 ];
 
 /** The portal's own sections: the dashboard's tiles, each its own screen (/admin/<key>), for the permission that opens it. */
-export const SECTIONS: { key: 'people' | 'students' | 'classes' | 'admins' | 'activity' | 'usage'; title: string; sub: string; icon: Icon; perm: string }[] = [
+export const SECTIONS: { key: 'people' | 'whitelist' | 'students' | 'classes' | 'admins' | 'activity' | 'usage'; title: string; sub: string; icon: Icon; perm: string }[] = [
   { key: 'people', title: 'People', sub: 'Approve accounts, roles and families', icon: 'people-outline', perm: 'people.view' },
+  { key: 'whitelist', title: 'Who can sign up', sub: 'The emails that may make an account', icon: 'mail-unread-outline', perm: 'people.approve' },
   { key: 'students', title: 'Students', sub: 'Children, family requests, logins', icon: 'school-outline', perm: 'people.family' },
   { key: 'classes', title: 'Classes', sub: 'Sections, teachers and students', icon: 'easel-outline', perm: 'people.family' },
   { key: 'admins', title: 'Admins & roles', sub: 'Directors, roles and permissions', icon: 'key-outline', perm: 'admins.manage' },

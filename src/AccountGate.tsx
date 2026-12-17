@@ -10,9 +10,12 @@
  * button isn't on screen).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Animated, AppState, Easing, Keyboard, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated, AppState, Easing, Keyboard, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { deviceChoice, errorText, hasSignIn, live, me, onAuthChange, onPeopleChange, onSignedOutNotice, session, signOut, updateMyName } from './api/connect';
+import {
+  ASKABLE_LABELS, ASKABLE_ROLES, askForRole, deviceChoice, endSupportMode, errorText, hasSignIn, live, me, myRoleRequest, onAuthChange, onPeopleChange,
+  onSignedOutNotice, session, signOut, updateMyName, type AskableRole, type MyRoleRequest,
+} from './api/connect';
 import { DeviceChoice } from './comms/DeviceChoice';
 import { disableAutoCheckIn } from './carline/autoCheckIn';
 import { forgetCarPass } from './carline/carPass';
@@ -150,34 +153,85 @@ export function AccountGate({ gate, recheck, linking, leaving = false, onGone }:
   );
 }
 
-/** Signed in, but the office hasn't approved the account yet. A name is asked for if the sign-in didn't bring one. */
+/** "Dec 17" from an ISO time, in the school's time zone. */
+const shortDay = (iso: string) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' }).format(new Date(iso));
+const roleWord = (r: string | null | undefined) => (r && r in ASKABLE_LABELS ? ASKABLE_LABELS[r as AskableRole].label : r ?? '');
+
+/**
+ * Signed in, but without an approved role yet (ROADMAP → Clean start, 4b). They pick what they are (Parent, Teacher,
+ * Staff, Family, Substitute) and the office approves it, approves another, or declines with a reason, which shows here.
+ * A name is asked for first if the sign-in didn't bring one.
+ */
 function Waiting({ recheck }: { recheck: (refresh?: boolean) => void }) {
   const person = me();
   const [first, setFirst] = useState(person?.firstName ?? '');
   const [last, setLast] = useState(person?.lastName ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [request, setRequest] = useState<MyRoleRequest | null | undefined>(undefined);
+  const [picking, setPicking] = useState(false);
+  const [role, setRole] = useState<AskableRole | null>(null);
+  const [note, setNote] = useState('');
+  const load = useCallback(() => { myRoleRequest().then(setRequest, () => setRequest(null)); }, []);
+  useEffect(() => { load(); const t = setInterval(load, 60_000); return () => clearInterval(t); }, [load]);
   const needsName = !person?.firstName || !person?.lastName;
   const saveName = async () => {
     setBusy(true); setError(null);
     try { await updateMyName(first.trim(), last.trim()); recheck(true); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
+  const ask = async () => {
+    if (!role) return;
+    setBusy(true); setError(null);
+    try { await askForRole(role, note); setPicking(false); setRole(null); setNote(''); load(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
+  const waiting = request?.status === 'waiting';
+  const showPicker = !needsName && request !== undefined && (picking || !request || request.status === 'declined');
   return (
     <Card>
-      <H>Waiting for approval</H>
-      <P>Thanks{person?.firstName ? `, ${person.firstName}` : ''}! The {SCHOOL.name} office will confirm your account, and then the app opens for you.</P>
-      {needsName && (
+      <H>{waiting ? 'Waiting for approval' : `Welcome${person?.firstName ? `, ${person.firstName}` : ''}!`}</H>
+      {needsName ? (
         <>
-          <P muted>Add your name so the office knows who you are.</P>
+          <P muted>First, your name, so the office knows who you are.</P>
           <View style={s.row}>
             <Field label="First name" autoComplete="given-name" textContentType="givenName" value={first} onChangeText={setFirst} style={{ flex: 1, minWidth: 0 }} />
             <Field label="Last name" autoComplete="family-name" textContentType="familyName" value={last} onChangeText={setLast} style={{ flex: 1, minWidth: 0 }} error={error} />
           </View>
           <Button label={busy ? 'Saving…' : 'Save my name'} disabled={busy || !first.trim() || !last.trim()} onPress={saveName} />
         </>
+      ) : request === undefined ? <ActivityIndicator color={C.primary} /> : (
+        <>
+          {waiting && (
+            <P>You asked to join as <Text style={{ fontWeight: '800' }}>{roleWord(request.role)}</Text> on {shortDay(request.askedAt)}. The {SCHOOL.name} office
+              will confirm it, and then the app opens for you.</P>
+          )}
+          {request?.status === 'declined' && (
+            <View style={{ gap: 4, padding: 12, borderRadius: 10, backgroundColor: '#FEF2F2' }}>
+              <Text style={{ fontWeight: '800', color: C.danger }}>Not approved as {roleWord(request.role)}</Text>
+              {!!request.reason && <Text style={{ color: C.ink }}>{request.reason}</Text>}
+              <P muted>Ask again, or pick a different role.</P>
+            </View>
+          )}
+          {waiting && !picking && <Button kind="ghost" label="Ask for a different role" onPress={() => setPicking(true)} />}
+          {showPicker && (
+            <View style={{ gap: 8 }}>
+              <P>{request ? 'What are you at the school?' : `What are you at ${SCHOOL.name}? The office confirms it before the app opens.`}</P>
+              {ASKABLE_ROLES.map((r) => (
+                <Text key={r} onPress={() => setRole(r)} accessibilityRole="radio" accessibilityState={{ selected: role === r }}
+                  style={{ padding: 12, borderRadius: 10, borderWidth: 2, borderColor: role === r ? C.primary : C.line, backgroundColor: role === r ? '#EEF2FF' : '#fff' }}>
+                  <Text style={{ fontWeight: '800', color: C.ink }}>{ASKABLE_LABELS[r].label}</Text>
+                  <Text style={{ color: C.muted }}>{'\n'}{ASKABLE_LABELS[r].sub}</Text>
+                </Text>
+              ))}
+              <Field label="Anything the office should know (optional)" placeholder={role === 'parent' ? 'Your children\'s names and grades' : 'Your class or job'}
+                value={note} onChangeText={setNote} maxLength={500} error={error} />
+              <Button label={busy ? 'Sending…' : 'Send to the office'} disabled={busy || !role} onPress={ask} />
+              {picking && <Button kind="ghost" label="Cancel" onPress={() => { setPicking(false); setRole(null); }} />}
+            </View>
+          )}
+        </>
       )}
-      <Button kind="ghost" label="Check again" onPress={() => recheck(true)} />
-      <Button kind="ghost" label="Sign out" onPress={() => disablePush().then(disableAutoCheckIn).then(forgetCarPass).then(signOut).then(() => recheck())} />
+      <Button kind="ghost" label="Check again" onPress={() => { load(); recheck(true); }} />
+      <Button kind="ghost" label="Sign out" onPress={() => disablePush().then(disableAutoCheckIn).then(forgetCarPass).then(endSupportMode).then(signOut).then(() => recheck())} />
       <DeleteAccount person={person} onDone={() => recheck()} />
     </Card>
   );

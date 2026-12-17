@@ -57,8 +57,22 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
 - **Sign-in is passwordless**: email → 6-digit code (`sendEmailCode` /
   `verifyEmailCode`), or Continue with Apple / Google (`signInWithApple`, `signInWithGoogle`;
   `src/comms/SsoButtons.tsx` shows only the providers switched on in Supabase, `ssoProviders`).
-  Same-email accounts are linked; new people still wait for approval, and `app.handle_new_user`
+  Same-email accounts are linked; new people still wait for approval (they pick a role, below), and `app.handle_new_user`
   names them from what the provider sends. Don't reintroduce passwords or demo logins in the app.
+- **Who gets in** (ROADMAP → Clean start; migration `…_whitelist_roles_support.sql`). **Whitelist:** while the
+  `whitelist_only` setting is 'on', only emails in `app.allowed_emails` (private) make an account: Supabase's before-user-created
+  hook (`public.hook_before_user_created`, switched on in the dashboard) refuses the rest, and `app.handle_new_user` does too as
+  the backstop; a student login (the child's profile already exists) always gets through. `people.approve` holders keep the list
+  (`allowed_email_save` / `_remove` / `_import`; Admin portal → Who can sign up, `src/admin/WhitelistPanel.tsx`); an entry's set
+  role (and admin role, `admins.manage` only) is given the moment the account is made. `whitelist_set` (`admins.manage`) turns it
+  on and off. **Picking a role:** someone without one picks Parent, Teacher, Staff, Family or Substitute on the waiting screen
+  (`role_request`, `role_requests`; `src/AccountGate.tsx`); `people.approve` holders approve it, approve another, or decline it with
+  a reason (`role_request_decide`; People → Needs approval). Admin roles and duties are never asked for. A declined person is
+  emailed, since they can't open the app. Approving any other way answers the waiting request (trigger `close_role_request`).
+  **Support mode:** people in `app.support_people` (set by the service role only, never from the app) switch on an hour of
+  every director permission from My profile → Support mode (`support_mode`, `aal2`; `app.in_support()` in `app.permissions`
+  and `app.is_director`). It's tied to the sign-in that switched it on, signing out ends it, `app.audit` marks everything done
+  with `support: true`, and never for students or substitutes. A banner shows the minutes left (`src/support/SupportBanner.tsx`).
 - **One sign-in per account, held by its device** (`app.active_sessions`, private; `src/api/oneSession.ts`): signing in
   anywhere (phone or web) signs the account out everywhere else. `session()` claims each new sign-in (`session_claim`:
   ends the account's other `auth.sessions` and drops other devices' push tokens, `push_tokens.session_id`) with a secret

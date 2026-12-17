@@ -10,10 +10,11 @@ role changes.
 1. **The whitelist lets you in.** Only emails the school listed can make an account.
 2. **You pick what you are** on first sign-in: Parent, Teacher, Staff, Family or Substitute. Students don't sign up; their
    parents or the office give them a login.
-3. **Until it's approved you have the basic role:** the school's public screens (calendar, news, Royal News, handbook,
-   menu) and your profile. My profile shows your role and whether it's waiting, approved or declined (with the reason).
+3. **Until it's approved** the app shows the role you asked for and whether it's waiting (with the date) or declined (with
+   the reason), and lets you ask again or ask for a different one. (Browsing the school's public screens while you
+   wait is still to build: ROADMAP, Clean start 4b.)
 4. **The office approves, declines (with a reason) or changes it** (Staff → Teacher, say): anyone with `people.approve`
-   (Office, Administrator, Director). A parent's children are approved separately, as today. A new hire goes the same way:
+   (Office, Administrator, Director), from Admin portal → People → Needs approval. A parent's children are approved separately, as today. A new hire goes the same way:
    the office whitelists them, they pick their role, the office decides.
 5. **Admin roles and duties are never picked,** only given by the people allowed to give them (below). The school can
    also set someone's role on their whitelist entry, so they skip the wait.
@@ -78,3 +79,5 @@ There must always be at least one Director (`app.keep_a_director`).
 
 For the people the server lists as support only (Pat and Ben). Off, they're ordinary parents. On (My profile → Support
 mode, with the authenticator code), they have every Director permission for one hour, logged in the activity log.
+It changes permissions (`app.permissions`, `app.is_director`) only: screens that go by the kind of account (staff-only
+tools such as critical alerts, the car line board, class tools) still treat them as a parent.
