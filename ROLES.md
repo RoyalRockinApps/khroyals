@@ -5,6 +5,19 @@ code, `aal2`), single extra permissions, and **duties** (no code needed). The da
 (`app.has_permission`, `admin_roles`); this page explains it in plain words. Keep it in step when a permission or
 role changes.
 
+## Getting a role
+
+1. **The whitelist lets you in.** Only emails the school listed can make an account.
+2. **You pick what you are** on first sign-in: Parent, Teacher, Staff, Family or Substitute. Students don't sign up; their
+   parents or the office give them a login.
+3. **Until it's approved you have the basic role:** the school's public screens (calendar, news, Royal News, handbook,
+   menu) and your profile. My profile shows your role and whether it's waiting, approved or declined (with the reason).
+4. **The school approves it.** Parent and Family: anyone with `people.approve` (Office, Administrator, Director).
+   Teacher, Staff and Substitute: `people.roles` (Administrator, Director). A parent's children are approved separately,
+   as today.
+5. **Admin roles and duties are never picked,** only given by the people allowed to give them (below). The school can
+   also set someone's role on their whitelist entry, so they skip the wait.
+
 ## Kinds of account
 
 | Kind | Who | Gets | Never |
