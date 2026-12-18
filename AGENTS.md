@@ -403,8 +403,8 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   `'<source>:<id>'`, teachers by email and only staff, students by their links; hand-made sections are never touched; a
   section no longer sent is emptied). Only test accounts keep a record, a made-up one on their link
   (`sis_students.sample`, source `'sample'` only, the database refuses others; `scripts/presentation_data.mjs --only
-  student`), served by the `sample` provider. No real system's grades are connected yet (FACTS's published API has
-  rosters only; Blackbaud waits on the school, ROADMAP).
+  student`), served by the `sample` provider. Kingdom Heights runs **standalone** (decided Dec 18, 2026): no student system is
+  connected and none is planned, so this code stays unused there (ROADMAP → Student app without a student system).
   **Which system a school uses** (`supabase/functions/student-records/systems.ts`: name, portal, keys, OneRoster
   addresses) is set, and changed, by `scripts/student_system.mjs` (run it again any time): it sets the system's keys as
   function secrets from environment variables, checks them (the function's `check`), saves the system (`sis_system_set`,
