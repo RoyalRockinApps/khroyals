@@ -7578,6 +7578,46 @@ test('clean start: only listed emails make accounts, people pick a role the offi
   await db.exec(`delete from app.support_people; update app.settings set value = 'off' where key = 'whitelist_only'`);
 });
 
+test('clean start wipe: every account and everything people made goes; the school calendar, news and settings stay', async () => {
+  await asSuper();
+  // Nobody signed in can run it, nor see what it would do.
+  await as('u-admin', true);
+  await rejects(`select app.clean_start('wipe everything')`, /permission denied/);
+  await rejects(`select * from app.clean_start_plan()`, /permission denied/);
+  await asSuper();
+  const plan = await rows<{ tbl: string; total: string; kept: string }>(`select * from app.clean_start_plan()`);
+  const at = (t: string) => plan.find((p) => p.tbl === t)!;
+  assert.ok(Number(at('public.profiles').total) > 0);
+  assert.equal(Number(at('public.profiles').kept), 0);
+  assert.equal(Number(at('public.newsletters').kept), Number(at('public.newsletters').total));
+  const calendar = Number((await one(`select count(*) n from events where group_id is null`)).n);
+  assert.equal(Number(at('public.events').kept), calendar);
+  await rejects(`select app.clean_start('yes')`, /wipe everything/);
+
+  await db.exec('begin');
+  try {
+    const done = (await one(`select app.clean_start('wipe everything') as d`)).d;
+    assert.ok(done['auth.users'] > 0 && done['public.profiles'] >= 0);
+    for (const t of ['auth.users', 'public.profiles', 'public.groups', 'public.posts', 'public.notifications', 'public.guardians',
+      'public.carline_pickups', 'public.audit_log', 'public.role_requests', 'app.allowed_emails', 'app.active_sessions', 'app.email_queue']) {
+      assert.equal(Number((await one(`select count(*) n from ${t}`)).n), 0, t);
+    }
+    assert.equal(Number((await one(`select count(*) n from events`)).n), calendar);
+    assert.equal(Number((await one(`select count(*) n from boards where teacher_id is not null`)).n), 0);
+    assert.ok(Number((await one(`select count(*) n from admin_roles`)).n) >= 3);
+    assert.ok((await one(`select value from app.settings where key = 'whitelist_only'`)).value);
+    // After it, the whitelist's first director signs up as one, with no other director left.
+    await db.exec(`insert into app.allowed_emails (email, first_name, last_name, school_role, admin_tier) values ('first.director@example.com', 'First', 'Director', 'admin', 'director')`);
+    await db.exec(`insert into auth.users (id, email) values (gen_random_uuid(), 'first.director@example.com')`);
+    assert.deepEqual(await one(`select school_role, admin_tier from profiles`), { school_role: 'admin', admin_tier: 'director' });
+    // And the last director is protected again.
+    await rejects(`delete from profiles`, /at least one director/);
+  } finally {
+    await db.exec('rollback');
+  }
+  assert.ok(Number((await one(`select count(*) n from profiles`)).n) > 0);
+});
+
 test('notifications: everything the app sends reaches a bell and a phone, and opens what it\'s about', async () => {
   await asSuper();
   const log = await rows<{ title: string; data: any; audience: string; recipients: number; pushes: number; reachable: number; sent_from: string }>(

@@ -73,6 +73,10 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   every director permission from My profile → Support mode (`support_mode`, `aal2`; `app.in_support()` in `app.permissions`
   and `app.is_director`). It's tied to the sign-in that switched it on, signing out ends it, `app.audit` marks everything done
   with `support: true`, and never for students or substitutes. A banner shows the minutes left (`src/support/SupportBanner.tsx`).
+  **Wiping a project** (Clean start, step 6): `scripts/clean_start.mjs` runs `app.clean_start` (owner only, never granted to
+  any role) and empties Storage; `app.clean_start_keeps()` / `app.clean_start_where()` say what stays. A new table is wiped
+  unless it's added there, so school content that must survive a wipe goes in that list (`tests/db.test.ts` runs it, rolled
+  back). `scripts/clean_start_setup.mjs` loads the whitelist from ROADMAP's Beta testers, turns it on and gives support mode.
 - **One sign-in per account, held by its device** (`app.active_sessions`, private; `src/api/oneSession.ts`): signing in
   anywhere (phone or web) signs the account out everywhere else. `session()` claims each new sign-in (`session_claim`:
   ends the account's other `auth.sessions` and drops other devices' push tokens, `push_tokens.session_id`) with a secret

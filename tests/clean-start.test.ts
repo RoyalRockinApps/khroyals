@@ -29,3 +29,19 @@ test('support mode: whole minutes left, rounded up; nothing once over', () => {
   assert.equal(minutesLeft('2026-12-17T14:59:00Z', now), null);
   assert.equal(minutesLeft(null, now), null);
 });
+
+test("step 7's whitelist comes from ROADMAP.md's Beta testers: only set kinds and admin roles are given; support mode is marked", async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { betaTesters } = await import('../scripts/clean_start_setup.mjs');
+  const people = betaTesters(readFileSync(join(__dirname, '..', 'ROADMAP.md'), 'utf8')) as
+    { email: string; first: string; last: string; role: string | null; tier: string | null; support: boolean }[];
+  assert.ok(people.length >= 10);
+  assert.ok(people.every((p) => /^[^@\s]+@[^@\s]+\.[a-z]+$/.test(p.email)));
+  const by = (first: string) => people.find((p) => p.first === first)!;
+  assert.deepEqual([by('Rachel').role, by('Rachel').tier], ['admin', 'director']);
+  assert.deepEqual([by('Brenton').role, by('Brenton').tier], ['staff', 'administrator']);
+  assert.ok(by('Pat').support && by('Ben').support && !by('Pat').role);
+  assert.equal(people.filter((p) => p.tier === 'director').length, 1);
+  assert.ok(people.filter((p) => !p.role && !p.support).every((p) => !p.tier));
+});
