@@ -8,7 +8,7 @@ are in [DEVELOPING.md](DEVELOPING.md).
 - **Claim an item:** put your name in **Owner** and commit. Leave Owner as `—` if
   nobody has it yet.
 - **Status:** `Not started`, `In progress`, `Blocked: <on what>`,
-  `Waiting on <who>`, `Needs a decision` or `Recurring`.
+  `Waiting on <who>`, `Needs a decision`, `On hold: <why>` or `Recurring`.
 - **Finished:** delete the row in the commit that finishes it; git history keeps
   the record. If it's something people will use, add a line to
   [Already built](#already-built).
