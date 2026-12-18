@@ -120,7 +120,7 @@ needed. What the presentation showed is under [Already built](#already-built).
 Starts now that Kingdom Heights wants the app. Most items need the school's systems, documents or sign-off.
 The first three come first: the agreement, the school's developer accounts (slow to
 set up) and a private repo.
-**Standalone (decided Dec 18, 2026):** the app doesn't connect to FACTS, Blackbaud or any student system. Families, children, staff and classes are entered in the app (whitelist, role requests, child requests, Admin portal → Classes); the student-system code stays in the repo, unused.
+**Standalone (decided Dec 18, 2026):** the app doesn't connect to FACTS, Blackbaud or any student system. Families, children, staff and classes are entered in the app (whitelist, role requests, child requests, Admin portal → Classes); the student-system code stays in the repo, unused. Connecting one later is on hold in Phase 5 (Blackbaud, FACTS).
 
 | Item | Owner | Status | What's needed from the school | Notes |
 |---|---|---|---|---|
@@ -202,6 +202,8 @@ Ongoing after release; bugs reported in beta and after release go here too.
 | Digital student ID | — | Option for later | The student's photo, name, grade and a barcode for the library or lunch line, with Add to Apple or Google Wallet (the Wallet pass setup from event tickets carries over). Needs the school's ID number format and what scans it. |
 | Student schedules for students and parents | — | Not started | The database already lets a student and their parents read the student's schedule with the office's times of their own (`student_schedule`); show it in the Student app's week (`src/schedule/ScheduleCard.tsx` shows class times only) and Now / Next on students' Planner. |
 | Reading log (younger grades) | — | Option for later | Minutes and books read each night; teachers see class totals and parents sign off weekly (like a Folder form). Stores new student data: add it to the student data review. |
+| Blackbaud student records (read-only) | Ben | On hold: standalone for now | Not now (Dec 18, 2026): the school runs the app standalone; kept for later. Needs from the school: A SKY developer account and subscription key, the school's approval of the app in Blackbaud Education Management, a OneRoster key and secret, and how the app signs in: one school account (Grade Book Manager and Attendance Manager) connected once, or each family's own Blackbaud account. Kingdom Heights moves from FACTS to Blackbaud's school suite in 2027–28 (`scripts/student_system.mjs --system=blackbaud --switch`); WCA already uses Blackbaud. Built (Dec 2, 2026): records read live through the `student-records` Edge Function and never stored, links (`sis_link`), class sections (`sis_roster_import`), hourly missing-work and grade alerts keeping only ids, made-up records for test accounts, and the nightly OneRoster roster sync with the setup script for FACTS, Blackbaud or any OneRoster system. Left: the Blackbaud provider (grades, attendance, terms; its refresh token kept in the database under a lock), and checking the call budget (about 25,000 a day). Real grades wait for the student data review. [DEVELOPING → Student records](DEVELOPING.md#student-records-facts-blackbaud-oneroster). |
+| FACTS class rosters on live | Ben | On hold: standalone for now | Not now (Dec 18, 2026): the school runs the app standalone; kept for later. Needs from the school: Someone at Kingdom Heights with the SIS Integrations right signs up in FACTS SIS (System → Configuration → SIS Integrations → OneRoster → API Export); FACTS's integration team sends a client ID and secret. Then run `scripts/student_system.mjs --system=facts` with them: students are linked by name and birthday and the class sections come from FACTS each night (fix the students it can't match). FACTS's published API has no grade book, so grades stay in the FACTS Family Portal; ask FACTS whether its SIS API's Gradebook access is open to the app, which a FACTS grades provider would need. Wait for the student data review before syncing real students. |
 
 ## Open decisions
 
@@ -216,6 +218,11 @@ Ongoing after release; bugs reported in beta and after release go here too.
 - [ ] Should Family accounts see the F.A.Q.s? They're at the bottom of Ask the School
   (`src/questions/FaqSection.tsx`), and Family accounts don't get the Ask the School tile. Ask the School
   shows them the F.A.Q.s under its message, so a link elsewhere would do it without opening Ask the School.
+- [ ] (On hold: standalone for now) Blackbaud student records: should the app read grades through one school account connected
+  once (Grade Book Manager and Attendance Manager roles; the server can read any student), or have each
+  family link its own Blackbaud account (the server only reads that family's children)?
+- [ ] (On hold: standalone for now) Who at the school can approve the app in Blackbaud Education Management and make the OneRoster
+  key, and does the SKY API subscription cost anything at the school's call volume?
 
 ## Already built
 
