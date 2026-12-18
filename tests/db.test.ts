@@ -2258,7 +2258,7 @@ test('activity events: addresses, team photos, and families answer "Are you goin
 
 test('every public table grants its access explicitly (Supabase stops auto-granting new tables)', async () => {
   // Tables the app never reads directly; their data goes through functions.
-  const PRIVATE = new Set(['post_views', 'notification_dismissals', 'sis_alerts_sent', 'safety_reports', 'sis_students']);
+  const PRIVATE = new Set(['post_views', 'notification_dismissals', 'sis_alerts_sent', 'safety_reports', 'sis_students', 'content_reports']);
   await asSuper();
   const tables = (await rows(`select table_name from information_schema.tables
                               where table_schema = 'public' and table_type = 'BASE TABLE'`)).map((r) => r.table_name as string);
@@ -7576,6 +7576,85 @@ test('clean start: only listed emails make accounts, people pick a role the offi
   // Back to how it ships.
   await asSuper();
   await db.exec(`delete from app.support_people; update app.settings set value = 'off' where key = 'whitelist_only'`);
+});
+
+test('report and block: anyone reports a message they can read, moderators remove it or dismiss it; a block hides someone', async () => {
+  await asSuper();
+  // A moderator of its own (groups.manage: a director), and two members of a group who can read each other.
+  await db.query(`insert into auth.users (id, email) values (${id('u-rb-dir')}, 'rb-dir@example.com')`);
+  await db.exec(`update profiles set school_role = 'admin', admin_tier = 'director' where id = ${id('u-rb-dir')}`);
+  const g = (await one(`select g.id from groups g where exists (select 1 from memberships m join profiles p on p.id = m.user_id
+    where m.group_id = g.id and p.school_role = 'parent' group by m.group_id having count(*) >= 2) and g.archived_at is null limit 1`)).id;
+  const [a, b] = (await rows(`select m.user_id as u from memberships m join profiles p on p.id = m.user_id
+    where m.group_id = '${g}' and p.school_role = 'parent' and app.can_view_content('${g}', m.user_id) order by m.user_id limit 2`)).map((r) => r.u);
+  const outsider = (await one(`select id from profiles where school_role = 'parent' and not app.can_view_content('${g}', id) limit 1`))?.id;
+  const post = (await one(`insert into posts (group_id, author_id, kind, body) values ('${g}', '${a}', 'message', 'You are all idiots') returning id`)).id;
+  const anon = (await one(`insert into posts (group_id, author_id, kind, body) values ('${g}', null, 'message', 'Secret mean thing') returning id`)).id;
+  await db.exec(`insert into app.anonymous_authors (post_id, author_id) values ('${anon}', '${a}')`);
+  const asId = async (u: string) => {
+    await asSuper();
+    await db.exec(`select set_config('request.jwt.claim.sub', '${u}', false),
+      set_config('request.jwt.claims', json_build_object('sub', '${u}', 'aal', 'aal1')::text, false); set role authenticated;`);
+  };
+
+  // Reporting: a reason is needed, not your own message, only one you can read.
+  await asId(b);
+  await rejects(`select content_report('post', '${post}', 'rude')`, /Pick a reason/);
+  const rid = (await one(`select content_report('post', '${post}', 'bullying', 'Aimed at my kid') as r`)).r;
+  await one(`select content_report('post', '${anon}', 'inappropriate')`);
+  await asId(a); await rejects(`select content_report('post', '${post}', 'spam')`, /your own message/);
+  if (outsider) { await asId(outsider); await rejects(`select content_report('post', '${post}', 'spam')`, /isn't there/); }
+  // The moderators are told, with no sender (the reporter stays private); nobody else reads reports.
+  await asSuper();
+  const told = await rows(`select user_id, created_by from notifications where data->>'contentReportId' = '${rid}'`);
+  assert.ok(told.length > 0 && told.every((n) => n.created_by === null && n.user_id !== b));
+  await asId(b); await rejects(`select * from content_reports`, /permission denied/);
+  await rejects(`select content_reports_list()`, /permission|MFA/);
+
+  // The moderator sees the copy, who wrote it (an anonymous post's real author too) and who reported it.
+  await as('u-rb-dir'); await rejects(`select content_reports_list()`, /MFA/);
+  await as('u-rb-dir', true);
+  const list = (await one(`select content_reports_list() as l`)).l as any[];
+  const r = list.find((x) => x.id === rid);
+  assert.equal(r.body, 'You are all idiots'); assert.equal(r.authorId, a); assert.equal(r.reporterId, b); assert.equal(r.status, 'open');
+  assert.equal(list.find((x) => x.targetId === anon).authorId, a);
+  // Removing it takes it down for everyone and answers the report; dismissing keeps it. Both are in the activity log.
+  await db.exec(`select content_report_resolve('${rid}', true, 'Talked to the parent')`);
+  await asSuper();
+  assert.equal((await one(`select status from posts where id = '${post}'`)).status, 'removed');
+  assert.equal((await one(`select status, handled_note from content_reports where id = '${rid}'`)).status, 'removed');
+  assert.ok((await one(`select count(*)::int as n from audit_log where action = 'content.removed' and target_id = '${post}'`)).n === 1);
+  await as('u-rb-dir', true);
+  const anonReport = list.find((x) => x.targetId === anon).id;
+  await db.exec(`select content_report_resolve('${anonReport}', false)`);
+  await asSuper(); assert.equal((await one(`select status from posts where id = '${anon}'`)).status, 'published');
+
+  // Blocking: private to the blocker; nothing the blocked person sends reaches them, except alerts and announcements.
+  await asId(b);
+  await rejects(`select block_person('${b}', true)`, /yourself/);
+  await db.exec(`select block_person('${a}', true)`);
+  assert.deepEqual((await one(`select my_blocks() as l`)).l, [a]);
+  await asId(a); assert.equal((await one(`select count(*)::int as n from user_blocks`)).n, 0, 'the blocked person never sees it');
+  await asSuper();
+  const reaches = async (data: object) => (await one(`select app.notification_for(jsonb_populate_record(null::notifications,
+    jsonb_build_object('audience', 'user', 'user_id', '${b}', 'created_by', '${a}', 'title', 'Hi', 'body', 'Hi', 'data', '${JSON.stringify(data)}'::jsonb)), '${b}') as y`)).y;
+  assert.equal(await reaches({ chat: 'team' }), false);
+  assert.equal(await reaches({ alertId: 'x' }), true);
+  await asId(b); await db.exec(`select block_person('${a}', false)`);
+  await asSuper(); assert.equal(await reaches({ chat: 'team' }), true);
+});
+
+test("students' Now / Next counts the blocks the office set in their schedule, not only classes", async () => {
+  await asSuper();
+  await db.query(`insert into auth.users (id, email) values (${id('u-nb-kid')}, 'nb-kid@example.com')`);
+  await db.exec(`update profiles set school_role = 'student', class_of = 2030 where id = ${id('u-nb-kid')};
+    insert into student_schedule_blocks (student_id, weekdays, start_time, end_time, activity, place, with_name)
+    values (${id('u-nb-kid')}, array[1,2,3,4,5], '00:00', '23:59', 'Reading help', 'Library', 'Mrs. Page')`);
+  await as('u-nb-kid');
+  const next = await rows(`select class_name, teacher, room from my_next_classes()`);
+  assert.deepEqual(next[0], { class_name: 'Reading help', teacher: 'Mrs. Page', room: 'Library' });
+  await as('u-p01');
+  assert.ok(!(await rows(`select class_name from my_next_classes()`)).some((r) => r.class_name === 'Reading help'), "only the student's own");
 });
 
 test('clean start wipe: every account and everything people made goes; the school calendar, news and settings stay', async () => {

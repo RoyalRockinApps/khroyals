@@ -57,9 +57,8 @@ CONTENT MODERATION
 All accounts are approved by the school. Group moderators and administrators can remove posts and stop someone posting, and anyone can hide or mute a group. A long press on any message offers Report (sent to the school's moderators) and Block (hides that person's messages).
 ```
 
-The last paragraph describes **Report** and **Block**, which the app doesn't have yet. Apple's guideline 1.2 asks
-every app with user content for both, so they're a release blocker (README). Until they're built, don't send this
-paragraph.
+Report and Block (Apple's guideline 1.2) are built: reports reach the people who run Connect at once (Reported
+messages, from the notification or the Admin portal's tools in other apps), and they should answer each within a day.
 
 ## Google Play: App access
 

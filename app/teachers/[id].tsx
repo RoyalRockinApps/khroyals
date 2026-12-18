@@ -113,7 +113,7 @@ export default function Conversation() {
           empty={canWrite ? `Write your first message${other ? ` to ${other}` : ''}.` : 'No messages yet.'}
           name={(m) => ('authorName' in m && m.authorName) || (m.authorId === teacherId ? thread?.teacherName : thread?.studentName) || ''}
           person={(m) => (m.authorId ? getUser(m.authorId) : null)}
-          leader={(m) => (m.authorId === teacherId ? 'Teacher' : null)} />
+          leader={(m) => (m.authorId === teacherId ? 'Teacher' : null)} reportAs={family ? 'family' : 'teacher'} />
       </ScrollView>
       {canWrite && (
         <View style={{ padding: 12, paddingBottom: 12 + bottomInset, ...CHAT_STRIPE, backgroundColor: C.card }}>

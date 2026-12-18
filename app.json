@@ -13,6 +13,10 @@
     "android": {
       "permissions": [
         "android.permission.ACCESS_NOTIFICATION_POLICY"
+      ],
+      "blockedPermissions": [
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ]
     },
     "plugins": [
@@ -28,7 +32,8 @@
           "locationAlwaysPermission": "{appName} uses your location when you announce car line pickup and, if you turn on automatic check-in, to notice when you arrive at school. Teachers and staff who agree also send it when they answer a critical alert, so the office can find them; only alert senders see that, and it's erased after the alert. Your location is never tracked.",
           "locationWhenInUsePermission": "{appName} uses your location when you tap I'm here at car line pickup, so the school knows you've arrived. Teachers and staff who agree also send it when they answer a critical alert, so the office can find them; only alert senders see that, and it's erased after the alert. Your location is never tracked.",
           "isAndroidBackgroundLocationEnabled": true,
-          "isIosBackgroundLocationEnabled": true
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": false
         }
       ],
       [

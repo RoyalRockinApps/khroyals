@@ -1,10 +1,11 @@
 /** Opt-in switch for automatic car line check-in (parents, on phones). */
 import { useEffect, useState } from 'react';
-import { Linking, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Switch, Text, View } from 'react-native';
 import { carlineConfig, type CarlineConfig } from '../api/connect';
 import { C, Card, P, s } from '../ui';
 import { autoCheckInEnabled, autoCheckInSupported, disableAutoCheckIn, enableAutoCheckIn, refreshAutoCheckIn } from './autoCheckIn';
 import { hoursLabel } from './format';
+import { backgroundLocationNotice } from './locationNotice';
 import { SCHOOL } from '../school';
 
 export function AutoCheckInCard() {
@@ -21,7 +22,17 @@ export function AutoCheckInCard() {
   }, []);
   if (!autoCheckInSupported || on === null) return null;
 
+  // Google Play: say what background location is for, in the app, before the phone asks for "Allow all the time".
+  const askFirst = () => new Promise<boolean>((done) => {
+    const n = backgroundLocationNotice(SCHOOL.appName);
+    Alert.alert(n.title, n.body, [
+      { text: n.cancel, style: 'cancel', onPress: () => done(false) },
+      { text: n.ok, onPress: () => done(true) },
+    ], { cancelable: true, onDismiss: () => done(false) });
+  });
+
   const toggle = async (want: boolean) => {
+    if (want && !(await askFirst())) return;
     setBusy(true); setProblem(null);
     try {
       if (want) {
@@ -47,8 +58,9 @@ export function AutoCheckInCard() {
       </View>
       <P muted>
         When you arrive at the car line on a school day{cfg ? ` (${hoursLabel(cfg.start, cfg.end)})` : ''}, we check in your
-        children and send you a notification you can cancel. Your phone notices the arrival itself; your location isn't
-        shared with the school.
+        children and send you a notification you can cancel. This uses your location in the background, even when the app
+        is closed: your phone watches for the car line itself, and only on arrival sends your location once to confirm
+        you're there. It isn't kept or tracked.
       </P>
       {problem && (
         <>

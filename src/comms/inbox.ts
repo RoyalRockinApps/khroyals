@@ -83,6 +83,7 @@ export function notificationHref(data: Record<string, unknown> | null | undefine
   if (data.parentNoteId) return `/forms/from-parent/${data.parentNoteId}`;
   if (data.albumId) return `/photos/${data.albumId}`;
   if (data.photos) return '/photos';
+  if (data.contentReportId) return '/reports';
   if (data.feedbackId) return `/feedback/${data.feedbackId}`;
   if (data.absenceId) return '/forms/excused-absence';
   if (data.lunchVisitId) return '/lunch';

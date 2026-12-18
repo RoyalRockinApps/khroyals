@@ -1,25 +1,36 @@
 /**
- * My schedule in the Student app: a student's week of classes (a parent's child's, `studentId`), one weekday at a time
- * (it opens on today, or Monday at the weekend): each class's time, name, teacher and room. Nothing shows until the
- * school has set the class times (Classes → a class → Class times).
+ * My schedule in the Student app: a student's week (a parent's child's, `studentId`), one weekday at a time (it opens on
+ * today, or Monday at the weekend): each class's time, name, teacher and room, and the blocks the office set for them
+ * (speech, lunch, reading help; Classes → Student schedules), from `student_schedule`. Nothing shows until the school has
+ * set class times (Classes → a class → Class times) or blocks.
  */
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { classSchedule, type ClassMeeting } from '../api/connect';
+import { classSchedule, studentSchedule, type ClassMeeting, type ScheduleItem } from '../api/connect';
 import { clock } from '../absences/labels';
 import { schoolToday } from '../calendar/past';
 import { GOLD, NAVY } from '../sports/ui';
 import { C, P, s } from '../ui';
 import { WEEKDAYS, classesOn, openingWeekday } from './week';
 
+type Slot = ClassMeeting & { block: boolean };
+const slotOf = (i: ScheduleItem): Slot => ({
+  id: i.id, sectionId: i.sectionId ?? i.id, className: i.title, teacher: i.with || null, weekdays: i.weekdays, startTime: i.start,
+  endTime: i.end, room: i.place, block: i.kind === 'block',
+});
+
+/** The student's week with their own blocks; just the classes if the whole schedule can't be read. */
+const weekOf = (studentId: string) => studentSchedule(studentId).then((w) => w.items.map(slotOf))
+  .catch(() => classSchedule(studentId).then((l) => l.map((c) => ({ ...c, block: false }))));
+
 export function ScheduleCard({ studentId }: { studentId: string | null }) {
-  const [list, setList] = useState<ClassMeeting[] | null>(null);
+  const [list, setList] = useState<Slot[] | null>(null);
   const [day, setDay] = useState(() => openingWeekday(schoolToday()));
   useFocusEffect(useCallback(() => {
     if (!studentId) return;
-    classSchedule(studentId).then(setList).catch(() => setList([]));
+    weekOf(studentId).then(setList).catch(() => setList([]));
   }, [studentId]));
   if (!list || list.length === 0) return null;
   const today = openingWeekday(schoolToday());
@@ -49,7 +60,7 @@ export function ScheduleCard({ studentId }: { studentId: string | null }) {
             <Text style={{ fontWeight: '800', color: NAVY }}>{clock(c.startTime)}</Text>
             <Text style={{ color: C.muted, fontSize: 12 }}>{clock(c.endTime)}</Text>
           </View>
-          <View style={{ flex: 1, borderLeftWidth: 3, borderLeftColor: GOLD, paddingLeft: 10 }}>
+          <View style={{ flex: 1, borderLeftWidth: 3, borderLeftColor: c.block ? C.primary : GOLD, paddingLeft: 10 }}>
             <Text style={{ fontWeight: '800', color: C.ink }}>{c.className}</Text>
             <Text style={{ color: C.muted }}>{[c.teacher, c.room].filter(Boolean).join(' · ')}</Text>
           </View>
