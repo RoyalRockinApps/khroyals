@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
-import { Stack, usePathname, useSegments } from 'expo-router';
+import { router, Stack, usePathname, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { isSchoolStaff, live, onAuthChange, session } from '../src/api/connect';
-import { AccountGate, useAccountGate } from '../src/AccountGate';
-import type { Gate } from '../src/gate';
+import { AccountGate, useAccountGate, WaitingBar } from '../src/AccountGate';
+import { browsable, type Gate } from '../src/gate';
 import { AlertTakeover } from '../src/alerts/AlertTakeover';
 import { SplashGate } from '../src/announcements/SplashGate';
 import { TourOverlay } from '../src/tour/TourOverlay';
@@ -57,11 +57,17 @@ export default function Root() {
     setLeaving(gate === 'in' && (seen === 'out' || seen === 'waiting' || seen === 'device') ? seen : null);
   }
   const path = usePathname();
+  // Waiting for approval, they may open the school's public screens from the waiting screen (src/gate.ts); it comes
+  // back on any other screen (the back button to the tabs, say).
+  const [browsing, setBrowsing] = useState(false);
+  const looking = gate === 'waiting' && !leaving && browsing && browsable(path);
+  useEffect(() => { if (!browsable(path)) setBrowsing(false); }, [path]);
+  const browse = (to: string) => { router.push(to as never); setBrowsing(true); };
   // The car line board is for a big screen: dark and the full width of the monitor.
   const board = useSegments()[0] === 'carline-board';
   // The app tour covers the app (screen readers read only the tour while it's up).
   const touring = useTourRunning();
-  const reachable = open && !touring;
+  const reachable = (open || looking) && !touring;
   const stack = (
     <Stack screenOptions={{
       headerStyle: { backgroundColor: C.primary }, headerTintColor: '#fff', headerTitleStyle: FONT_STYLE.title,
@@ -77,7 +83,7 @@ export default function Root() {
   );
   return (
     <View style={{ flex: 1 }}>
-      <StatusBar style={open ? 'light' : 'dark'} />
+      <StatusBar style={open || looking ? 'light' : 'dark'} />
       {/* Hidden from screen readers while the welcome screen or the app tour covers it. */}
       <View style={{ flex: 1 }} importantForAccessibility={reachable ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!reachable} aria-hidden={!reachable}>
         {Platform.OS === 'web'
@@ -98,8 +104,9 @@ export default function Root() {
       <SupportBanner show={open && !leaving && !board} />
       {/* Which apps people open, for the Admin portal's App usage (counts only). */}
       <UsageTracker />
-      {(!open || leaving) && <AccountGate gate={leaving ?? gate} recheck={recheck} linking={path === '/auth'}
-        leaving={!!leaving} onGone={() => setLeaving(null)} />}
+      {(!open || leaving) && !looking && <AccountGate gate={leaving ?? gate} recheck={recheck} linking={path === '/auth'}
+        leaving={!!leaving} onGone={() => setLeaving(null)} onBrowse={browse} />}
+      {looking && <WaitingBar onBack={() => setBrowsing(false)} />}
     </View>
   );
 }

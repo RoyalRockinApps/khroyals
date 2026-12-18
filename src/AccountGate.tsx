@@ -22,7 +22,7 @@ import { forgetCarPass } from './carline/carPass';
 import { DeleteAccount } from './comms/DeleteAccount';
 import { SignIn } from './comms/SignIn';
 import { disablePush } from './comms/push';
-import { gateFor, type Gate } from './gate';
+import { BROWSE_WHILE_WAITING, gateFor, type Gate } from './gate';
 import { flightPath, frameOf, hideHomeButton, homeButtonFrame } from './homeShield';
 import { Shield } from './Shield';
 import { Button, C, Card, Field, H, P, s } from './ui';
@@ -126,8 +126,10 @@ function useFlight(leaving: boolean, onGone?: () => void) {
  * `linking`: the app opened on a sign-in link (/auth), which finishes underneath. `leaving`: they're in;
  * the shield flies into the Home button and `onGone` takes the welcome screen away.
  */
-export function AccountGate({ gate, recheck, linking, leaving = false, onGone }: {
+export function AccountGate({ gate, recheck, linking, leaving = false, onGone, onBrowse }: {
   gate: Gate; recheck: (refresh?: boolean) => void; linking: boolean; leaving?: boolean; onGone?: () => void;
+  /** Waiting for approval: open one of the school's public screens (BROWSE_WHILE_WAITING) over the welcome screen. */
+  onBrowse?: (path: string) => void;
 }) {
   const insets = useSafeAreaInsets();
   const fade = useWelcomeFade();
@@ -144,7 +146,7 @@ export function AccountGate({ gate, recheck, linking, leaving = false, onGone }:
         </Animated.View>
         <Animated.View style={{ opacity: Animated.multiply(fade.rest, flight.page) }}>
           {checking ? <ActivityIndicator color={C.primary} />
-            : gate === 'waiting' ? <Waiting recheck={recheck} />
+            : gate === 'waiting' ? <Waiting recheck={recheck} onBrowse={onBrowse} />
             : gate === 'device' ? <DeviceChoice onDone={() => recheck()} />
             : <SignIn embedded onDone={() => recheck()} />}
         </Animated.View>
@@ -162,7 +164,7 @@ const roleWord = (r: string | null | undefined) => (r && r in ASKABLE_LABELS ? A
  * Staff, Family, Substitute) and the office approves it, approves another, or declines with a reason, which shows here.
  * A name is asked for first if the sign-in didn't bring one.
  */
-function Waiting({ recheck }: { recheck: (refresh?: boolean) => void }) {
+function Waiting({ recheck, onBrowse }: { recheck: (refresh?: boolean) => void; onBrowse?: (path: string) => void }) {
   const person = me();
   const [first, setFirst] = useState(person?.firstName ?? '');
   const [last, setLast] = useState(person?.lastName ?? '');
@@ -230,9 +232,34 @@ function Waiting({ recheck }: { recheck: (refresh?: boolean) => void }) {
           )}
         </>
       )}
+      {!needsName && !!onBrowse && (
+        <View style={{ gap: 8 }}>
+          <P muted>While you wait, look around:</P>
+          <View style={[s.row, { flexWrap: 'wrap' }]}>
+            {BROWSE_WHILE_WAITING.map((b) => (
+              <Text key={b.path} onPress={() => onBrowse(b.path)} accessibilityRole="button"
+                style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff', color: C.primary, fontWeight: '700' }}>
+                {b.path === '/royal-news' ? SCHOOL.newsName : b.label}
+              </Text>
+            ))}
+          </View>
+        </View>
+      )}
       <Button kind="ghost" label="Check again" onPress={() => { load(); recheck(true); }} />
       <Button kind="ghost" label="Sign out" onPress={() => disablePush().then(disableAutoCheckIn).then(forgetCarPass).then(endSupportMode).then(signOut).then(() => recheck())} />
       <DeleteAccount person={person} onDone={() => recheck()} />
     </Card>
+  );
+}
+
+/** Looking around while waiting for approval: a bar along the bottom back to the waiting screen. */
+export function WaitingBar({ onBack }: { onBack: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: insets.bottom + 8, paddingTop: 8, paddingHorizontal: 16,
+      backgroundColor: C.primary, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Text style={{ flex: 1, color: '#fff' }}>Waiting for the office to approve your account.</Text>
+      <Text onPress={onBack} accessibilityRole="button" style={{ color: '#fff', fontWeight: '800', padding: 8 }}>Back</Text>
+    </View>
   );
 }
