@@ -7578,44 +7578,69 @@ test('clean start: only listed emails make accounts, people pick a role the offi
   await db.exec(`delete from app.support_people; update app.settings set value = 'off' where key = 'whitelist_only'`);
 });
 
-test('clean start wipe: every account and everything people made goes; the school calendar, news and settings stay', async () => {
+test('clean start wipe: everything people made goes but one director; the school calendar, news and settings stay', async () => {
   await asSuper();
   // Nobody signed in can run it, nor see what it would do.
   await as('u-admin', true);
   await rejects(`select app.clean_start('wipe everything')`, /permission denied/);
   await rejects(`select * from app.clean_start_plan()`, /permission denied/);
   await asSuper();
+  const director = id('u-admin');
+  assert.equal((await one(`select admin_tier from profiles where id = ${director}`)).admin_tier, 'director');
   const plan = await rows<{ tbl: string; total: string; kept: string }>(`select * from app.clean_start_plan()`);
   const at = (t: string) => plan.find((p) => p.tbl === t)!;
-  assert.ok(Number(at('public.profiles').total) > 0);
+  assert.ok(Number(at('public.profiles').total) > 1);
   assert.equal(Number(at('public.profiles').kept), 0);
   assert.equal(Number(at('public.newsletters').kept), Number(at('public.newsletters').total));
   const calendar = Number((await one(`select count(*) n from events where group_id is null`)).n);
   assert.equal(Number(at('public.events').kept), calendar);
-  await rejects(`select app.clean_start('yes')`, /wipe everything/);
+  const keeping = await rows<{ tbl: string; kept: string }>(`select * from app.clean_start_plan(${director})`);
+  assert.equal(Number(keeping.find((p) => p.tbl === 'public.profiles')!.kept), 1);
+  await rejects(`select app.clean_start('yes', ${director})`, /wipe everything/);
+  // It always keeps a director, and only a director.
+  await rejects(`select app.clean_start('wipe everything')`, /director to keep/);
+  await rejects(`select app.clean_start('wipe everything', ${id('u-p01')})`, /must be a director/);
 
+  const before = await one(`select carline_duty, avatar_url from profiles where id = ${director}`);
+  await db.exec(`update profiles set carline_duty = true, avatar_url = 'avatars/x.jpg' where id = ${director};
+                 insert into push_tokens (token, user_id, platform) values ('ExponentPushToken[kept]', ${director}, 'ios')
+                   on conflict (token) do nothing`);
   await db.exec('begin');
   try {
-    const done = (await one(`select app.clean_start('wipe everything') as d`)).d;
+    const done = (await one(`select app.clean_start('wipe everything', ${director}) as d`)).d;
     assert.ok(done['auth.users'] > 0 && done['public.profiles'] >= 0);
-    for (const t of ['auth.users', 'public.profiles', 'public.groups', 'public.posts', 'public.notifications', 'public.guardians',
-      'public.carline_pickups', 'public.audit_log', 'public.role_requests', 'app.allowed_emails', 'app.active_sessions', 'app.email_queue']) {
+    for (const t of ['public.groups', 'public.posts', 'public.notifications', 'public.guardians', 'public.memberships',
+      'public.carline_pickups', 'public.audit_log', 'public.role_requests', 'app.allowed_emails', 'app.email_queue']) {
       assert.equal(Number((await one(`select count(*) n from ${t}`)).n), 0, t);
     }
+    // The director stays signed in, with their role and sign-in, and nothing else of theirs.
+    assert.deepEqual(await rows(`select id from auth.users`), [{ id: (await one(`select ${director} as i`)).i }]);
+    assert.deepEqual(await one(`select school_role, admin_tier, carline_duty, avatar_url from profiles`),
+      { school_role: 'admin', admin_tier: 'director', carline_duty: false, avatar_url: null });
+    assert.equal(Number((await one(`select count(*) n from push_tokens where user_id = ${director}`)).n), 1);
+    // Nothing is left but what the wipe keeps.
+    const after = await rows<{ tbl: string; total: string; kept: string }>(`select * from app.clean_start_plan(${director})`);
+    assert.deepEqual(after.filter((p) => p.total !== p.kept).map((p) => p.tbl), []);
     assert.equal(Number((await one(`select count(*) n from events`)).n), calendar);
     assert.equal(Number((await one(`select count(*) n from boards where teacher_id is not null`)).n), 0);
     assert.ok(Number((await one(`select count(*) n from admin_roles`)).n) >= 3);
     assert.ok((await one(`select value from app.settings where key = 'whitelist_only'`)).value);
-    // After it, the whitelist's first director signs up as one, with no other director left.
+    // The kept director is protected as the last one again.
+    await db.exec('savepoint last_director');
+    await rejects(`delete from profiles where id = ${director}`, /at least one director/);
+    await db.exec('rollback to savepoint last_director');
+    // The whitelist's director signs up as one; then the kept director can hand over.
     await db.exec(`insert into app.allowed_emails (email, first_name, last_name, school_role, admin_tier) values ('first.director@example.com', 'First', 'Director', 'admin', 'director')`);
     await db.exec(`insert into auth.users (id, email) values (gen_random_uuid(), 'first.director@example.com')`);
-    assert.deepEqual(await one(`select school_role, admin_tier from profiles`), { school_role: 'admin', admin_tier: 'director' });
-    // And the last director is protected again.
-    await rejects(`delete from profiles`, /at least one director/);
+    assert.equal(Number((await one(`select count(*) n from profiles where admin_tier = 'director'`)).n), 2);
+    await db.exec(`update profiles set admin_tier = null where id = ${director}`);
   } finally {
     await db.exec('rollback');
   }
-  assert.ok(Number((await one(`select count(*) n from profiles`)).n) > 0);
+  await db.exec(`update profiles set carline_duty = ${before.carline_duty}, avatar_url = ${before.avatar_url == null ? 'null' : `'${before.avatar_url}'`}
+                   where id = ${director};
+                 delete from push_tokens where token = 'ExponentPushToken[kept]'`);
+  assert.ok(Number((await one(`select count(*) n from profiles`)).n) > 1);
 });
 
 test('notifications: everything the app sends reaches a bell and a phone, and opens what it\'s about', async () => {

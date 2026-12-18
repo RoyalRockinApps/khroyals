@@ -41,7 +41,10 @@ test("step 7's whitelist comes from ROADMAP.md's Beta testers: only set kinds an
   const by = (first: string) => people.find((p) => p.first === first)!;
   assert.deepEqual([by('Rachel').role, by('Rachel').tier], ['admin', 'director']);
   assert.deepEqual([by('Brenton').role, by('Brenton').tier], ['staff', 'administrator']);
-  assert.ok(by('Pat').support && by('Ben').support && !by('Pat').role);
+  assert.ok(by('Pat').support && !by('Pat').role);
+  // Ben is the director the wipe keeps (step 6): already signed up, so the whitelist gives him no role; once Rachel is
+  // Director he becomes a parent with support mode, like Pat.
+  assert.deepEqual([by('Ben').role, by('Ben').tier, by('Ben').support], [null, null, true]);
   assert.equal(people.filter((p) => p.tier === 'director').length, 1);
   assert.ok(people.filter((p) => !p.role && !p.support).every((p) => !p.tier));
 });

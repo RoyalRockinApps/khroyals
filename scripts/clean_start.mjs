@@ -1,12 +1,14 @@
 /**
  * Clean start, step 6 (ROADMAP → Clean start): wipes a school's live project back to its school content, so the real
- * onboarding starts from nothing. It deletes every account and everything people made (profiles, children, groups,
- * posts, chats, forms, car line history, notifications, push tokens, sign-ins, the activity log, the whitelist) and
- * every file in Storage. It keeps the settings, admin role definitions, academies, the school calendar, Royal News
- * issues, dress-up days and lunch times (app.clean_start_keeps() in migration …_clean_start.sql).
+ * onboarding starts from nothing. It deletes every account but one director, and everything people made (profiles,
+ * children, groups, posts, chats, forms, car line history, notifications, push tokens, sign-ins, the activity log, the
+ * whitelist) and every file in Storage. It keeps the settings, admin role definitions, academies, the school calendar,
+ * Royal News issues, dress-up days and lunch times (app.clean_start_keeps() in migration …_clean_start.sql), and the
+ * director named by --keep-director: their sign-in, authenticator and director role, so the school is never without one
+ * (…_clean_start_keeps_a_director.sql).
  *
- *   SUPABASE_ACCESS_TOKEN=sbp_… NODE_USE_ENV_PROXY=1 node scripts/clean_start.mjs          # dry run: what would go
- *   SUPABASE_ACCESS_TOKEN=sbp_… NODE_USE_ENV_PROXY=1 node scripts/clean_start.mjs --go     # asks for the project ref
+ *   SUPABASE_ACCESS_TOKEN=sbp_… NODE_USE_ENV_PROXY=1 node scripts/clean_start.mjs --keep-director=<email>        # dry run
+ *   SUPABASE_ACCESS_TOKEN=sbp_… NODE_USE_ENV_PROXY=1 node scripts/clean_start.mjs --keep-director=<email> --go   # asks for the project ref
  *
  * Before --go: take a backup (Supabase → Database → Backups), and run `node scripts/presentation_data.mjs --remove` so
  * no sample rows are left in the kept tables. It can't be undone except from that backup. Running it again is safe.
@@ -26,6 +28,8 @@ const URL = (process.env.SUPABASE_URL ?? app.extra.supabaseUrl).replace(/\/$/, '
 const REF = process.env.SUPABASE_PROJECT_REF ?? new globalThis.URL(URL).hostname.split('.')[0];
 const TOKEN = process.env.SUPABASE_ACCESS_TOKEN;
 const GO = process.argv.includes('--go');
+const KEEP = process.argv.find((a) => a.startsWith('--keep-director='))?.slice('--keep-director='.length).trim().toLowerCase();
+const lit = (s) => `'${String(s).replace(/'/g, "''")}'`;
 if (!TOKEN) { console.error('Missing SUPABASE_ACCESS_TOKEN (supabase.com → Account → Access Tokens).'); process.exit(1); }
 
 async function sql(query) {
@@ -68,13 +72,28 @@ async function emptyBuckets() {
 }
 
 console.log(`School: ${app.name} (${SCHOOL}) → ${URL}\n`);
-const plan = await sql(`select * from app.clean_start_plan()`);
+const directors = await sql(`select p.id, p.first_name || ' ' || left(p.last_name, 1) || '.' as name, lower(u.email) as email,
+  (select count(*) from auth.mfa_factors f where f.user_id = p.id and f.status = 'verified')::int as mfa
+  from public.profiles p join auth.users u on u.id = p.id
+  where p.admin_tier = 'director' and p.school_role is not null and not p.managed order by 2`);
+const keep = KEEP ? directors.find((d) => d.email === KEEP) : null;
+if (KEEP && !keep) {
+  console.error(`${KEEP} isn't a director here. Directors: ${directors.map((d) => d.name).join(', ') || 'none'}.`);
+  process.exit(1);
+}
+if (keep) {
+  console.log(`Keeps the director: ${keep.name} (sign-in, authenticator${keep.mfa ? '' : ': none set up yet'} and director role)\n`);
+} else {
+  console.log(`No director named to keep. Directors now: ${directors.map((d) => d.name).join(', ') || 'none'}.`);
+  console.log('Add --keep-director=<their email>: --go needs one, so the school is never without a director.\n');
+}
+const plan = await sql(`select * from app.clean_start_plan(${keep ? `${lit(keep.id)}::uuid` : 'null'})`);
 const gone = plan.filter((p) => Number(p.total) - Number(p.kept) > 0);
 const kept = plan.filter((p) => Number(p.kept) > 0);
 console.log('Would delete:');
 for (const p of gone) console.log(`  ${p.tbl.padEnd(42)} ${Number(p.total) - Number(p.kept)}`);
 const users = (await sql(`select count(*)::int n from auth.users`))[0].n;
-console.log(`  ${'auth.users (accounts and their sign-ins)'.padEnd(42)} ${users}`);
+console.log(`  ${'auth.users (accounts and their sign-ins)'.padEnd(42)} ${users - (keep ? 1 : 0)}`);
 for (const f of await files()) console.log(`  ${`files in ${f.bucket_id}`.padEnd(42)} ${f.n}`);
 console.log('\nKeeps:');
 for (const p of kept) console.log(`  ${p.tbl.padEnd(42)} ${p.kept}`);
@@ -83,15 +102,16 @@ if (!GO) {
   console.log('\nDry run: nothing was changed. Take a backup and run scripts/presentation_data.mjs --remove first; then add --go.');
   process.exit(0);
 }
+if (!keep) { console.error('\n--go needs --keep-director=<email>. Nothing was changed.'); process.exit(1); }
 
 const rl = createInterface({ input: process.stdin, output: process.stdout });
-const typed = (await rl.question(`\nThis deletes every account and everything above for ${app.name}. It can't be undone except from a backup.\nType the project ref (${REF}) to go on: `)).trim();
+const typed = (await rl.question(`\nThis deletes every account but ${keep.name}'s and everything above for ${app.name}. It can't be undone except from a backup.\nType the project ref (${REF}) to go on: `)).trim();
 rl.close();
 if (typed !== REF) { console.log('That isn\'t the project ref. Nothing was changed.'); process.exit(1); }
 
-const [{ done }] = await sql(`select app.clean_start('wipe everything') as done`);
+const [{ done }] = await sql(`select app.clean_start('wipe everything', ${lit(keep.id)}::uuid) as done`);
 const total = Object.values(done).reduce((a, b) => a + Number(b), 0);
 console.log(`✓ database wiped: ${total} rows in ${Object.keys(done).length} tables`);
 await emptyBuckets();
 await sql(`notify pgrst, 'reload schema'`);
-console.log(`\nDone. Next (ROADMAP → Clean start, step 7): switch on the before-user-created hook, turn whitelist_only on and load the whitelist.`);
+console.log(`\nDone. ${keep.name} is still the director. Next (ROADMAP → Clean start, step 7): switch on the before-user-created hook, turn whitelist_only on and load the whitelist.`);

@@ -76,7 +76,10 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   **Wiping a project** (Clean start, step 6): `scripts/clean_start.mjs` runs `app.clean_start` (owner only, never granted to
   any role) and empties Storage; `app.clean_start_keeps()` / `app.clean_start_where()` say what stays. A new table is wiped
   unless it's added there, so school content that must survive a wipe goes in that list (`tests/db.test.ts` runs it, rolled
-  back). `scripts/clean_start_setup.mjs` loads the whitelist from ROADMAP's Beta testers, turns it on and gives support mode.
+  back). It always keeps one director (`--keep-director=<email>`; `app.clean_start` refuses without one): their sign-in,
+  authenticator, role, device claim and push tokens stay, and the rest of their rows go, so a school is never left
+  without a director. `scripts/clean_start_setup.mjs` loads the whitelist from ROADMAP's Beta testers, turns it on and gives
+  support mode.
 - **One sign-in per account, held by its device** (`app.active_sessions`, private; `src/api/oneSession.ts`): signing in
   anywhere (phone or web) signs the account out everywhere else. `session()` claims each new sign-in (`session_claim`:
   ends the account's other `auth.sessions` and drops other devices' push tokens, `push_tokens.session_id`) with a secret
