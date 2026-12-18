@@ -34,7 +34,7 @@ ROADMAP's Phase 4 says the release starts once penetration testing has passed an
 | How reviewers sign in | A review account with a team-read mailbox (recommended), Sign in with Apple, or a temporary fixed code | [review-notes.md](review-notes.md); both stores |
 | Public listing or unlisted | Apple's unlisted distribution keeps the app out of search (link only). Apple may suggest it anyway for an app only one school's families can use | App Store; ask Apple before release |
 | Who gets a student login | Decides Google's target audience (under 13 brings the Families Policy) | [app-content.md](app-content.md#target-audience) |
-| Google Play account | An organization account (needs the school's or church's D-U-N-S number) can publish right away. A personal account made since November 2023 must first run a closed test with at least 12 testers for 14 days | Play Console |
+| Google Play account | **Decided Dec 18, 2026:** an organization account owned by NET Incorporated (its D-U-N-S), which publishes the app; the listing's developer name is NET's. Google requires the privacy policy to name the developer in the listing, so the policy names NET as the publisher (confirm NET's exact legal name there) | Play Console; [privacy-policy.md](privacy-policy.md) |
 | Support email | `info@khroyals.com` is in the listing as a placeholder. Google shows it publicly, so use whoever answers app questions | [listing.md](listing.md) |
 
 ### On the school's website
