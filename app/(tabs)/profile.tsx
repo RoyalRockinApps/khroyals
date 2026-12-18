@@ -100,6 +100,7 @@ export default function Profile() {
         <Row first icon="notifications" tint="#DC2626" title="Notifications" sub={quiet ?? 'What reaches your phone'}
           onPress={() => router.push('/profile/notifications')} />
         {alerts && <Row icon="warning" tint="#B45309" title="Emergency alerts" sub="Loud alerts, your location" onPress={() => router.push('/profile/alerts')} />}
+        {!me.pending && <Row icon="remove-circle" tint="#475569" title="Blocked people" sub="People whose messages you don't see" onPress={() => router.push('/profile/blocked')} />}
       </Group>
 
       <Group title={SCHOOL.name}>

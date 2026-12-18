@@ -139,6 +139,9 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   switch them off for every screen, all or one by one (`carline_set_festive`, Car line settings; birthdays too).
   The keys are in both `FESTIVE` and `app.festive_keys()` (`tests/carline-festive.test.ts` checks). It's dark and
   full width on the web (the root layout's `skip` list and column width), so keep it out of both.
+  **Check in automatically** asks for background location only after Google Play's notice (`src/carline/locationNotice.ts`,
+  shown by `AutoCheckInCard` before the phone's "Allow all the time"); keep it first, and keep `FOREGROUND_SERVICE_LOCATION`
+  and `SYSTEM_ALERT_WINDOW` in `app.json`'s `blockedPermissions` (`tests/report-block.test.ts`).
   **I'm on my way** (`carline_on_way`; `src/carline/OnMyWay.tsx` above Check In): the people `app.pickup_children()` lets
   check a child in say they're coming, from an hour before the line opens until it closes (`carline_on_my_way`). The phone
   works out the arrival time (Apple Maps' driving time on an iPhone, `modules/drive-time`; else `estimateMinutes` in
@@ -198,6 +201,18 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   take someone else off) where the group's `react` allows; screens read them with `post_extras`. **On the Planner**
   (`my_chat_plans`, `planDay`'s `chatPlans`): the person's own Going and Maybe events and the lines they took, on their day
   (a list with no day: on today, for 30 days after it was posted), each opening the group; never anyone else's answers.
+- **Report and block** (Apple's guideline 1.2; `content_reports`, `user_blocks`; `src/api/moderation.ts`,
+  `src/comms/ReportSheet.tsx`): a long press on anyone else's message in every chat offers Report (a reason, `content_report`,
+  only for a message the reporter can read, `app.sees_message`; 20 a day) and Block (`block_person`). `ChatBubbles` adds both
+  when given `reportAs` (every chat passes it; `tests/report-block.test.ts` checks), a group's `MessageMenu` through
+  `reportItems`. Reports keep a copy of the message and go to `groups.manage` holders at once, with no sender on the
+  notification (`data.contentReportId` → `app/reports.tsx`, behind `MfaGate`): remove the message or dismiss, both audited
+  (`content_report_resolve`). Never show the reporter to the writer, nor an anonymous post's author to the reporter. A block
+  hides that person's messages in every chat on the device (`useBlocked`, `notBlocked`; an anonymous post stays, since
+  hiding it would name its author) and stops their notifications to the blocker in `app.notification_for` (never alerts or
+  announcements); only the blocker reads their list (My profile → Blocked people). A new chat passes `reportAs` and gets a
+  kind in `content_reports`, `app.sees_message`, `app.report_target` and `content_report_resolve`. Kinds and reasons are in
+  both `src/comms/reportKinds.ts` and the database checks.
 - **Chat notifications** (`chat_marks`; `src/api/chats.ts`, `src/comms/ChatMute.tsx`): a new message in a class, team or
   Volunteer chat tells the people in it (`app.chat_people`: a class's teacher, the board's staff editors and its parents; a
   team's coaches and parents; an opportunity's leader and the people who said yes; never everyone who may look in, like

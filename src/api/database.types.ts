@@ -5598,6 +5598,11 @@ export type Database = {
       role_requests_waiting: { Args: never; Returns: Json }
       role_request_decide: { Args: { p_id: string; p_role: string | null; p_reason?: string | null }; Returns: undefined }
       support_status: { Args: never; Returns: Json }
+      content_report: { Args: { p_kind: string; p_id: string; p_reason: string; p_note?: string | null }; Returns: string }
+      content_reports_list: { Args: { p_all?: boolean }; Returns: Json }
+      content_report_resolve: { Args: { p_id: string; p_remove: boolean; p_note?: string | null }; Returns: undefined }
+      block_person: { Args: { p_person: string; p_on: boolean }; Returns: undefined }
+      my_blocks: { Args: never; Returns: string[] }
       support_mode: { Args: { p_on: boolean }; Returns: string | null }
       daily_verse_delete: { Args: { p_day: string }; Returns: undefined }
       daily_verse_import: { Args: { p_rows: Json }; Returns: Json }

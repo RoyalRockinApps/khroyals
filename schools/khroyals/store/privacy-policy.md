@@ -40,6 +40,9 @@ relatives such as grandparents get a Family account the office sets up.
 - **Health notes:** allergy notes for lunch visits, doctor's notes parents attach to absences, and the reason a
   student was sent to the school nurse. Only the people who need them see them (for doctor's notes, the child's
   parents and the office).
+- **Reports and blocks:** when you report a message, a copy of it is kept with your report for the school's moderators,
+  who see who reported it; the person who wrote it isn't told. The people you block are kept so their messages stay
+  hidden from you; nobody else sees that list.
 - **Location:** only at these times:
   - when you check in at the car line, to confirm you're there;
   - if you turn on automatic check-in, when your phone notices you arriving at the car line, even if the app is

@@ -110,7 +110,7 @@ function Detail({ id, me }: { id: string; me: Person }) {
         )}
 
         <ChatBubbles messages={data.messages} meId={me.id} name={(m) => nameOf(m.authorId)}
-          person={(m) => (m.authorId ? getUser(m.authorId) : null)} leader={(m) => (m.fromSchool ? SCHOOL.name : null)} />
+          person={(m) => (m.authorId ? getUser(m.authorId) : null)} leader={(m) => (m.fromSchool ? SCHOOL.name : null)} reportAs="question" />
         {asker && waiting(q) && <P muted>The school hasn't answered yet. You'll get a notification when it does.</P>}
         {q.status === 'closed' && <P muted>This question is closed. {asker ? 'Replying opens it again.' : ''}</P>}
 

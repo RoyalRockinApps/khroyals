@@ -14,13 +14,14 @@ import {
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  addComment, commentCounts, getComments, getUser, live, me, moderatePost, recordPostViews, toggleReaction, votePoll, type GroupView,
+  addComment, commentCounts, getComments, getUser, live, me, moderatePost, recordPostViews, toggleReaction, useBlocked, votePoll, type GroupView,
 } from '../api/connect';
 import { previewText } from '../chat/files';
 import { confirmThen } from '../sports/team/parts';
 import { C, Chip, P, s, useBottomInset } from '../ui';
 import { CHAT_STRIPE, ChatBubbles, ChatComposer, ChatRowView, useStickToBottom, type ChatLook } from './ChatBubbles';
 import { MenuSheet, type MenuItem } from './MenuSheet';
+import { afterSheet, ReportSheet, reportItems, type Reportable } from './ReportSheet';
 import { EventCard, SignupList } from './PostExtras';
 import { chatRows, oldestFirst, type ChatRow } from './chatRuns';
 import { answered, emptyNote, offersFirstReply, repliesLabel } from './groupStyles';
@@ -44,11 +45,15 @@ export function GroupChat({ view, header, onChange, follows, onFollow }: {
   const { abilities } = view;
   const mode = view.group.settings.mode;
   const meId = me()?.id ?? null;
-  const messages = useMemo(() => oldestFirst(view.posts as ChatPost[]), [view.posts]);
+  // Messages from people this person blocked are left out (an anonymous one stays: hiding it would tell who wrote it).
+  const blocked = useBlocked();
+  const messages = useMemo(() => oldestFirst(view.posts as ChatPost[]).filter((p) => p.anonymous || !p.authorId || !blocked.has(p.authorId)),
+    [view.posts, blocked]);
   const rows = useMemo(() => chatRows(messages), [messages]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [menu, setMenu] = useState<ChatPost | null>(null);
   const [thread, setThread] = useState<ChatPost | null>(null);
+  const [reporting, setReporting] = useState<Reportable | null>(null);
   const { toBottom, ...stick } = useStickToBottom<FlatList<ChatRow<ChatPost>>>();
 
   const loadCounts = useCallback(() => commentCounts(messages.map((p) => p.id)).then(setCounts).catch(() => {}), [messages]);
@@ -160,8 +165,9 @@ export function GroupChat({ view, header, onChange, follows, onFollow }: {
       {menu && (
         <MessageMenu p={menu} view={view} replies={counts[menu.id] ?? 0} following={follows.has(menu.id)} onClose={() => setMenu(null)}
           onReact={(emoji) => react(menu, emoji)} onAct={(a) => act(menu, a)} onFollow={(on) => onFollow(menu.id, on)}
-          onReplies={() => setThread(menu)} />
+          onReplies={() => setThread(menu)} onReport={(r) => afterSheet(() => setReporting(r))} />
       )}
+      {reporting && <ReportSheet m={reporting} onClose={() => setReporting(null)} />}
       {thread && <RepliesSheet p={thread} view={view} onClose={() => setThread(null)} onChange={() => { loadCounts(); onChange(); }} />}
     </>
   );
@@ -190,9 +196,10 @@ function Poll({ p, canVote, onChange }: { p: ChatPost; canVote: boolean; onChang
 }
 
 /** A message's long press: react, reply, follow, stats, and the moderators' tools. */
-function MessageMenu({ p, view, replies, following, onClose, onReact, onAct, onFollow, onReplies }: {
+function MessageMenu({ p, view, replies, following, onClose, onReact, onAct, onFollow, onReplies, onReport }: {
   p: ChatPost; view: GroupView; replies: number; following: boolean; onClose: () => void; onReact: (emoji: string) => void;
   onAct: (a: Parameters<typeof moderatePost>[1]) => void; onFollow: (on: boolean) => void; onReplies: () => void;
+  onReport: (r: Reportable) => void;
 }) {
   const { abilities } = view;
   const myId = me()?.id;
@@ -216,6 +223,11 @@ function MessageMenu({ p, view, replies, following, onClose, onReact, onAct, onF
     items.push({ icon: p.commentsLocked ? 'lock-open-outline' : 'lock-closed-outline', label: p.commentsLocked ? 'Open replies' : 'Close replies', run: () => onAct('lockComments') });
     items.push({ icon: 'trash-outline', label: 'Remove', danger: true,
       run: () => confirmThen('Remove this message?', 'Everyone in the group stops seeing it.', 'Remove', () => onAct('remove')) });
+  }
+  // Report and Block, on someone else's message (an anonymous one is reported without its author, and can't be blocked).
+  if (live && published) {
+    const r: Reportable = { kind: 'post', id: p.id, authorId: p.anonymous ? null : p.authorId, authorName: nameOf(p) };
+    items.push(...reportItems(r, myId ?? null, () => onReport(r)));
   }
   const canReact = live && abilities.react.allowed && published;
   const top = (
@@ -279,7 +291,7 @@ function RepliesSheet({ p, view, onClose, onChange }: { p: ChatPost; view: Group
             </View>
             {comments === null ? <P muted>Loading…</P> : (
               <ChatBubbles messages={comments} empty={answers ? 'No answers yet.' : 'No replies yet.'} meId={me()?.id ?? null}
-                name={nameOf} person={personOf} heading={(c) => (c.isAnswer ? '✅ Answer' : null)} />
+                name={nameOf} person={personOf} heading={(c) => (c.isAnswer ? '✅ Answer' : null)} reportAs="comment" />
             )}
           </ScrollView>
           <View style={{ padding: 12, paddingBottom: 12 + bottom, ...CHAT_STRIPE, backgroundColor: C.card }}>

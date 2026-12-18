@@ -65,7 +65,7 @@ export default function BoardChatScreen() {
         <ChatBubbles messages={messages} empty="No messages yet. Say hello, or ask about the next class party." meId={meId}
           name={(m) => (m.authorId === board.teacherId ? lead : nameOf(m.authorId))} person={(m) => getUser(m.authorId)}
           leader={(m) => (m.authorId === board.teacherId ? 'Teacher' : null)}
-          action={(m) => (m.authorId === meId || board.editor ? { label: 'Remove', run: () => remove(m) } : null)} />
+          action={(m) => (m.authorId === meId || board.editor ? { label: 'Remove', run: () => remove(m) } : null)} reportAs="board" />
       </ScrollView>
       <View style={{ padding: 12, paddingBottom: 12 + bottom, ...CHAT_STRIPE, backgroundColor: C.card }}>
         <ChatComposer placeholder="Message the class's parents" value={draft} onChange={setDraft} onSend={send} busy={busy} {...attach.composer} />

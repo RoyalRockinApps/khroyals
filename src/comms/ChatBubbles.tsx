@@ -14,6 +14,8 @@ import { Avatar, C, Card, Input, P, s } from '../ui';
 import { chatRows, timeLabel, type ChatItem, type ChatRow } from './chatRuns';
 import { ChatFiles } from '../chat/ChatFiles';
 import { previewText, type ChatFile } from '../chat/files';
+import { notBlocked, useBlocked, type ReportKind } from '../api/connect';
+import { MessageOptions, type Reportable } from './ReportSheet';
 
 /** A message: its words and any photos, videos and PDFs sent with it (drawn in its bubble, src/chat/ChatFiles.tsx). */
 export type ChatMessage = ChatItem & { body: string; files?: ChatFile[] };
@@ -38,7 +40,19 @@ export type ChatLook<M extends ChatMessage> = {
   inside?: (m: M, mine: boolean) => ReactNode;
   /** Under the bubble (reactions, waiting for approval, replies). */
   below?: (m: M, mine: boolean) => ReactNode;
+  /**
+   * Which chat this is, for Report and Block on other people's messages (Apple's guideline 1.2; src/comms/ReportSheet.tsx):
+   * every chat gives it. `ChatBubbles` adds them to the long press and hides messages from people this person blocked.
+   */
+  reportAs?: ReportKind | ((m: M) => ReportKind | null);
 };
+
+/** The message as a report needs it, or null when there's nothing to report (your own, or a chat without reportAs). */
+export function reportableOf<M extends ChatMessage>(m: M, look: ChatLook<M>): Reportable | null {
+  const kind = typeof look.reportAs === 'function' ? look.reportAs(m) : look.reportAs;
+  if (!kind || (!!look.meId && m.authorId === look.meId)) return null;
+  return { kind, id: m.id, authorId: m.authorId ?? null, authorName: look.name(m) };
+}
 
 /** One row of a chat: a day line, or a message bubble. For a FlatList; `ChatBubbles` draws them all in a View. */
 export function ChatRowView<M extends ChatMessage>({ row, look }: { row: ChatRow<M>; look: ChatLook<M> }) {
@@ -97,8 +111,25 @@ export function ChatRowView<M extends ChatMessage>({ row, look }: { row: ChatRow
 
 /** A whole chat in a View (inside a ScrollView): the rows top to bottom, or a card saying it's empty. */
 export function ChatBubbles<M extends ChatMessage>({ messages, empty, ...look }: ChatLook<M> & { messages: M[]; empty?: string }) {
-  if (!messages.length) return empty ? <Card><P muted>{empty}</P></Card> : null;
-  return <View>{chatRows(messages).map((row) => <ChatRowView key={row.key} row={row} look={look} />)}</View>;
+  const blocked = useBlocked();
+  const [menu, setMenu] = useState<{ m: Reportable; base: { label: string; run: () => void } | null } | null>(null);
+  const shown = notBlocked(messages, blocked);
+  if (!shown.length) return empty ? <Card><P muted>{empty}</P></Card> : null;
+  // Other people's messages get Report and Block next to the chat's own long press (Remove, say).
+  const withReport: ChatLook<M> = !look.reportAs ? look : {
+    ...look,
+    action: (m) => {
+      const base = look.action?.(m) ?? null;
+      const r = reportableOf(m, look);
+      return r ? { label: 'Message options', run: () => setMenu({ m: r, base }) } : base;
+    },
+  };
+  return (
+    <View>
+      {chatRows(shown).map((row) => <ChatRowView key={row.key} row={row} look={withReport} />)}
+      {menu && <MessageOptions m={menu.m} meId={look.meId} base={menu.base} onClose={() => setMenu(null)} />}
+    </View>
+  );
 }
 
 /** The round + on the left of a message box: more to send than text (photos, a poll). It puts the keyboard away first. */

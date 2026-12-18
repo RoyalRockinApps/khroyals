@@ -364,7 +364,7 @@ function Detail({ id, me, startPicking, toChat }: { id: string; me: Person; star
           <View style={{ gap: 10 }}>
             <ChatBubbles messages={data.messages} empty="No messages yet. Say hello!" meId={me.id}
               name={(m) => nameOf(m.authorId)} person={(m) => (m.authorId ? getUser(m.authorId) : null)}
-              leader={(m) => (m.authorId === o.leadId ? 'Volunteer Leader' : null)} />
+              leader={(m) => (m.authorId === o.leadId ? 'Volunteer Leader' : null)} reportAs="volunteer" />
             {o.status === 'open' && (
               <View style={[CHAT_STRIPE, { paddingTop: 10 }]}>
                 <ChatComposer placeholder={leading ? 'Message your volunteers…' : 'Message the group…'} value={draft} onChange={setDraft}

@@ -43,7 +43,7 @@ export function TeamChat({ sportId, messages, meId, leaderIds, leader, title, le
       <ChatBubbles messages={messages} empty="No messages yet. Say hello, or ask about rides to the next game." meId={meId}
         name={(m) => nameOf(m.authorId)} person={(m) => getUser(m.authorId)}
         leader={(m) => (leaderIds.includes(m.authorId) ? title : null)}
-        action={(m) => (m.authorId === meId || leader ? { label: 'Remove', run: () => remove(m) } : null)} />
+        action={(m) => (m.authorId === meId || leader ? { label: 'Remove', run: () => remove(m) } : null)} reportAs="team" />
       <View style={[CHAT_STRIPE, { paddingTop: 10 }]}>
         <ChatComposer placeholder="Message the team's parents" value={draft} onChange={setDraft} onSend={send} busy={busy} {...attach.composer} />
       </View>

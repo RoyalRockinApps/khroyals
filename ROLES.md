@@ -54,7 +54,7 @@ portal → Admins & roles).
 | `audit.view` | Activity log and App usage | ✓ | ✓ | ✓ | | |
 | `alerts.map` | The Alert map and Wi-Fi access points | ✓ | ✓ | | ✓ | |
 | `feedback.triage` | Every bug report and request, with status and replies | ✓ | ✓ | | ✓ | |
-| `groups.manage` | Run any Connect group; moderate grade chats | ✓ | ✓ | | | |
+| `groups.manage` | Run any Connect group; moderate grade chats; handle reported messages | ✓ | ✓ | | | |
 | `forms.send` | Forms to whole grades or the school | ✓ | ✓ | | | |
 | `gallery.manage` | Photo categories; remove any album | ✓ | ✓ | | | |
 | `sports.manage` | Add activities and their coaches | ✓ | ✓ | | | |

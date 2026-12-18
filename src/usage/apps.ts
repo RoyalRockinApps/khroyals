@@ -9,7 +9,7 @@ export const USAGE_APPS: UsageApp[] = [
   { key: 'planner', label: 'Planner', paths: ['', 'index'] },
   // Once Connect; the key stays so earlier counts carry on (they include groups until the Connect tab came back).
   { key: 'connect', label: 'Bulletin Boards', paths: ['connect', 'board'] },
-  { key: 'groups', label: 'Connect', paths: ['groups', 'group', 'post-stats'] },
+  { key: 'groups', label: 'Connect', paths: ['groups', 'group', 'post-stats', 'reports'] },
   { key: 'main', label: 'Main Page', paths: ['apps'] },
   { key: 'share', label: 'Share the app', paths: ['share'] },
   // Once the More tab; the key stays so earlier counts carry on.
