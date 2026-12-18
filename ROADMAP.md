@@ -110,6 +110,7 @@ public, move this list out first.
 | Stella McCall | smccall@khroyals.com | Picks at sign-in | — | |
 | Laura Simmons | lsimmons@khroyals.com | Picks at sign-in | — | |
 | Kelly Wynn | kwynn@khroyals.com | Picks at sign-in | — | |
+| Brittany Cavin | bcalvin@khroyals.com | Picks at sign-in | — | Added Dec 18, 2026 (already in KH Faculty Beta 1 on TestFlight). |
 | Pat Guettler | patguettler@gmail.com | Parent (picks at sign-in) | Support mode | Plus his wife, added as the other parent. |
 | Ben Nelson | b2mustang@gmail.com | Admin (kept), then Parent | Director (kept through the wipe), then Support mode | His account is the director the wipe keeps (step 6), so the school always has one. Once Rachel is Director he becomes a parent with support mode, like Pat (decided Dec 18, 2026): Rachel takes his admin role away and sets his kind to Parent, and step 7's `--support` lists him. Plus his wife, added as the other parent. |
 
