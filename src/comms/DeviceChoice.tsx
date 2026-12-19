@@ -40,7 +40,7 @@ export function DeviceChoice({ onDone }: { onDone: () => void }) {
       <P muted>On your {holder}, open My profile → Use on a computer → Get a code, and type the code here.</P>
       <Field label="Code from your phone" placeholder="123456" keyboardType="number-pad" autoComplete="one-time-code" maxLength={6}
         value={code} onChangeText={(t) => setCode(t.replace(/\D/g, ''))} error={error}
-        style={{ fontSize: 24, letterSpacing: 8, textAlign: 'center' }} returnKeyType="done"
+        style={{ fontSize: 24, textAlign: 'center' }} returnKeyType="done"
         onSubmitEditing={() => code.length === 6 && link()} />
       <Button label={busy ? 'Linking…' : 'Link this computer'} disabled={busy || code.length !== 6} onPress={link} />
       <Text style={[s.p, { color: C.muted, marginTop: 8 }]}>No phone with you?</Text>

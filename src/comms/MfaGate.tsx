@@ -37,7 +37,7 @@ function Verify({ step, factorId: linked, why, onDone }: { step: Step; factorId?
 
   const codeBox = (
     <>
-      <Field label="6-digit code from your authenticator app" style={{ fontSize: 22, letterSpacing: 6, textAlign: 'center' }} placeholder="123456" keyboardType="number-pad"
+      <Field label="6-digit code from your authenticator app" style={{ fontSize: 22, textAlign: 'center' }} placeholder="123456" keyboardType="number-pad"
         maxLength={6} value={code} onChangeText={setCode} autoComplete="one-time-code" />
       <Button label={busy ? 'Checking…' : 'Verify'} onPress={verify} disabled={busy || code.length !== 6} />
     </>

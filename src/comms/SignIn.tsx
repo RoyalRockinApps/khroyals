@@ -114,7 +114,7 @@ export function SignIn({ onDone, embedded }: { onDone: () => void; embedded?: bo
             <P>We sent a 6-digit code to <Text style={{ fontWeight: '700' }}>{email.trim()}</Text>. Enter it below to {creating ? 'finish creating your account' : 'log in'}.</P>
             <Field label="Code" placeholder="123456" keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode"
               maxLength={8} value={code} onChangeText={(t) => setCode(t.replace(/\D/g, ''))} error={error}
-              style={{ fontSize: 24, letterSpacing: 8, textAlign: 'center' }} returnKeyType="done"
+              style={{ fontSize: 24, textAlign: 'center' }} returnKeyType="done"
               onSubmitEditing={() => code.length >= 6 && verify()} />
             <Button label={busy ? 'Checking…' : creating ? 'Create account' : 'Log in'} disabled={busy || code.length < 6} onPress={verify} />
             <View style={[s.row, { justifyContent: 'space-between', flexWrap: 'wrap' }]}>

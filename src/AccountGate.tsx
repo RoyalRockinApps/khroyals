@@ -216,7 +216,7 @@ function Waiting({ recheck, onBrowse }: { recheck: (refresh?: boolean) => void; 
           {waiting && !picking && <Button kind="ghost" label="Ask for a different role" onPress={() => setPicking(true)} />}
           {showPicker && (
             <View style={{ gap: 8 }}>
-              <P>{request ? 'What are you at the school?' : `What are you at ${SCHOOL.name}? The office confirms it before the app opens.`}</P>
+              <P>{request ? 'Select an account type.' : 'Select an account type. The office confirms it before the app opens.'}</P>
               {ASKABLE_ROLES.map((r) => (
                 <Text key={r} onPress={() => setRole(r)} accessibilityRole="radio" accessibilityState={{ selected: role === r }}
                   style={{ padding: 12, borderRadius: 10, borderWidth: 2, borderColor: role === r ? C.primary : C.line, backgroundColor: role === r ? '#EEF2FF' : '#fff' }}>
