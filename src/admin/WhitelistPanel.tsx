@@ -1,8 +1,10 @@
 /**
  * Admin portal → Who can sign up (ROADMAP → Clean start, step 4): the emails that may make an account while the
- * whitelist is on. The office (people.approve) adds them one by one or pasted from a spreadsheet, optionally with the
- * role they'll have (then they skip picking one); removing an entry stops new sign-ins only, so take the person's role
- * away in People to close an account. Directors (admins.manage) turn the whitelist on and off.
+ * whitelist is on. Being on the list is the school's approval, so the office (people.approve) adds each person with the
+ * role they'll have (Parent unless they pick another), one by one or pasted from a spreadsheet; they get it the moment
+ * they sign up, with nothing to pick or wait for, and an administrator changes it later in People. Removing an entry
+ * stops new sign-ins only, so take the person's role away in People to close an account.
+ * Directors (admins.manage) turn the whitelist on and off.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Platform, Text, View } from 'react-native';
@@ -26,8 +28,9 @@ export function WhitelistPanel() {
   const [email, setEmail] = useState('');
   const [first, setFirst] = useState('');
   const [last, setLast] = useState('');
-  const [role, setRole] = useState<string | null>(null);
+  const [role, setRole] = useState('parent');
   const [paste, setPaste] = useState('');
+  const [pasteRole, setPasteRole] = useState('parent');
   const [q, setQ] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -38,7 +41,7 @@ export function WhitelistPanel() {
     setBusy(true); setError(null); setNote(null);
     try { await f(); if (done) setNote(done); load(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
-  const parsed = parseWhitelist(paste);
+  const parsed = parseWhitelist(paste, pasteRole);
   if (!list) return error ? <Card><P>{error}</P></Card> : <Loading />;
   const term = q.trim().toLowerCase();
   const shown = list.entries.filter((e) => !term || `${e.email} ${e.firstName} ${e.lastName}`.toLowerCase().includes(term));
@@ -68,32 +71,26 @@ export function WhitelistPanel() {
           <Field label="Last name" value={last} onChangeText={setLast} style={{ flex: 1, minWidth: 0 }} />
         </View>
         <Text style={{ fontSize: 13, fontWeight: '700', color: C.ink }}>Role</Text>
-        <View style={[s.row, { flexWrap: 'wrap' }]}>
-          {[null, ...ROLES].map((r) => (
-            <Text key={r ?? 'pick'} onPress={() => setRole(r)} accessibilityRole="radio" accessibilityState={{ selected: role === r }}
-              style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
-                backgroundColor: role === r ? C.primary : '#fff', color: role === r ? '#fff' : C.ink }}>
-              {r ? roleName(r) : 'They pick'}
-            </Text>
-          ))}
-        </View>
-        <P muted>{role ? `They'll be ${roleName(role)} as soon as they sign up.` : 'They pick a role when they sign up, and you approve it.'}</P>
+        <RolePicker value={role} onChange={setRole} />
+        <P muted>{`They'll be ${roleName(role)} as soon as they sign up, with nothing to wait for. An administrator can change it later in People.`}</P>
         <Button label={busy ? 'Saving…' : 'Add to the list'} disabled={busy || !email.trim()}
           onPress={() => run(() => saveAllowedEmail({ email, firstName: first, lastName: last, role }).then(() => {
-            setEmail(''); setFirst(''); setLast(''); setRole(null);
+            setEmail(''); setFirst(''); setLast(''); setRole('parent');
           }), 'Added.')} />
       </Card>
 
       <Card>
         <H>Add many at once</H>
-        <P muted>Paste from a spreadsheet: one person a line, with the email and, if you like, first name, last name and role
-          (Parent, Teacher, Staff, Family or Substitute), separated by commas or tabs.</P>
+        <P muted>Paste from a spreadsheet: one person a line, with the email, first name, last name and role (Parent, Teacher,
+          Staff, Family or Substitute), separated by commas or tabs.</P>
+        <Text style={{ fontSize: 13, fontWeight: '700', color: C.ink }}>Role for lines without one</Text>
+        <RolePicker value={pasteRole} onChange={setPasteRole} />
         <Field label="People" multiline value={paste} onChangeText={setPaste} placeholder={'jdoe@example.com, Jane, Doe, Teacher'}
           style={{ minHeight: 100, textAlignVertical: 'top' }} autoCapitalize="none" />
         {parsed.problems.length > 0 && <Text style={{ color: C.danger }}>{parsed.problems.slice(0, 5).join('\n')}</Text>}
         <Button label={busy ? 'Adding…' : parsed.rows.length ? `Add ${parsed.rows.length} ${parsed.rows.length === 1 ? 'person' : 'people'}` : 'Add'}
           disabled={busy || !parsed.rows.length || parsed.problems.length > 0}
-          onPress={() => run(() => importAllowedEmails(parsed.rows).then((n) => { setPaste(''); return n; }), `Added ${parsed.rows.length}.`)} />
+          onPress={() => run(() => importAllowedEmails(parsed.rows).then((n) => { setPaste(''); setPasteRole('parent'); return n; }), `Added ${parsed.rows.length}.`)} />
       </Card>
 
       {!!error && <Text style={{ color: C.danger }}>{error}</Text>}
@@ -108,7 +105,7 @@ export function WhitelistPanel() {
             <View style={{ flex: 1 }}>
               <Text style={{ fontWeight: '700', color: C.ink }}>{`${e.firstName} ${e.lastName}`.trim() || e.email}</Text>
               <P muted>{e.email}</P>
-              <P muted>{[e.role ? roleName(e.role) : 'Picks a role', e.tier ? `admin role: ${e.tier}` : null,
+              <P muted>{[roleName(e.role ?? 'parent'), e.tier ? `admin role: ${e.tier}` : null,
                 e.usedAt ? 'signed up' : 'not signed up yet'].filter(Boolean).join(' · ')}</P>
             </View>
             <Text style={{ color: C.danger }} accessibilityRole="button" onPress={() => ask('Take off the list?',
@@ -117,6 +114,21 @@ export function WhitelistPanel() {
           </View>
         ))}
       </Card>
+    </View>
+  );
+}
+
+/** One role from the list, as chips. */
+function RolePicker({ value, onChange }: { value: string | null; onChange: (r: string) => void }) {
+  return (
+    <View style={[s.row, { flexWrap: 'wrap' }]}>
+      {ROLES.map((r) => (
+        <Text key={r} onPress={() => onChange(r)} accessibilityRole="radio" accessibilityState={{ selected: value === r }}
+          style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
+            backgroundColor: value === r ? C.primary : '#fff', color: value === r ? '#fff' : C.ink }}>
+          {roleName(r)}
+        </Text>
+      ))}
     </View>
   );
 }

@@ -63,9 +63,13 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   `whitelist_only` setting is 'on', only emails in `app.allowed_emails` (private) make an account: Supabase's before-user-created
   hook (`public.hook_before_user_created`, switched on in the dashboard) refuses the rest, and `app.handle_new_user` does too as
   the backstop; a student login (the child's profile already exists) always gets through. `people.approve` holders keep the list
-  (`allowed_email_save` / `_remove` / `_import`; Admin portal → Who can sign up, `src/admin/WhitelistPanel.tsx`); an entry's set
-  role (and admin role, `admins.manage` only) is given the moment the account is made. `whitelist_set` (`admins.manage`) turns it
-  on and off. **Picking a role:** someone without one picks Parent, Teacher, Staff, Family or Substitute on the waiting screen
+  (`allowed_email_save` / `_remove` / `_import`; Admin portal → Who can sign up, `src/admin/WhitelistPanel.tsx`). **Being on the
+  list is the school's approval** (migration `…_whitelist_is_approval.sql`): every entry carries a role (`school_role` not null;
+  saved without one it's a Parent, until an administrator changes the account in People), given with its admin role
+  (`admins.manage` only) the moment the account is made, and an account that signed up before its entry had one gets it as soon
+  as it does (trigger `whitelist_role_to_account`), so a listed person never picks or waits; anyone else is told to contact the
+  office. `whitelist_set`
+  (`admins.manage`) turns it on and off. **Picking a role** (only with the whitelist off): someone without one picks Parent, Teacher, Staff, Family or Substitute on the waiting screen
   (`role_request`, `role_requests`; `src/AccountGate.tsx`); `people.approve` holders approve it, approve another, or decline it with
   a reason (`role_request_decide`; People → Needs approval). Admin roles and duties are never asked for. A declined person is
   emailed, since they can't open the app. Approving any other way answers the waiting request (trigger `close_role_request`).

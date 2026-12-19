@@ -59,7 +59,7 @@ export async function whitelist(): Promise<Whitelist> {
   return (await rpc('allowed_emails_list')) as unknown as Whitelist;
 }
 
-export async function saveAllowedEmail(e: { email: string; firstName?: string; lastName?: string; role?: string | null; note?: string }) {
+export async function saveAllowedEmail(e: { email: string; firstName?: string; lastName?: string; role: string; note?: string }) {
   if (!live) throw demo();
   await rpc('allowed_email_save', {
     p_email: e.email, p_first: e.firstName ?? '', p_last: e.lastName ?? '', p_role: e.role ?? null, p_tier: null, p_note: e.note ?? '',
@@ -72,7 +72,7 @@ export async function removeAllowedEmail(email: string) {
 }
 
 /** Many at once, all or nothing; returns how many. */
-export async function importAllowedEmails(rows: { email: string; firstName?: string; lastName?: string; role?: string }[]): Promise<number> {
+export async function importAllowedEmails(rows: { email: string; firstName?: string; lastName?: string; role: string }[]): Promise<number> {
   if (!live) throw demo();
   return Number(await rpc('allowed_emails_import', { p_rows: rows }));
 }

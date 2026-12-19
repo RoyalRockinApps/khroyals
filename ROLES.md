@@ -7,17 +7,19 @@ role changes.
 
 ## Getting a role
 
-1. **The whitelist lets you in.** Only emails the school listed can make an account.
-2. **You pick what you are** on first sign-in: Parent, Teacher, Staff, Family or Substitute. Students don't sign up; their
-   parents or the office give them a login.
-3. **Until it's approved** the app shows the role you asked for and whether it's waiting (with the date) or declined (with
-   the reason), and lets you ask again or ask for a different one. (Browsing the school's public screens while you
-   wait is still to build: ROADMAP, Clean start 4b.)
-4. **The office approves, declines (with a reason) or changes it** (Staff → Teacher, say): anyone with `people.approve`
-   (Office, Administrator, Director), from Admin portal → People → Needs approval. A parent's children are approved separately, as today. A new hire goes the same way:
-   the office whitelists them, they pick their role, the office decides.
-5. **Admin roles and duties are never picked,** only given by the people allowed to give them (below). The school can
-   also set someone's role on their whitelist entry, so they skip the wait.
+1. **The whitelist is your approval.** Only emails the school listed can make an account, and the office lists each
+   person with their kind of account: Parent, Teacher, Staff, Family, Substitute or Admin (Parent when it names none,
+   until an administrator changes it in People). You have it the moment you sign up, with nothing to pick or wait for. An email that isn't listed can't make an account: call or email the
+   school office. Students don't sign up; their parents or the office give them a login. A new hire goes the same way:
+   the office lists them with their role, and they sign in.
+2. **The office keeps the list** (Admin portal → Who can sign up): anyone with `people.approve` (Office, Administrator,
+   Director); an Admin kind or an admin role on an entry needs `admins.manage`. A kind is changed later in People. A
+   parent's children are approved separately, as today.
+3. **Admin roles and duties are never picked,** only given by the people allowed to give them (below), mostly after the
+   person has joined.
+4. **With the whitelist off** (sign-up open to anyone), a new account picks what it is on first sign-in and waits: the
+   app shows the role asked for and whether it's waiting or declined (with the reason), and the office approves,
+   declines (with a reason) or changes it from People → Needs approval.
 
 ## Kinds of account
 
@@ -41,7 +43,7 @@ portal → Admins & roles).
 | `admins.manage` | Give and take admin roles; make and change roles | ✓ | | | | |
 | `people.delete` | Delete accounts | ✓ | | | | |
 | `people.view` | See everyone's details, emails included | ✓ | ✓ | ✓ | | |
-| `people.approve` | The whitelist, and approving, declining or changing the role people pick | ✓ | ✓ | ✓ | | |
+| `people.approve` | The whitelist (each person with their role), and, with it off, approving, declining or changing the role people pick | ✓ | ✓ | ✓ | | |
 | `people.roles` | Change someone's kind of account (parent → teacher) | ✓ | ✓ | | | |
 | `people.family` | Add students, link children to parents, pickup people, student logins | ✓ | ✓ | ✓ | | |
 | `checkin.manage` | Late arrivals and early check-outs, On-Site Attendance, every class's roll | ✓ | ✓ | ✓ | | |

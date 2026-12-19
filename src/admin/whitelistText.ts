@@ -1,15 +1,17 @@
 /**
  * Pasted whitelist rows (Admin portal → Who can sign up): one person a line, the email first, then first name, last
- * name and role if given, separated by commas or tabs. A header row is skipped. No app imports, so tests run it.
+ * name and role, separated by commas or tabs. A header row is skipped. Being on the list is the person's approval, so
+ * a line without a role takes `fallback`: the role picked for the paste, Parent unless the office picks another.
+ * No app imports, so tests run it.
  */
 const ROLES: Record<string, string> = {
   parent: 'parent', teacher: 'teacher', staff: 'staff', family: 'family', substitute: 'substitute', sub: 'substitute',
 };
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-export type WhitelistRow = { email: string; firstName: string; lastName: string; role?: string };
+export type WhitelistRow = { email: string; firstName: string; lastName: string; role: string };
 
-export function parseWhitelist(text: string): { rows: WhitelistRow[]; problems: string[] } {
+export function parseWhitelist(text: string, fallback = 'parent'): { rows: WhitelistRow[]; problems: string[] } {
   const rows: WhitelistRow[] = [];
   const problems: string[] = [];
   const seen = new Set<string>();
@@ -29,7 +31,8 @@ export function parseWhitelist(text: string): { rows: WhitelistRow[]; problems: 
     const names = rest.filter((c) => c && c !== roleCell);
     if (seen.has(email)) return;
     seen.add(email);
-    rows.push({ email, firstName: names[0] ?? '', lastName: names.slice(1).join(' '), ...(roleCell ? { role: ROLES[roleCell.toLowerCase()] } : {}) });
+    const role = roleCell ? ROLES[roleCell.toLowerCase()] : fallback;
+    rows.push({ email, firstName: names[0] ?? '', lastName: names.slice(1).join(' '), role });
   });
   return { rows, problems };
 }

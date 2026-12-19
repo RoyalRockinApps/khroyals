@@ -7485,16 +7485,21 @@ test('clean start: only listed emails make accounts, people pick a role the offi
   // The office (people.approve) lists emails; admin roles need admins.manage. Case and spaces are ignored.
   await as('u-cs-off'); await rejects(`select allowed_email_save('new.parent@example.com')`, /MFA/);
   await as('u-cs-off', true);
+  // Being on the list is the approval: an entry saved without a role is a Parent.
   await db.exec(`select allowed_email_save('  New.Parent@Example.com ', 'Nia', 'Parent')`);
+  await db.exec(`select allowed_email_save('  Listed@Example.com ', 'Lis', 'Ted', 'Teacher')`);
   await rejects(`select allowed_email_save('boss@example.com', 'Bo', 'Ss', 'admin', 'director')`, /permission/);
   await rejects(`select allowed_email_save('not an email')`, /isn't an email/);
   await as('u-cs-dir', true); await db.exec(`select allowed_email_save('boss@example.com', 'Bo', 'Ss', 'admin', 'director')`);
+  await rejects(`select allowed_email_save('tier@example.com', '', '', null, 'office')`, /Only faculty and staff/);
   await as('u-cs-off', true); await rejects(`select allowed_email_remove('boss@example.com')`, /permission/);
   assert.equal(await one(`select allowed_emails_import('[{"email":"t1@example.com","role":"teacher"},{"email":"t2@example.com"}]'::jsonb) as n`).then((r) => r.n), 2);
-  await rejects(`select allowed_emails_import('[{"email":"t3@example.com"},{"email":"bad"}]'::jsonb)`, /isn't an email/);
+  await rejects(`select allowed_emails_import('[{"email":"t3@example.com","role":"parent"},{"email":"bad","role":"parent"}]'::jsonb)`, /isn't an email/);
   const list = (await one(`select allowed_emails_list() as l`)).l;
   assert.equal(list.on, true);
-  assert.ok(list.entries.some((e: any) => e.email === 'new.parent@example.com' && e.firstName === 'Nia'));
+  assert.ok(list.entries.some((e: any) => e.email === 'new.parent@example.com' && e.firstName === 'Nia' && e.role === 'parent'));
+  assert.ok(list.entries.some((e: any) => e.email === 'listed@example.com' && e.role === 'teacher'));
+  assert.ok(list.entries.some((e: any) => e.email === 't2@example.com' && e.role === 'parent'));
   assert.ok(!list.entries.some((e: any) => e.email === 't3@example.com'));
   await as('u-p01'); await rejects(`select allowed_emails_list()`, /permission/);
   await rejects(`select * from app.allowed_emails`, /permission denied/);
@@ -7502,17 +7507,27 @@ test('clean start: only listed emails make accounts, people pick a role the offi
   assert.deepEqual(await hook('u-cs-np', 'NEW.parent@example.com'), {});
   await asSuper(); await newUser('u-cs-np', 'New.Parent@example.com');
   assert.deepEqual(await one(`select first_name, last_name, school_role from profiles where id = ${id('u-cs-np')}`),
-    { first_name: 'Nia', last_name: 'Parent', school_role: null });
+    { first_name: 'Nia', last_name: 'Parent', school_role: 'parent' });
   // A set role is approved at once (a director too).
   await newUser('u-cs-boss', 'boss@example.com');
   assert.deepEqual(await one(`select school_role, admin_tier from profiles where id = ${id('u-cs-boss')}`), { school_role: 'admin', admin_tier: 'director' });
   await newUser('u-cs-t1', 't1@example.com');
   assert.equal((await one(`select school_role from profiles where id = ${id('u-cs-t1')}`)).school_role, 'teacher');
   assert.ok((await one(`select used_at from app.allowed_emails where email = 't1@example.com'`)).used_at);
+  await newUser('u-cs-listed', 'Listed@example.com');
+  assert.equal((await one(`select school_role from profiles where id = ${id('u-cs-listed')}`)).school_role, 'teacher');
+  // Every entry has a role from here on.
+  await rejects(`insert into app.allowed_emails (email, school_role) values ('null@example.com', null)`, /null/);
+
+  // Picking a role is for sign-up open to anyone (the whitelist off).
+  await db.exec(`update app.settings set value = 'off' where key = 'whitelist_only'`);
+  await newUser('u-cs-req', 'Req@example.com');
+  await newUser('u-cs-wait', 'Waiting@example.com'); await newUser('u-cs-wait2', 'waiting2@example.com');
+  await db.exec(`update app.settings set value = 'on' where key = 'whitelist_only'`);
 
   // Picking a role: only someone not approved; the approvers are told.
   await as('u-p01'); await rejects(`select role_request('teacher')`, /already has a role/);
-  await as('u-cs-np'); await rejects(`select role_request('admin')`, /Pick Parent/);
+  await as('u-cs-req'); await rejects(`select role_request('admin')`, /Pick Parent/);
   const first = (await one(`select role_request('staff') as r`)).r;
   const asked = (await one(`select role_request('teacher', 'I teach 3rd grade') as r`)).r;   // replaces the first
   assert.equal((await one(`select my_role_request() as r`)).r.role, 'teacher');
@@ -7528,8 +7543,8 @@ test('clean start: only listed emails make accounts, people pick a role the offi
   await rejects(`select role_request_decide('${asked}', null)`, /Say why/);
   await db.exec(`select role_request_decide('${asked}', null, 'We don''t have you on staff yet.')`);
   await asSuper();
-  assert.ok((await rows(`select 1 from app.email_queue where to_email = 'New.Parent@example.com' and body like '%on staff yet%'`)).length);
-  await as('u-cs-np');
+  assert.ok((await rows(`select 1 from app.email_queue where to_email = 'Req@example.com' and body like '%on staff yet%'`)).length);
+  await as('u-cs-req');
   assert.deepEqual((({ status, reason }) => ({ status, reason }))((await one(`select my_role_request() as r`)).r),
     { status: 'declined', reason: 'We don\'t have you on staff yet.' });
   const again = (await one(`select role_request('teacher') as r`)).r;
@@ -7537,13 +7552,26 @@ test('clean start: only listed emails make accounts, people pick a role the offi
   await db.exec(`select role_request_decide('${again}', 'staff')`);
   await rejects(`select role_request_decide('${again}', 'parent')`, /already answered/);
   await asSuper();
-  assert.equal((await one(`select school_role from profiles where id = ${id('u-cs-np')}`)).school_role, 'staff');
+  assert.equal((await one(`select school_role from profiles where id = ${id('u-cs-req')}`)).school_role, 'staff');
   assert.deepEqual(await one(`select status, decided_role from role_requests where id = '${again}'`), { status: 'changed', decided_role: 'staff' });
-  assert.ok((await rows(`select 1 from audit_log where action = 'role.changed' and target_id = ${id('u-cs-np')}::text`)).length);
+  assert.ok((await rows(`select 1 from audit_log where action = 'role.changed' and target_id = ${id('u-cs-req')}::text`)).length);
   // Approved another way (People), the waiting request is answered too.
   await as('u-cs-open'); const open = (await one(`select role_request('parent') as r`)).r;
   await asSuper(); await db.exec(`update profiles set school_role = 'parent' where id = ${id('u-cs-open')}`);
   assert.equal((await one(`select status from role_requests where id = '${open}'`)).status, 'approved');
+  // Someone who signed up while it was open and is waiting gets their entry's role as soon as they're listed (a
+  // Parent when it names none), by the office or by a script loading the list; an account with a role keeps it.
+  await as('u-cs-wait'); const waiting = (await one(`select role_request('teacher') as r`)).r;
+  await as('u-cs-off', true);
+  await db.exec(`select allowed_email_save('waiting@example.com', 'Wai', 'Ting')`);
+  await db.exec(`select allowed_email_save('t1@example.com', '', '', 'staff')`);
+  await asSuper();
+  assert.equal((await one(`select school_role from profiles where id = ${id('u-cs-wait')}`)).school_role, 'parent');
+  assert.equal((await one(`select status from role_requests where id = '${waiting}'`)).status, 'changed');
+  assert.ok((await rows(`select 1 from audit_log where action = 'role.from_whitelist' and target_id = ${id('u-cs-wait')}::text`)).length);
+  assert.equal((await one(`select school_role from profiles where id = ${id('u-cs-t1')}`)).school_role, 'teacher');
+  await db.exec(`insert into app.allowed_emails (email, school_role) values ('waiting2@example.com', 'teacher')`);
+  assert.equal((await one(`select school_role from profiles where id = ${id('u-cs-wait2')}`)).school_role, 'teacher');
 
   // Support mode: only listed people, only verified, for an hour, and logged.
   await as('u-p02'); assert.equal((await one(`select support_status() as s`)).s.allowed, false);
@@ -7558,7 +7586,7 @@ test('clean start: only listed emails make accounts, people pick a role the offi
   assert.ok((await one(`select support_status() as s`)).s.until);
   assert.equal((await one(`select my_access() as a`)).a.isDirector, true);
   assert.equal((await one(`select app.has_permission('admins.manage') as y`)).y, true);
-  await db.exec(`select allowed_email_save('helper@example.com')`);
+  await db.exec(`select allowed_email_save('helper@example.com', '', '', 'parent')`);
   await asSuper();
   assert.equal((await one(`select detail->>'support' as s from audit_log where action = 'whitelist.saved' and target_id = 'helper@example.com'`)).s, 'true');
   assert.ok((await rows(`select 1 from audit_log where action = 'support.on' and actor_id = ${id('u-p02')}`)).length);

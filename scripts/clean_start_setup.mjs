@@ -9,9 +9,12 @@
  * --hook       Points Supabase Auth's before-user-created hook at public.hook_before_user_created, so an email that
  *              isn't on the list is refused before an account exists (if the API refuses, it says how to do it in
  *              the dashboard).
- * --whitelist  Loads ROADMAP.md's Beta testers table into the whitelist (app.allowed_emails): "Admin (set)" / "Staff
- *              (set)" kinds and "Director (set)" / "Administrator (set)" admin roles are given on sign-up; everyone else
- *              picks a role. --file=people.csv loads a file instead (email, first name, last name, role, admin role).
+ * --whitelist  Loads ROADMAP.md's Beta testers table into the whitelist (app.allowed_emails). Being on the list is the
+ *              school's approval: each person's kind (Admin, Staff, Teacher, Parent…) is given the moment they sign up,
+ *              and someone already signed up and waiting gets it at once. A row without a kind is a Parent, until an
+ *              administrator changes it in People. Only "(set)" admin roles (Director (set), Administrator (set)) are
+ *              given; the rest come after they join.
+ *              --file=people.csv loads a file instead (email, first name, last name, role, admin role).
  * --on         Turns whitelist_only on (--off turns it off).
  * --support    Gives support mode to the Beta testers marked "Support mode" who have signed up (app.support_people).
  */
@@ -43,7 +46,10 @@ async function sql(query) {
 const KINDS = { admin: 'admin', staff: 'staff', teacher: 'teacher', parent: 'parent', family: 'family', substitute: 'substitute' };
 const TIERS = { director: 'director', administrator: 'administrator', office: 'office', it: 'it', 'college counselor': 'counselor' };
 
-/** People from ROADMAP.md's Beta testers table: only a "(set)" kind or admin role is given; "Support mode" is noted. */
+/**
+ * People from ROADMAP.md's Beta testers table: the kind is the last one the Kind cell names ("Admin (kept), then
+ * Parent" is Parent; none named is Parent), only a "(set)" admin role is given, and "Support mode" is noted.
+ */
 export function betaTesters(markdown) {
   const at = markdown.indexOf('### Beta testers');
   if (at < 0) throw new Error('ROADMAP.md has no Beta testers table.');
@@ -51,7 +57,8 @@ export function betaTesters(markdown) {
   const rows = section.split('\n').filter((l) => /^\|[^-]/.test(l) && l.includes('@')).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
   return rows.map(([name, email, kind, role]) => {
     const [first, ...rest] = name.split(/\s+/);
-    const setKind = /\(set\)/i.test(kind) ? KINDS[kind.replace(/\(set\)/i, '').trim().toLowerCase()] ?? null : null;
+    const kinds = kind.toLowerCase().match(new RegExp(`\\b(${Object.keys(KINDS).join('|')})\\b`, 'g')) ?? [];
+    const setKind = kinds.length ? KINDS[kinds[kinds.length - 1]] : 'parent';
     const setTier = /\(set\)/i.test(role) ? TIERS[role.replace(/\(set\)/i, '').trim().toLowerCase()] ?? null : null;
     return { email: email.toLowerCase(), first, last: rest.join(' '), role: setKind, tier: setTier, support: /support mode/i.test(role) };
   });
@@ -60,7 +67,7 @@ export function betaTesters(markdown) {
 function fromFile(path) {
   return readFileSync(path, 'utf8').split(/\r?\n/).map((l) => l.split(/,|\t/).map((c) => c.trim().replace(/^"|"$/g, '')))
     .filter((c) => c[0]?.includes('@')).map(([email, first = '', last = '', role = '', tier = '']) => ({
-      email: email.toLowerCase(), first, last, role: KINDS[role.toLowerCase()] ?? null, tier: TIERS[tier.toLowerCase()] ?? null, support: false,
+      email: email.toLowerCase(), first, last, role: role ? KINDS[role.toLowerCase()] ?? null : 'parent', tier: TIERS[tier.toLowerCase()] ?? null, support: false,
     }));
 }
 
@@ -80,12 +87,12 @@ async function main() {
 
   if (has('--whitelist')) {
     for (const p of people) {
-      if (p.tier && !p.role) throw new Error(`${p.email}: an admin role needs a set kind (Admin or Staff).`);
+      if (!p.role) throw new Error(`${p.email}: that kind isn't one of Admin, Staff, Teacher, Parent, Family or Substitute (leave it empty for Parent).`);
       await sql(`insert into app.allowed_emails (email, first_name, last_name, school_role, admin_tier, note)
         values (${text(p.email)}, ${text(p.first)}, ${text(p.last)}, ${q(p.role)}, ${q(p.tier)}, 'Loaded by clean_start_setup')
         on conflict (email) do update set first_name = excluded.first_name, last_name = excluded.last_name,
           school_role = excluded.school_role, admin_tier = excluded.admin_tier`);
-      console.log(`✓ ${p.email}${p.role ? ` as ${p.role}` : ' (picks a role)'}${p.tier ? `, ${p.tier}` : ''}`);
+      console.log(`✓ ${p.email} as ${p.role}${p.tier ? `, ${p.tier}` : ''}`);
     }
   }
 
