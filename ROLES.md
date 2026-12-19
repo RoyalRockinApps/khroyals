@@ -46,6 +46,7 @@ portal → Admins & roles).
 | `people.approve` | The whitelist (each person with their role), and, with it off, approving, declining or changing the role people pick | ✓ | ✓ | ✓ | | |
 | `people.roles` | Change someone's kind of account (parent → teacher) | ✓ | ✓ | | | |
 | `people.family` | Add students, link children to parents, pickup people, student logins | ✓ | ✓ | ✓ | | |
+| `mfa.reset` | Reset a lost authenticator, after checking it's the person in person or by phone (a director's needs another director) | ✓ | ✓ | | ✓ | |
 | `checkin.manage` | Late arrivals and early check-outs, On-Site Attendance, every class's roll | ✓ | ✓ | ✓ | | |
 | `subs.manage` | Schedule substitutes for any class | ✓ | ✓ | ✓ | | |
 | `lunch.manage` | Lunch times, closed days, rules; cancel visits | ✓ | ✓ | ✓ | | |

@@ -10,11 +10,55 @@
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Image, Linking, Platform, Text, View } from 'react-native';
-import { errorText, mfaEnroll, mfaStatus, mfaVerify, myAccess, type Access } from '../api/connect';
+import { cancelMfaReset, errorText, mfaEnroll, mfaStatus, mfaVerify, myAccess, myMfaReset, requestMfaReset, type Access } from '../api/connect';
 import { Button, C, Card, Field, H, Loading, P, s } from '../ui';
 import { SCHOOL } from '../school';
 
 type Step = 'none' | 'needs-code';
+
+/**
+ * Lost my authenticator: ask the school to reset it. Someone with Reset authenticators checks it's you in person or by
+ * phone (never by email or text), then removes it, and you link a new one the next time.
+ */
+function LostAuthenticator() {
+  const [open, setOpen] = useState(false);
+  const [asked, setAsked] = useState<boolean | null>(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { myMfaReset().then((r) => setAsked(!!r)).catch(() => setAsked(false)); }, []);
+  const send = async () => {
+    setBusy(true);
+    try { await requestMfaReset(note); setAsked(true); setOpen(false); setNote(''); } catch (e) { Alert.alert('Authenticator reset', errorText(e)); }
+    setBusy(false);
+  };
+  const cancel = async () => {
+    setBusy(true);
+    try { await cancelMfaReset(); setAsked(false); } catch (e) { Alert.alert('Authenticator reset', errorText(e)); }
+    setBusy(false);
+  };
+  if (asked === null) return null;
+  if (asked) return (
+    <View style={{ marginTop: 12, gap: 6 }}>
+      <P muted>You asked the school to reset your authenticator. Someone will check it's you, in person or by phone, before they reset it. Then sign in again and link your app.</P>
+      <Text onPress={busy ? undefined : cancel} accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }}>I found it: call off my request</Text>
+    </View>
+  );
+  if (!open) return (
+    <Text onPress={() => setOpen(true)} accessibilityRole="button" style={{ color: C.primary, fontWeight: '700', marginTop: 12, textAlign: 'center' }}>
+      Lost your authenticator?
+    </Text>
+  );
+  return (
+    <View style={{ marginTop: 12, gap: 8 }}>
+      <H>Reset your authenticator</H>
+      <P>The school will check it's really you, in person or by a call to a number they have for you, then reset it. The school never asks for a code by email or text.</P>
+      <Field label="What happened, and how to reach you (optional)" value={note} onChangeText={setNote} maxLength={500} multiline
+        placeholder="New phone; I'm in the office until 3" />
+      <Button label={busy ? 'Sending…' : 'Ask for a reset'} onPress={send} disabled={busy} />
+      <Button kind="ghost" label="Cancel" onPress={() => setOpen(false)} />
+    </View>
+  );
+}
 
 /** Enter the code from the authenticator app, or link one the first time; `onDone` once the session is verified. */
 function Verify({ step, factorId: linked, why, onDone }: { step: Step; factorId?: string; why?: string; onDone: () => void }) {
@@ -48,6 +92,7 @@ function Verify({ step, factorId: linked, why, onDone }: { step: Step; factorId?
       <H>Verify it's you</H>
       <P>{why ? `${why} Enter` : 'Enter'} the 6-digit code from your authenticator app for {SCHOOL.connectName}.</P>
       {codeBox}
+      <LostAuthenticator />
     </Card>
   );
   if (!enroll) return (

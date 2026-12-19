@@ -1,12 +1,13 @@
 /**
  * One of the Admin portal's sections, opened from its dashboard (/admin): /admin/people (`?filter=pending` starts
- * on Needs approval), /admin/whitelist, /admin/students, /admin/classes, /admin/admins, /admin/activity, /admin/usage. Behind the authenticator code
+ * on Needs approval), /admin/whitelist, /admin/students, /admin/classes, /admin/admins, /admin/resets, /admin/activity, /admin/usage. Behind the authenticator code
  * (MfaGate) and the section's permission, like the dashboard.
  */
 import { View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import type { PeopleFilter } from '../../src/api/connect';
 import { ClassesPanel } from '../../src/admin/ClassesPanel';
+import { MfaResetsPanel } from '../../src/admin/MfaResetsPanel';
 import { ActivitySection, AdminsSection, PEOPLE_FILTERS, PeopleSection, SECTIONS } from '../../src/admin/sections';
 import { SectionPage } from '../../src/admin/SectionPage';
 import { StudentsPanel } from '../../src/admin/StudentsPanel';
@@ -34,6 +35,7 @@ export default function AdminSection() {
                 {def.key === 'whitelist' && <WhitelistPanel />}
                 {def.key === 'students' && <StudentsPanel />}
                 {def.key === 'classes' && <ClassesPanel />}
+                {def.key === 'resets' && <MfaResetsPanel />}
                 {def.key === 'activity' && <ActivitySection />}
                 {def.key === 'usage' && <UsageSection />}
               </SectionPage>

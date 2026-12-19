@@ -786,6 +786,14 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   the same email within a minute, and that refusal counts as sent. Show failures with
   `errorText()` so a dropped connection reads as one.
 - Admin powers only count in an authenticator-verified session (`aal2`).
+  **Lost my authenticator** (`mfa_resets`, private; migration `…_mfa_reset.sql`): the "Verify it's you" card's *Lost your
+  authenticator?* asks the school (`mfa_reset_request`: signed in by email code, so the inbox is already proven; one open at a
+  time, 3 a day), and **Reset authenticators** holders (`mfa.reset`: directors, Administrator, IT; never the office) are told.
+  They check it's really the person in person or by calling a number the school already has, never by email or text, then
+  reset it (Admin portal → Authenticator resets, `src/admin/MfaResetsPanel.tsx`; `mfa_reset_do` with the method, in the
+  activity log): every factor on the account goes and it's signed out everywhere (`app.mfa_reset_apply`), and the person is
+  emailed. Nobody resets their own; only another director resets a director's. Break glass when nobody who could is able
+  to sign in: `scripts/mfa_reset.mjs` (`app.mfa_reset_owner`, owner only, never granted to a role).
   Tests simulate this with `as(user, true)`.
 - **The Admin portal is people and access only**, and opens on a dashboard (`app/admin/index.tsx`): On-Site Attendance
   on top (below), tiles for what needs attention (`staff_today`'s admin counts),

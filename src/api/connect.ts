@@ -89,4 +89,5 @@ export {
 } from './college';
 export { sendSafetyReport, mySafetyReports, safetyReportsAll, updateSafetyReport, type MySafetyReport, type SafetyReport } from './safety';
 export { REPORT_KINDS, REPORT_REASONS, reasonLabel, reportMessage, contentReports, resolveReport, useBlocked, notBlocked, blockPerson, type ReportKind, type ReportReason, type ContentReport } from './moderation';
+export { RESET_METHODS, requestMfaReset, myMfaReset, cancelMfaReset, mfaResets, resetMfa, declineMfaReset, type ResetMethod, type MfaResetRequest } from './mfaReset';
 export { ASKABLE_ROLES, ASKABLE_LABELS, myRoleRequest, askForRole, roleRequestsWaiting, decideRoleRequest, whitelist, saveAllowedEmail, removeAllowedEmail, importAllowedEmails, setWhitelistOn, supportModeUntil, onSupportChange, supportStatus, setSupportMode, endSupportMode, type AskableRole, type MyRoleRequest, type RoleRequestStatus, type WaitingRequest, type AllowedEmail, type Whitelist, type SupportStatus } from './onboarding';

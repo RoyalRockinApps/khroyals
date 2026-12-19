@@ -84,6 +84,8 @@ export function notificationHref(data: Record<string, unknown> | null | undefine
   if (data.albumId) return `/photos/${data.albumId}`;
   if (data.photos) return '/photos';
   if (data.contentReportId) return '/reports';
+  if (data.mfaResetId) return '/admin/resets';
+  if (data.mfaReset) return '/profile';
   if (data.feedbackId) return `/feedback/${data.feedbackId}`;
   if (data.absenceId) return '/forms/excused-absence';
   if (data.lunchVisitId) return '/lunch';

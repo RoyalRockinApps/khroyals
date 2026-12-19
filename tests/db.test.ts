@@ -43,6 +43,20 @@ async function can(legacy: string, group: string, action: string, at = '2026-10-
 async function rejects(q: string, re: RegExp) {
   await assert.rejects(db.query(q), (e: any) => re.test(e.message));
 }
+/**
+ * Runs a test that needs a school day in the coming week as if no break were on: the No School days from today to a
+ * week out move ten years ahead while it runs and come back after (Christmas break, Spring break).
+ */
+async function outsideBreaks(f: () => Promise<void>) {
+  await asSuper();
+  const moved = (await rows(`update events set starts_on = starts_on + 3650, ends_on = ends_on + 3650
+    where group_id is null and category in ('No School', 'Teacher In-Service', 'E-Learning')
+      and starts_on <= app.school_today() + 8 and coalesce(ends_on, starts_on) >= app.school_today() returning id`)).map((r) => r.id);
+  try { await f(); } finally {
+    await asSuper();
+    if (moved.length) await db.query(`update events set starts_on = starts_on - 3650, ends_on = ends_on - 3650 where id = any ($1::uuid[])`, [moved]);
+  }
+}
 
 before(async () => {
   await db.exec(sql('supabase/tests/supabase_stubs.sql'));
@@ -2258,7 +2272,7 @@ test('activity events: addresses, team photos, and families answer "Are you goin
 
 test('every public table grants its access explicitly (Supabase stops auto-granting new tables)', async () => {
   // Tables the app never reads directly; their data goes through functions.
-  const PRIVATE = new Set(['post_views', 'notification_dismissals', 'sis_alerts_sent', 'safety_reports', 'sis_students', 'content_reports']);
+  const PRIVATE = new Set(['post_views', 'notification_dismissals', 'sis_alerts_sent', 'safety_reports', 'sis_students', 'content_reports', 'mfa_resets']);
   await asSuper();
   const tables = (await rows(`select table_name from information_schema.tables
                               where table_schema = 'public' and table_type = 'BASE TABLE'`)).map((r) => r.table_name as string);
@@ -6428,7 +6442,7 @@ test('student alerts: new missing work and classes below the line reach the stud
   await db.exec(`delete from sis_students where student_id = '${ava}'; delete from sis_alerts_sent; delete from app.settings where key = 'sis_swept_at'`);
 });
 
-test("class times: a class's teacher or the office sets when it meets; its students and their parents see the week", async () => {
+test("class times: a class's teacher or the office sets when it meets; its students and their parents see the week", () => outsideBreaks(async () => {
   const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
   const ava = await uid('u-s01');   // in Jennifer's English 10 – Period 3; Rosa's daughter
   const save = (days: string, start = '09:45', end = '10:35', room = 'Room 204', mid = 'null') =>
@@ -6482,7 +6496,7 @@ test("class times: a class's teacher or the office sets when it meets; its stude
   await rejects(`select section_meeting_delete((select id from section_meetings limit 1))`, /teacher or the office/);
   await asSuper();
   await db.exec(`delete from section_meetings`);
-});
+}));
 
 test('help sessions: a teacher offers extra help for their classes; their students book spots; only the teacher sees who', async () => {
   const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
@@ -7672,7 +7686,72 @@ test('report and block: anyone reports a message they can read, moderators remov
   await asSuper(); assert.equal(await reaches({ chat: 'team' }), true);
 });
 
-test("students' Now / Next counts the blocks the office set in their schedule, not only classes", async () => {
+test('lost authenticator: the person asks, IT checks it is them and resets it; nobody resets their own, only a director a director', async () => {
+  await asSuper();
+  for (const [u, tier] of [['u-mr-dir', 'director'], ['u-mr-dir2', 'director'], ['u-mr-it', 'it'], ['u-mr-t', null]] as const) {
+    await db.query(`insert into auth.users (id, email) values (${id(u)}, '${u}@example.com')`);
+    await db.exec(`update profiles set school_role = '${tier === 'director' ? 'admin' : tier ? 'staff' : 'teacher'}',
+      admin_tier = ${tier ? `'${tier}'` : 'null'}, first_name = '${u}' where id = ${id(u)}`);
+    await db.exec(`insert into auth.mfa_factors (user_id, status) values (${id(u)}, 'verified'); insert into auth.sessions (user_id) values (${id(u)}), (${id(u)})`);
+  }
+  for (const tier of ['director', 'administrator', 'it']) {
+    assert.ok((await one(`select 'mfa.reset' = any (app.tier_permissions('${tier}')) as ok`)).ok, tier);
+  }
+  assert.ok(!(await one(`select 'mfa.reset' = any (app.tier_permissions('office')) as ok`)).ok);
+
+  // The teacher lost their phone and asks (signed in with an email code: aal1). Once at a time; IT is told.
+  await as('u-mr-t');
+  const rid = (await one(`select mfa_reset_request('New phone, old one is gone') as r`)).r;
+  await rejects(`select mfa_reset_request()`, /already asked/);
+  assert.equal((await one(`select mfa_reset_mine() as m`)).m.id, rid);
+  await rejects(`select * from mfa_resets`, /permission denied/);
+  await rejects(`select mfa_resets_list()`, /permission|MFA/);
+  await rejects(`select mfa_reset_do(${id('u-mr-dir')}, 'phone_call')`, /permission|MFA/);
+  await asSuper();
+  const told = await rows(`select user_id from notifications where data->>'mfaResetId' = '${rid}'`);
+  assert.ok(told.some((n) => n.user_id === null) === false && told.length > 0);
+  assert.ok((await one(`select bool_or(user_id = ${id('u-mr-it')}) as ok from notifications where data->>'mfaResetId' = '${rid}'`)).ok);
+
+  // IT needs a verified session, says how they checked, and can't reset their own or a director's.
+  await as('u-mr-it'); await rejects(`select mfa_resets_list()`, /MFA/);
+  await as('u-mr-it', true);
+  const list = (await one(`select mfa_resets_list() as l`)).l as any[];
+  assert.equal(list[0].id, rid); assert.equal(list[0].factors, 1); assert.equal(list[0].email, 'u-mr-t@example.com');
+  await rejects(`select mfa_reset_do(${id('u-mr-t')}, 'email')`, /how you checked/);
+  await rejects(`select mfa_reset_do(${id('u-mr-it')}, 'in_person')`, /your own/);
+  await rejects(`select mfa_reset_do(${id('u-mr-dir')}, 'in_person')`, /another director/);
+  await db.query(`select mfa_reset_do(${id('u-mr-t')}, 'phone_call', 'Called the number on file')`);
+  await asSuper();
+  assert.equal((await one(`select count(*)::int n from auth.mfa_factors where user_id = ${id('u-mr-t')}`)).n, 0);
+  assert.equal((await one(`select count(*)::int n from auth.sessions where user_id = ${id('u-mr-t')}`)).n, 0);
+  assert.equal((await one(`select status, method from mfa_resets where id = '${rid}'`)).method, 'phone_call');
+  const log = await one(`select actor_id, detail from audit_log where action = 'mfa.reset' and target_id = ${id('u-mr-t')}::text`);
+  assert.equal(log.detail.method, 'phone_call');
+  assert.ok((await one(`select count(*)::int n from app.email_queue where to_email = 'u-mr-t@example.com' and subject like '%authenticator was reset'`)).n === 1);
+  assert.ok((await one(`select count(*)::int n from notifications where user_id = ${id('u-mr-t')} and data->>'mfaReset' = 'true'`)).n === 1);
+  // With nothing linked now, there's nothing to ask for.
+  await as('u-mr-t'); await rejects(`select mfa_reset_request()`, /no authenticator/);
+
+  // A director's needs another director; a declined request tells them why.
+  await as('u-mr-dir');
+  const d = (await one(`select mfa_reset_request() as r`)).r;
+  await as('u-mr-dir2', true);
+  await db.query(`select mfa_reset_decline('${d}', 'You found it')`);
+  await rejects(`select mfa_reset_decline('${d}')`, /isn't open/);
+  await db.query(`select mfa_reset_do(${id('u-mr-dir')}, 'in_person')`);
+  await asSuper();
+  assert.equal((await one(`select count(*)::int n from auth.mfa_factors where user_id = ${id('u-mr-dir')}`)).n, 0);
+
+  // Break glass is the owner's only, never a role's.
+  await as('u-mr-dir2', true);
+  await rejects(`select app.mfa_reset_owner('u-mr-it@example.com', 'in_person', 'x')`, /permission denied/);
+  await asSuper();
+  await rejects(`select app.mfa_reset_owner('u-mr-it@example.com', 'in_person', '')`, /who checked/);
+  await db.query(`select app.mfa_reset_owner('u-mr-it@example.com', 'in_person', 'Pat met them')`);
+  assert.equal((await one(`select count(*)::int n from auth.mfa_factors where user_id = ${id('u-mr-it')}`)).n, 0);
+});
+
+test("students' Now / Next counts the blocks the office set in their schedule, not only classes", () => outsideBreaks(async () => {
   await asSuper();
   await db.query(`insert into auth.users (id, email) values (${id('u-nb-kid')}, 'nb-kid@example.com')`);
   await db.exec(`update profiles set school_role = 'student', class_of = 2030 where id = ${id('u-nb-kid')};
@@ -7683,7 +7762,7 @@ test("students' Now / Next counts the blocks the office set in their schedule, n
   assert.deepEqual(next[0], { class_name: 'Reading help', teacher: 'Mrs. Page', room: 'Library' });
   await as('u-p01');
   assert.ok(!(await rows(`select class_name from my_next_classes()`)).some((r) => r.class_name === 'Reading help'), "only the student's own");
-});
+}));
 
 test('clean start wipe: everything people made goes but one director; the school calendar, news and settings stay', async () => {
   await asSuper();

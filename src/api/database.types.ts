@@ -5603,6 +5603,12 @@ export type Database = {
       content_report_resolve: { Args: { p_id: string; p_remove: boolean; p_note?: string | null }; Returns: undefined }
       block_person: { Args: { p_person: string; p_on: boolean }; Returns: undefined }
       my_blocks: { Args: never; Returns: string[] }
+      mfa_reset_request: { Args: { p_note?: string }; Returns: string }
+      mfa_reset_mine: { Args: never; Returns: Json }
+      mfa_reset_cancel: { Args: never; Returns: undefined }
+      mfa_resets_list: { Args: { p_all?: boolean }; Returns: Json }
+      mfa_reset_do: { Args: { p_person: string; p_method: string; p_note?: string }; Returns: undefined }
+      mfa_reset_decline: { Args: { p_id: string; p_note?: string }; Returns: undefined }
       support_mode: { Args: { p_on: boolean }; Returns: string | null }
       daily_verse_delete: { Args: { p_day: string }; Returns: undefined }
       daily_verse_import: { Args: { p_rows: Json }; Returns: Json }
