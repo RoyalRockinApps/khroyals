@@ -46,7 +46,7 @@ test("step 7's whitelist comes from ROADMAP.md's Beta testers: everyone's kind, 
   assert.equal(betaTesters('### Beta testers\n| A B | a@example.com | — | — |\n')[0].role, 'parent');
   const by = (first: string) => people.find((p) => p.first === first)!;
   assert.deepEqual([by('Rachel').role, by('Rachel').tier], ['admin', 'director']);
-  assert.deepEqual([by('Brenton').role, by('Brenton').tier], ['staff', 'administrator']);
+  assert.deepEqual([by('Brenton').role, by('Brenton').tier], ['staff', 'it']);
   assert.deepEqual([by('Kelly').role, by('Kelly').tier], ['admin', null]);
   assert.deepEqual([by('Pat').role, by('Pat').support], ['parent', true]);
   // Ben is the director the wipe keeps (step 6), so his account isn't made from the list; his entry says what he

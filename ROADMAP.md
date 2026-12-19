@@ -71,11 +71,11 @@ whitelist is loaded on live at step 7 from Beta testers below.
 
 ### Rollout order
 
-1. **Rachel Ballard (Director) and Brenton Calvert (Administrator)** first, with their roles set on the whitelist. Ben is
-   still the director from the wipe, so someone can approve them; he steps down as soon as
+1. **Rachel Ballard (Director) and Brenton Calvert (IT)** first, with their roles set on the whitelist. Ben is
+   still the director from the wipe; he steps down as soon as
    Rachel is Director, becoming a parent with support mode like Pat (decided Dec 18, 2026).
    Pat joins as a parent the same day and tests the parent side.
-2. **The office manager** next, with the Office role set on the whitelist (who: still to name). Pat or Brenton walks them
+2. **The office manager** next, with the Office role set on the whitelist (who: still to name). Pat walks them
    through adding someone to the whitelist with their role, changing a role in People, and approving a parent's children.
 3. **Faculty and staff in small groups** (a staff meeting works): the office manager adds them to the whitelist as Teacher or
    Staff, and each signs in straight to that role. That's the training for the next step.
@@ -95,7 +95,7 @@ public, move this list out first.
 | Name | Email | Kind | Admin role or duty | Notes |
 |---|---|---|---|---|
 | Rachel Ballard | rballard@khroyals.com | Admin | Director (set) | The school's director (the database needs at least one). |
-| Brenton Calvert | bcalvert@khroyals.com | Staff | Administrator (set) | Lead IT. Administrator is everything but managing admins, deleting accounts, Tell Someone reports and College & Career, and it includes IT's bug reports and the Alert map. Also adds the Resend DNS records (step 1). |
+| Brenton Calvert | bcalvert@khroyals.com | Staff | IT (set) | Lead IT, so the IT role (decided Dec 18, 2026; Administrator before): every bug report and request sent from the app (status, priority, replies, workshops) and the Alert map with its Wi-Fi access points. Also adds the Resend DNS records (step 1). |
 | Ashlee Rodgers | arodgers@khroyals.com | Staff | — | |
 | Bianca Hughes | bhughes@khroyals.com | Staff | — | |
 | Cathy Jones | cjones@khroyals.com | Teacher | — | |
