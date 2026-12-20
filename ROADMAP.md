@@ -5,19 +5,23 @@
 **Hold the family rollout for both schools.** Move the onboarding records into restricted storage first.
 Keep the schools’ existing emergency and dismissal procedures in place. Pause bulk imports and paid ticket sales until the checks below pass.
 
-**December 19, 2026** · **6 critical** and **13 high** priorities · [All 36 review items and how to close them](#production-readiness-review) · [Roadmap phases](#phases)
+**December 19, 2026** · **6 critical** and **17 high** priorities · [All 48 review items and how to close them](#production-readiness-review) · [Roadmap phases](#phases)
 
-[The audit](#december-19-audit-evidence) reproduced **11 additional findings** offline and identified **4 database risks** that still need testing.
-The [standard build](https://github.com/RoyalRockinApps/khroyals/actions/runs/50534243586) passed all 538 tests. Separate offline checks passed 106 of 152 cases.
+**Latest tests** · [90 new cases](PRODUCTION_PLAN.md#additional-local-tests) · 68 passed · **22 failed in strict mode across [12 additional findings](#additional-unit-and-integration-findings)**.
+The [earlier audit](#december-19-audit-evidence) reproduced 11 issues and flagged 4 database risks for verification. The [standard build](https://github.com/RoyalRockinApps/khroyals/actions/runs/50534243586) passed all 538 tests.
 
 | Priority | Finding | Potential impact |
 |---|---|---|
 | 🔴 **Critical** | [Onboarding records are public](#onboarding-records) | Personal contact details and role assignments are visible outside the school. |
 | 🔴 **Critical** | [Failed reads](#alert-reads), [late replies](#alert-order) or [newer notices](#active-alerts) can hide an emergency | Staff can see “No active alerts” when the school’s alert status is unknown. |
 | 🔴 **Critical** | [A delayed update can reverse a pickup on screen](#pickup-order) or [leave the line stale after reconnecting](#pickup-status) | A confirmed pickup can appear to be waiting on a screen labeled “Live.” [Previous-day confirmations](#pickup-day) also need a database check. |
-| 🔴 **Critical** | [A shared phone can keep the previous account’s Folder](#shared-phones) | One family could see another family’s records. |
+| 🔴 **Critical** | A shared phone can retain [Folder records](#shared-phones), [message previews](#message-switch) or [local notices](#inbox-clear) | One family could see another family’s information after sign-out or an account change. |
 | 🔴 **Critical** | [On-duty substitutes can lose the option to respond](#substitute-response) | Opening details can leave a drill unanswered. Verify that [unresolved help stays visible across shift changes](#shift-help). |
 | 🔴 **Critical** | [A phone can report it is ready before registration succeeds](#push-registration) | A failed registration can also silence the local notification fallback. |
+| 🟠 **High** | [A late car pass can overwrite the next family’s pass](#car-pass-switch) | The wrong pass can remain on a shared car display. Server acceptance still needs verification. |
+| 🟠 **High** | [Delayed photo requests can restore cleared links](#media-signout) | A shared device may reuse a previous account’s image link. |
+| 🟠 **High** | [Partial photo uploads](#gallery-cleanup) and [failed file removals](#file-withdrawal) can leave files behind | Photos, medical notes and schoolwork may remain in storage after the app stops listing them. |
+| 🟠 **High** | [A lost confirmation can trigger file deletion](#file-acknowledgement) | A saved record can point to a missing note, assignment or photo. |
 | 🟠 **High** | [A failed refresh can dismiss the approval screen](#offline-approval) | A pending account can see the app shell. Database access was not demonstrated. |
 | 🟠 **High** | [Bulk onboarding can assign the wrong role](#import-roles) | People could receive incorrect permissions. |
 | 🟠 **High** | [Schedule imports can match the wrong student](#schedule-grades) | A grade of `1.0` can select a student with the same name in grade 10. |
@@ -31,6 +35,8 @@ The [standard build](https://github.com/RoyalRockinApps/khroyals/actions/runs/50
 | 🟠 **High** | [Checkout](#ticket-checkout) and [expiry](#ticket-expiry) can fail silently, and [returns can point to the wrong school](#ticket-returns) | Buyers can reach payment before the order is saved correctly or return to the wrong app. |
 | 🟠 **High** | [Verify simultaneous ticket scans](#ticket-admission) | Two entrances may both accept one ticket. This needs a database test. |
 | 🟠 **High** | [Verify late payments against capacity](#ticket-capacity) | A released seat may be sold twice. This needs a database test. |
+
+**Also check** · [Profile switching](#profile-request) · [Expired photos](#media-expiry) · [Simultaneous inbox updates](#inbox-writes) · [Cancelled pickup reminders](#late-reminder) · [Unread counts](#bell-switch)
 
 **Other release checks** · [Device storage](#device-storage) · [Computer sign-in](#computer-cancel) · [Account deletion](#deletion-uploads) · [Concurrent Home saves](#home-saves) · [Calendar punctuation](#calendar-text) and [daylight saving time](#calendar-time)
 
@@ -172,7 +178,7 @@ Step 7 records 19 at setup, so the current live list still needs confirmation. U
 test project while these items are open. Keep the school's existing dismissal and emergency procedures in
 place. These are findings and proposed release conditions. No live settings or accounts changed in this review.
 
-Items 1–20 match the [production plan](PRODUCTION_PLAN.md#production-readiness-review). Items 21–35 carry the audit IDs for alerts (A), pickup (P), tickets and prices (T) and calendars (C). Item 36 tracks the dependency review. [See the evidence and test limits](#december-19-audit-evidence).
+Items 1–20 match the [production plan](PRODUCTION_PLAN.md#production-readiness-review). Items 21–35 carry the audit IDs for alerts (A), pickup (P), tickets and prices (T) and calendars (C). Item 36 tracks the dependency review. Items 37–48 cover the [additional local tests](#additional-unit-and-integration-findings). [See the evidence and test limits](#december-19-audit-evidence).
 
 #### Before adding more people or real records
 
@@ -244,6 +250,25 @@ Items 1–20 match the [production plan](PRODUCTION_PLAN.md#production-readiness
 | **34. Confirm expiry only after saving it (T5)**<a name="ticket-expiry"></a> | — | Not started | The [ticket worker](supabase/functions/tickets/index.ts) returned HTTP 200 on an expiry event even when the database write failed. The provider could stop retrying. | Acknowledge after durable handling or return a retryable error. Verify a temporary failure, retry and duplicate event produce exactly one inventory adjustment. |
 | **35. Preserve Central time across clock changes (C1)**<a name="calendar-time"></a> | — | Not started | [Calendar export](src/calendar/addTo.ts) shifted 7:30 AM Central on March 8, 2026 one hour late and 6:30 AM on November 1 one hour early. Adjacent dates passed. | Use time-zone rules for the event’s local time. Export and reimport both events and adjacent dates, then verify the original wall-clock times. |
 | **36. Investigate dependency warnings**<a name="dependency-review"></a> | — | Not started | The [type-check](https://github.com/RoyalRockinApps/khroyals/actions/runs/50534243586/job/155927393740) and [web](https://github.com/RoyalRockinApps/khroyals/actions/runs/50534243586/job/155927393549) jobs repeated the same npm summary of **23 findings** (1 critical, 7 high, 15 moderate). The logs do not identify affected packages or establish runtime exposure. | Compare `npm audit` with `npm audit --omit=dev` for the pinned lockfile. Review build tooling separately. Record fixes or reviewed decisions for every critical and high advisory and retest both schools. |
+
+#### Additional unit and integration findings
+
+[Five new local suites](PRODUCTION_PLAN.md#additional-local-tests) ran 90 cases on [b1abd54](https://github.com/RoyalRockinApps/khroyals/commit/b1abd54343463f6b42fbc5ffbadf5357af8899dc). **68 passed** and **22 failed in strict mode**, covering 12 issues. The cases use synthetic records, in-memory services and simulated device callbacks. Recheck both schools with test accounts. No live access, delivery or file loss was demonstrated.
+
+| Item | Owner | Status | Finding and work needed | How to close it |
+|---|---|---|---|---|
+| **37. Clear conversation previews on account change**<a name="message-switch"></a> | — | Not started | [Messages](src/comms/messages.ts) published a previous account’s delayed preview after clearing the list. A successful reload replaced it. An offline reload left it visible to the subscriber. | Discard outstanding reads on identity changes. [R37a–b](agent-tests/shared-device.spec.cjs) must show no old preview at any point, including when the new lookup fails. |
+| **38. Keep car passes with the right account**<a name="car-pass-switch"></a> | — | Not started | [Car pass setup](src/carline/carPass.ts) installed a delayed result after sign-out and overwrote a newer family’s pass in a simulated Android Auto storage slot. Server acceptance was not tested. | Bind requests to the active account and invalidate them at sign-out. Retire obsolete passes. Recheck [R38a–b](agent-tests/shared-device.spec.cjs) and verify the display after a switch on a test device. |
+| **39. Separate pending profile reads**<a name="profile-request"></a> | — | Not started | [Session](src/api/session.ts) reused the first account’s unfinished profile lookup when a second family signed in. The second lookup never started and the new profile appeared unavailable. | Share requests only within one session. [R39](agent-tests/directory.spec.cjs) must load the second profile independently while rejecting the first result. |
+| **40. Prevent late photo cache writes**<a name="media-signout"></a> | — | Not started | [Avatar and board image requests](src/api/storage.ts) completed after sign-out and repopulated cleared caches. The simulated next account got the cached board link without a fresh lookup for the same path. | Isolate each account’s cache and ignore results from ended sessions. [R40a–b](agent-tests/directory.spec.cjs) must leave the old avatar absent and honor the new account’s empty result. |
+| **41. Stop returning expired photo links**<a name="media-expiry"></a> | — | Not started | After the full link lifetime, [photo renewal](src/api/storage.ts) still returned the expired value when the service was unavailable. | Discard expired links and show a placeholder until renewal succeeds. Test both the one-hour board and 24-hour avatar cases in [R41a–b](agent-tests/directory.spec.cjs). |
+| **42. Clean up partial gallery uploads**<a name="gallery-cleanup"></a> | — | Not started | A failed thumbnail upload left the full image in [gallery storage](src/api/gallery.ts) without an album record. It happened on both the first and second photo of a batch. | Track each completed upload separately. In [R42a–b](agent-tests/file-lifecycle.spec.cjs), remove all new unlinked objects and preserve earlier records. |
+| **43. Reconcile lost upload confirmations**<a name="file-acknowledgement"></a> | — | Not started | After the simulated service saved a record but its reply was lost, the [absence](src/api/absences.ts), [assignment](src/api/assignments.ts) and [gallery](src/api/gallery.ts) clients requested deletion of the files it referenced. | Check the saved record or retry with a stable operation ID before cleanup. [R43a–c](agent-tests/file-lifecycle.spec.cjs) must retain committed files and still clean up explicit rejections. |
+| **44. Detect incomplete file removal**<a name="file-withdrawal"></a> | — | Not started | Removing a [doctor’s note](src/api/absences.ts) or [assignment](src/api/assignments.ts) completed silently when storage returned a deletion error. The synthetic file remained after the record changed. | Check storage results and track pending cleanup separately from the record change. Verify retry and final removal in [R44a–b](agent-tests/file-lifecycle.spec.cjs) and isolated storage. |
+| **45. Preserve simultaneous inbox changes**<a name="inbox-writes"></a> | — | Not started | [The local inbox](src/comms/localInbox.ts) kept one of two notices scheduled together. Two simultaneous dismissals also restored a dismissed entry. | Serialize inbox updates per account. [R45a–b](agent-tests/arrival-notices.spec.cjs) must retain both additions and both removals. |
+| **46. Keep cleared notification history empty**<a name="inbox-clear"></a> | — | Not started | An in-flight [local notice](src/comms/localInbox.ts) restored an earlier entry after the clear operation used by [sign-out](src/comms/push.ts). | Cancel or discard earlier writes when the account changes or history is cleared. Recheck [R46](agent-tests/arrival-notices.spec.cjs), including a restart with another account. |
+| **47. Cancel outdated pickup reminders**<a name="late-reminder"></a> | — | Not started | A delayed early-arrival result scheduled an opening reminder after the parent left the zone or disabled [automatic check-in](src/carline/autoCheckIn.ts). This was a reminder only. | Invalidate pending arrivals on exit and opt-out. [R47a–b](agent-tests/arrival-notices.spec.cjs) must leave both the device schedule and the inbox empty. |
+| **48. Reset the bell on account changes**<a name="bell-switch"></a> | — | Not started | [The unread count](src/comms/unread.ts) kept the first account’s count when the next account’s refresh failed. A later successful read corrected it. | Clear the count when identity changes. Retain a cached count only for the same account. Verify an offline switch and recovery in [R48](agent-tests/shared-device.spec.cjs). |
 
 #### December 19 audit evidence
 

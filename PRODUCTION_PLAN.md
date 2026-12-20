@@ -2,10 +2,12 @@
 
 ## Release priorities
 
-**Hold the family rollout.** The December 19, 2026 review identified **4 critical** and **8 high** priorities.
+**Hold the family rollout.** Start with the [current release priorities and all 48 items](ROADMAP.md#release-priorities) for both schools.
 
-**Local agent tests** · 161 cases · 130 passed · **31 failed in strict mode across 15 findings**.
-[Run the tests](agent-tests/README.md) · [Review the results](#local-agent-test-results)
+**Latest local checks** · 90 new cases · 68 passed · **22 failed in strict mode across 12 findings**.
+[Run the tests](agent-tests/README.md) · [Results for items 37–48](#additional-local-tests) · [Earlier 161-case run](#local-agent-test-results)
+
+### Priorities from the first 20 items
 
 | Priority | Finding | Potential impact |
 |---|---|---|
@@ -24,7 +26,7 @@
 
 **Before enabling paid tickets**, fix [checkout persistence](#ticket-checkout) and [school-specific returns](#ticket-returns).
 
-[All 20 findings and verification steps](#production-readiness-review) · [Project roadmap](ROADMAP.md#phases)
+[Items 1–20 and verification steps](#production-readiness-review) · [Project roadmap](ROADMAP.md#phases)
 
 This is the release checklist for the shared school app. The first 14 numbers match the
 [original readiness review](ROADMAP.md#production-readiness-review). New findings start at 15.
@@ -76,11 +78,36 @@ Use only synthetic accounts and data in this repository.
 | **19. Return ticket buyers to their own school**<a name="ticket-returns"></a> | — | Not started | [Ticket returns](supabase/functions/tickets/index.ts) used KH Royals destinations for both app and web with [WCA settings](schools/wca/app.json). The KH Royals control passed. | Use trusted per-school deployment configuration for the web base and native scheme. Verify paid and cancelled returns for both schools and preserve the order reference. Recheck R19. |
 | **20. Preserve punctuation in calendar exports** | — | Not started | [Calendar text](supabase/functions/calendar-feed/ics.ts) escaped commas and newlines but left a semicolon unescaped. The existing [calendar test](tests/calendar-feed.test.ts) expects the same literal character. | Escape text consistently and assert the emitted backslash in R20. Round-trip a multiline event with punctuation and non-ASCII text through a calendar reader. |
 
+## Additional local tests
+
+**December 19, 2026** · [Source revision](https://github.com/RoyalRockinApps/khroyals/commit/b1abd54343463f6b42fbc5ffbadf5357af8899dc) · [Roadmap items 37–48](ROADMAP.md#additional-unit-and-integration-findings)
+
+Run the five new suites from the repository root after `npm ci` with Node 22. They stay outside Actions.
+
+```sh
+node agent-tests/run.cjs --strict arrival-notices directory file-lifecycle role-boundaries shared-device
+```
+
+| New suite | Passed | Failed in strict mode | What the tests checked |
+|---|---:|---:|---|
+| [Shared device](agent-tests/shared-device.spec.cjs) | 12 | 5 | [R37](ROADMAP.md#message-switch), [R38](ROADMAP.md#car-pass-switch) and [R48](ROADMAP.md#bell-switch) cover message previews, the car display and the bell across a sign-out or account change. |
+| [Directory](agent-tests/directory.spec.cjs) | 7 | 5 | [R39](ROADMAP.md#profile-request), [R40](ROADMAP.md#media-signout) and [R41](ROADMAP.md#media-expiry) cover profile reads, delayed image requests and expiration. |
+| [File lifecycle](agent-tests/file-lifecycle.spec.cjs) | 20 | 7 | [R42](ROADMAP.md#gallery-cleanup), [R43](ROADMAP.md#file-acknowledgement) and [R44](ROADMAP.md#file-withdrawal) distinguish rejected writes, lost confirmations and failed cleanup. |
+| [Arrival notices](agent-tests/arrival-notices.spec.cjs) | 14 | 5 | [R45](ROADMAP.md#inbox-writes), [R46](ROADMAP.md#inbox-clear) and [R47](ROADMAP.md#late-reminder) cover concurrent inbox changes, clearing history and delayed reminders. |
+| [Role boundaries](agent-tests/role-boundaries.spec.cjs) | 15 | 0 | App checks passed for approval, staff duty, team chat, volunteer roles, verification prompts, quiet hours and urgent notices. |
+| **Total** | **68** | **22** | **90 cases across five suites.** |
+
+The 22 strict failures matched the same 22 recorded outcomes in the default run. A changed result outside the expected or recorded outcome fails either mode. When a fix passes, retire its recorded outcome and keep the test.
+
+With seven existing suites (accounts, chat, delivery, edge, imports, pickup and school-day), **159 of 202 cases passed** and **43 failed in strict mode**. Both runs reproduced the same failures. The combined count includes the 90 cases above. The earlier audit and 161-case review overlap with this selection and are counted separately.
+
+The offline runs used Node 24 and a local Babel adapter because the standard TypeScript and React packages were unavailable. They ran app logic with synthetic accounts, mock storage, simulated hook subscriptions and controlled request timing. They did not run the React renderer or PGlite suites. Verify the fixes on Node 22 and repeat affected flows with test accounts on both school builds. These results do not establish live data exposure, valid car access after sign-out or actual file loss.
+
 ## Local agent test results
 
 **December 19, 2026** · [Application revision](https://github.com/RoyalRockinApps/khroyals/commit/e79145ec398532d5a01e446dfc4eaa5ead526b6a) · Node 22 · [Agent instructions](agent-tests/README.md)
 
-Run `node agent-tests/run.cjs` locally. All **161 cases** ran. **130 passed**, **31 reproduced known behavior** and **none were skipped**.
+The earlier local run included **161 cases**. **130 passed**, **31 reproduced known behavior** and **none were skipped**.
 Running `node agent-tests/run.cjs --strict` produced the same 31 as failing assertions. The default run marks exact reproductions as TODO and fails on any unexpected difference.
 Multiple scenarios and both schools can contribute to one numbered finding. These checks stay outside GitHub Actions.
 

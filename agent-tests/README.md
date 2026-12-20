@@ -8,6 +8,7 @@ node agent-tests/run.cjs
 node agent-tests/run.cjs --strict
 node agent-tests/run.cjs screens pickup
 node agent-tests/run.cjs --strict database
+node agent-tests/run.cjs --strict arrival-notices directory file-lifecycle role-boundaries shared-device
 node agent-tests/run.cjs --help
 ```
 
@@ -17,7 +18,7 @@ The spec reporter can put a check mark beside these cases. A new failure, except
 unexpected result fails the run. Strict mode compares every case to the desired behavior
 and exits nonzero for any remaining defect. Nothing is skipped to get a clean exit.
 
-Each `R` number links a test to a numbered [release finding](../PRODUCTION_PLAN.md#production-readiness-review).
+The `R` numbers match the [roadmap](../ROADMAP.md#production-readiness-review). The [test results](../PRODUCTION_PLAN.md#additional-local-tests) map the latest suites to items 37–48.
 Letters distinguish scenarios. A scenario can run once for each school. A case that now passes
 reports that its baseline should be retired.
 
@@ -25,6 +26,11 @@ reports that its baseline should be retired.
 
 | Suite | What runs |
 |---|---|
+| [arrival-notices](arrival-notices.spec.cjs) | Location consent, reminder timing, leaving the zone, opt-out, concurrent inbox updates and cleanup |
+| [directory](directory.spec.cjs) | Profile changes, paging, account ownership, image cache invalidation and renewal |
+| [file-lifecycle](file-lifecycle.spec.cjs) | Absence notes, assignments and gallery uploads, lost confirmations, withdrawals and cleanup |
+| [role-boundaries](role-boundaries.spec.cjs) | Pending accounts, staff duties, volunteering, team chat, authenticator prompts and quiet hours |
+| [shared-device](shared-device.spec.cjs) | Conversation previews, notification counts and Android Auto pass changes during account switches |
 | [accounts](accounts.spec.cjs) | Home cache ownership, auth events, writes in flight, sign-out, MFA prompts, retries |
 | [screens](screens.spec.cjs) | React approval gate, device choice, active alerts, responses and all-clear |
 | [pickup](pickup.spec.cjs) | Family links, directory timing, arrival estimates, board ordering, reconnect and cleanup |
@@ -34,6 +40,10 @@ reports that its baseline should be retired.
 | [edge](edge.spec.cjs) | Student login and records, newsletters, calendar feeds, ticket checkout and redirects, push worker |
 | [chat](chat.spec.cjs) | File paths, partial upload cleanup, failed sends and signed URL mapping |
 | [school-day](school-day.spec.cjs) | Central time, dates, lunch visits, sibling forms, assignment archives, hall passes and study progress |
+
+For a race condition, use `deferred()` to pause one operation and finish the other first.
+Check intermediate updates as well as the final screen state. For uploads, test a rejected write
+and a lost reply after a successful write separately. Keep both the record and file state in the fixture.
 
 ## Add a check
 
