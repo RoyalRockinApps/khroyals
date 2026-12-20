@@ -10,13 +10,13 @@ concurrency:
   group: android-apk-${{ github.ref }}
   cancel-in-progress: true
 
-# Builds an APK for every school's app in the repo (schools/index.js → SCHOOLS). The Actions
-# page keeps only the last fully successful build's APKs: one per school plus all-android-apks
-# with all of them; a run where any school fails publishes nothing and the previous set stays.
-# Deleting artifacts needs to write Actions artifacts.
+# The Android package and its demo web smoke test target Kingdom Heights only.
+# Keep the school registry separate so the shared tests can check isolation.
+env:
+  SCHOOL: khroyals
+
 permissions:
   contents: read
-  actions: write
 
 jobs:
   test:
@@ -32,7 +32,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
-  # Opens every screen of each school's web app in a browser, on demo data (scripts/web_smoke.mjs).
+  # Opens every screen of the KH Royals web app in a browser, on demo data (scripts/web_smoke.mjs).
   screens:
     name: Every screen opens
     runs-on: ubuntu-latest
@@ -47,29 +47,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:web
 
-  # Every school in the repo, so a new school is built without touching this file.
-  schools:
-    name: List the schools
-    runs-on: ubuntu-latest
-    outputs:
-      list: ${{ steps.list.outputs.list }}
-    steps:
-      - uses: actions/checkout@v5
-      - id: list
-        run: echo "list=$(node -p "JSON.stringify(require('./schools').SCHOOLS)")" >> "$GITHUB_OUTPUT"
-
-  # One APK per school, each its own app with its own data.
   build-apk:
-    name: Build APK (${{ matrix.school }})
-    needs: [test, screens, schools]
+    name: Build APK (khroyals)
+    needs: [test, screens]
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        school: ${{ fromJSON(needs.schools.outputs.list) }}
     env:
-      SCHOOL: ${{ matrix.school }}
       APP_BUILD_NUMBER: ${{ github.run_number }}   # the app's version is 1.<this> (app.config.js)
     steps:
       - uses: actions/checkout@v5
@@ -116,51 +99,37 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk \
              "out/${SCHOOL}-1.${APP_BUILD_NUMBER}-${GITHUB_SHA::7}.apk"
 
-      # Handed to the publish job below; pull request builds just prove it compiles.
-      - name: Upload APK
+      # Pull requests verify compilation without publishing a download.
+      - name: Upload KH Royals APK
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.school }}-android-apk
+          name: khroyals-android-apk
           path: out/*.apk
+          if-no-files-found: error
           retention-days: 90
 
-  # Once every school's APK built: one artifact with all of them, then every APK artifact from
-  # earlier runs goes. If any school failed, this run's partial APKs go instead, so the Actions
-  # page always holds exactly one complete, successful set.
-  publish:
-    name: Publish the APKs
+  # Only a successful main build can retire older downloads. The old WCA
+  # and combined artifacts age out on the first successful KH-only run.
+  cleanup:
+    name: Keep the latest KH Royals APK
     needs: build-apk
-    if: always() && github.event_name != 'pull_request' && needs.build-apk.result != 'skipped'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
     steps:
-      - name: Collect every school's APK
-        if: needs.build-apk.result == 'success'
-        uses: actions/download-artifact@v4
-        with:
-          pattern: '*-android-apk'
-          path: apks
-          merge-multiple: true
-
-      - name: Upload all the APKs together
-        if: needs.build-apk.result == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: all-android-apks
-          path: apks/*.apk
-          retention-days: 90
-
-      - name: Keep only the last successful build's APKs
-        uses: actions/github-script@v7
-        env:
-          SUCCESS: ${{ needs.build-apk.result == 'success' }}
+      - uses: actions/github-script@v7
         with:
           script: |
             const { owner, repo } = context.repo;
-            const ok = process.env.SUCCESS === 'true';
-            const apks = (await github.paginate(github.rest.actions.listArtifactsForRepo, { owner, repo, per_page: 100 }))
-              .filter((a) => a.name.endsWith('android-apk') || a.name === 'all-android-apks');
-            // Success: drop every earlier run's. Failure: drop this run's, keeping the last good set.
-            const drop = apks.filter((a) => (a.workflow_run?.id === context.runId) !== ok);
-            for (const a of drop) await github.rest.actions.deleteArtifact({ owner, repo, artifact_id: a.id });
-            core.info(`${ok ? 'Published this build' : 'A school failed to build; kept the last successful build'}; deleted ${drop.length} APK artifact${drop.length === 1 ? '' : 's'}.`);
+            const names = new Set(['khroyals-android-apk', 'wca-android-apk', 'all-android-apks']);
+            const artifacts = await github.paginate(github.rest.actions.listArtifactsForRepo, {
+              owner, repo, per_page: 100,
+            });
+            const older = artifacts.filter(a => names.has(a.name)
+              && a.workflow_run?.head_branch === 'main' && a.workflow_run.id < context.runId);
+            for (const a of older) {
+              await github.rest.actions.deleteArtifact({ owner, repo, artifact_id: a.id });
+            }
+            core.info(`Removed ${older.length} older Android downloads.`);

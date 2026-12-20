@@ -7,11 +7,11 @@ Westminster's, otherwise it's Kingdom Heights'. For the project overview see
 
 | What | Where |
 |---|---|
-| Web app (site + Royals Connect + admin portal) | https://royalrockinapps.github.io/khroyals/ (WCA: https://royalrockinapps.github.io/khroyals/wca/) |
-| Android APK | GitHub → **Actions → Android APK** → the run with artifacts (only the last build where every school's app built keeps them) → **Artifacts**: **all-android-apks** (every school's), or one school's: **khroyals-android-apk**, **wca-android-apk**. |
+| Web app (site + Royals Connect + admin portal) | Run locally with `npx expo start --web`. Confirm hosting and sign-in redirects before distributing web links. |
+| Android APK | In GitHub, open **Actions → Android APK**, select the latest successful main run and download **khroyals-android-apk** under **Artifacts**. |
 | iPhone (TestFlight) | App Store Connect → **KH Royals → TestFlight**; uploads come from a Mac with `scripts/testflight.sh` (§9) |
 | Backend | Kingdom Heights: Supabase project `twmeenkvoedoryhterpf`; WCA: `nnbhslmvgabygvhugqfm`, in a separate account (dashboard: supabase.com/dashboard) |
-| Branch | Everything goes to `main`; every push builds the APK and redeploys the web app |
+| Branch | Push to `main` for KH Royals web smoke checks and an Android test APK. Web hosting is separate. |
 
 ---
 
@@ -118,7 +118,7 @@ npx expo export --platform web --output-dir dist   # production build (served un
 1. Make the change, then `npm run typecheck && npm test`.
 2. Commit and push to **`main`**.
 3. GitHub Actions runs:
-   - **Android APK** — typecheck + tests, then a release APK (≈25 min) → artifact.
+   - **Android APK** runs the shared checks, then builds a KH Royals test APK after `SCHOOL=khroyals npm run test:web` passes. WCA is available locally with `SCHOOL=wca`.
 4. If a run fails at `npm ci` with `ECONNRESET`, it's a network blip on the
    runner: use **Re-run failed jobs**. Anything else is a real failure — read the log.
 

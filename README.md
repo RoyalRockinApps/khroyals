@@ -47,11 +47,12 @@ supabase/schools/<id>/  database changes for that school only (its names and set
   Google developer accounts: Apple rejects template apps a developer sends in for its clients (App
   Review guideline 4.2.6), and its other way, one app with a school picker, would give every school
   the same name and icon. Planned for up to 20–30 schools ([ROADMAP](ROADMAP.md) → Move from Supabase to AWS).
-- **CI builds both:** an APK per school, both web apps (WCA under `/khroyals/wca/`), and the
-  database deploy for each school's project.
-- **Adding a school:** copy `schools/wca` and `supabase/schools/wca`, change the values, add
-  its id to `SCHOOLS` and to the three workflows' matrices, and give its Supabase project's
-  token a repository secret.
+- **Automated builds** run the demo web checks and build the Android APK for KH Royals only.
+  The shared type checks and isolation tests still cover both schools. WCA remains available for
+  local development. The separate Supabase workflow continues to manage each school's backend.
+- **Adding a school** starts with copying `schools/wca` and `supabase/schools/wca` and updating
+  the school's settings. Register its ID in `SCHOOLS` and configure its backend separately.
+  Registering a school does not add it to the Android release workflow.
 
 > **Building it or putting it on a phone?** See [DEVELOPING.md](DEVELOPING.md).
 > AI coding agents: read [AGENTS.md](AGENTS.md).
@@ -920,11 +921,10 @@ deliberately not linked from the app. Host it with the web app. Update it when f
 
 ## Download the Android APK
 
-Every push to `main` (and every pull request) runs **Actions → Android APK**:
-type-check, tests, then a release build. Open the finished run and download
-**khroyals-android-apk** under *Artifacts*. Unzip it and install the `.apk`
-on an Android phone (allow "Install unknown apps" for your browser or Files app).
-You can also start a build by hand with **Run workflow**.
+**Actions → Android APK** checks types, runs tests, opens the KH Royals demo screens and
+builds the KH Royals APK. Pull requests verify the build. Successful pushes to `main` and
+manual runs publish **khroyals-android-apk** under *Artifacts*. A failed build leaves the
+last successful download in place. Unzip it and install the `.apk` on an Android test phone.
 
 The APK is signed with the default development key, which is fine for testing.
 Before publishing to Google Play, create an upload keystore and store it as a
