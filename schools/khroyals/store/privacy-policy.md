@@ -13,7 +13,7 @@ December 2026; update it when a feature changes what's kept.
 Effective date: [date]
 
 Kingdom Heights Preparatory School, a ministry of The Rock Family Worship Center ("the school," "we," "us"), makes the
-KH Royals app for its families, students, teachers and staff. NET Incorporated ("NET") builds and runs the app for the
+KH Royals app for its families, students, teachers and staff. Never Ending Technology, Inc. ("NET") builds and runs the app for the
 school and publishes it in the app stores; NET handles the app's information only for the school and as this policy
 says. This policy explains what the app keeps, why, who can
 see it and how to delete it. The school's website has its own [privacy policy](https://www.khroyals.com/privacy-policy).
