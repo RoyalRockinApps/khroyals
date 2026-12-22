@@ -1,7 +1,7 @@
 /** admin: internal API implementation. Screens import the connect facade. */
 import type { SchoolRole } from '../comms/types';
-import { run, sb, rpc } from './client';
-import type { AdminPerson, AdminRole, FamilyLink, ParentRelation, PeopleFilter, PermissionInfo } from './types';
+import { live, run, sb, rpc } from './client';
+import type { AdminPerson, AdminPersonDetail, AdminRole, FamilyLink, ParentRelation, PeopleFilter, PermissionInfo } from './types';
 import { toPerson } from './mappers';
 
 export async function adminUpdateProfile(userId: string, role: SchoolRole | null, grade?: number | null) {
@@ -74,10 +74,6 @@ export async function adminSetAccess(userId: string, roleId: string | null, perm
 }
 
 /** Add or remove a director (there must always be at least one). */
-/** people.delete: permanently delete someone's account, with their posts and comments. */
-export async function adminDeleteUser(userId: string) {
-  await rpc('admin_delete_user', { p_user: userId });
-}
 
 export async function adminSetDirector(userId: string, director: boolean) {
   await rpc('admin_set_director', { p_user: userId, p_director: director });
@@ -85,4 +81,10 @@ export async function adminSetDirector(userId: string, director: boolean) {
 
 export async function transferDirector(userId: string) {
   await rpc('transfer_director', { p_user: userId });
+}
+
+/** Everything the People & access page shows about one person (people.view); null when there's no such person. */
+export async function adminPerson(id: string): Promise<AdminPersonDetail | null> {
+  if (!live) return null;
+  return (await rpc('admin_person', { p_id: id })) as unknown as AdminPersonDetail | null;
 }

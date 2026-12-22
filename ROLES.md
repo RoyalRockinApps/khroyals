@@ -36,12 +36,12 @@ role changes.
 ## Admin roles
 
 Each is a set of the permissions below. Directors can make new roles or give one permission to one person (Admin
-portal → Admins & roles).
+portal → People & access: a person's page for their role, the Admin roles tab for the roles). Admin roles go on
+Teacher, Staff, Admin and Parent accounts, never students, Family accounts or substitutes.
 
 | Permission | What it allows | Director | Administrator | Office | IT | College counselor |
 | --- | --- | :-: | :-: | :-: | :-: | :-: |
 | `admins.manage` | Give and take admin roles; make and change roles | ✓ | | | | |
-| `people.delete` | Delete accounts | ✓ | | | | |
 | `people.view` | See everyone's details, emails included | ✓ | ✓ | ✓ | | |
 | `people.approve` | The whitelist (each person with their role), and, with it off, approving, declining or changing the role people pick | ✓ | ✓ | ✓ | | |
 | `people.roles` | Change someone's kind of account (parent → teacher) | ✓ | ✓ | | | |

@@ -3914,7 +3914,6 @@ export type Database = {
       admin_delete_role: { Args: { p_id: string }; Returns: undefined }
       admin_delete_roster: { Args: { p_roster: string }; Returns: undefined }
       admin_delete_student: { Args: { p_student: string }; Returns: undefined }
-      admin_delete_user: { Args: { p_user: string }; Returns: undefined }
       admin_family_requests: { Args: never; Returns: Json }
       admin_link_guardian: {
         Args: {
@@ -5606,6 +5605,7 @@ export type Database = {
       mfa_reset_request: { Args: { p_note?: string }; Returns: string }
       mfa_reset_mine: { Args: never; Returns: Json }
       mfa_reset_cancel: { Args: never; Returns: undefined }
+      admin_person: { Args: { p_id: string }; Returns: Json }
       mfa_resets_list: { Args: { p_all?: boolean }; Returns: Json }
       mfa_reset_do: { Args: { p_person: string; p_method: string; p_note?: string }; Returns: undefined }
       mfa_reset_decline: { Args: { p_id: string; p_note?: string }; Returns: undefined }

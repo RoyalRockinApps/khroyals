@@ -163,9 +163,9 @@ after the shared migrations to that school's project only.
    The smoke test posts a few rows marked `[smoke test]`; delete them afterwards.
 
 **Admins:** `patguettler@gmail.com` is a director. Directors manage everything in
-Admin portal → **Admins & roles**: add/remove directors (several allowed, never
-zero — add the replacement before stepping down), create roles with chosen
-permissions, and assign roles or single permissions to staff. For a fresh project
+Admin portal → **People & access**: tap a person to add/remove a director (several allowed, never
+zero — add the replacement before stepping down) or give them a role or single permissions
+(staff and parents); the Admin roles tab creates roles with chosen permissions. For a fresh project
 (or if every director left), run `node scripts/supabase_setup.mjs --director=email`
 after that person has logged in once. Demo accounts never get admin powers.
 

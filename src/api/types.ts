@@ -353,6 +353,18 @@ export type PermissionInfo = { key: string; label: string; description: string }
 
 export type AdminPerson = Person & { adminTier: string | null; granted: string[] };
 
+/** One person on the People & access page (admin_person). */
+export type AdminPersonDetail = {
+  id: string; firstName: string; lastName: string; schoolRole: SchoolRole | null; grade: number | null; email: string | null;
+  managed: boolean; avatarPath: string | null; createdAt: string; adminTier: string | null; granted: string[];
+  carlineDuty: boolean; volunteerLead: boolean; nurse: boolean; extendedCare: boolean;
+  coaches: { id: string; name: string }[];
+  /** For adults: the children they're a parent of, or (pickupOnly) may pick up. */
+  children: { id: string; name: string; grade: number | null; relation: ParentRelation | null; pickupOnly: boolean }[];
+  /** For students: their parents and family pickup people. */
+  parents: { id: string; name: string; relation: ParentRelation | null; pickupOnly: boolean }[];
+};
+
 export type AdminRole = { id: string; name: string; description: string; permissions: string[]; isSystem: boolean };
 
 export type PeopleFilter = 'all' | 'pending' | 'staff' | 'parents' | 'family' | 'students' | 'admins';

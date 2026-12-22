@@ -305,7 +305,7 @@ test('admin tiers: director grants tiers and permissions; others cannot', async 
 
   await as('u-admin', true);
   await one(`select admin_set_access(${id('u-libr')}, 'office')`);
-  await rejects(`select admin_set_access(${id('u-s01')}, 'office')`, /staff accounts/);
+  await rejects(`select admin_set_access(${id('u-s01')}, 'office')`, /never students/);
   await rejects(`select admin_set_access(${id('u-eng')}, 'director')`, /Make director/);
   await rejects(`select admin_set_access(${id('u-eng')}, null, array['admins.manage'])`, /can't be granted/);
   await one(`select admin_set_access(${id('u-eng')}, null, array['calendar.school'])`);  // a teacher runs the school calendar
@@ -2872,51 +2872,40 @@ test("my_access: isDirector is always true or false, and every reply passes the 
   }
 });
 
-test('deleting accounts: only people.delete holders; never yourself, a director or (without admins.manage) an admin', async () => {
+test('deleting accounts: nobody deletes someone else\'s account from the app', async () => {
   await asSuper();
-  await db.exec(`insert into posts (group_id, author_id, kind, body) values (${id('g-announce')}, ${id('u-p06')}, 'message', 'Signed post');
-    with p as (insert into posts (group_id, author_id, kind, body) values (${id('g-counsel')}, null, 'question', 'Anonymous question') returning id)
-    insert into app.anonymous_authors (post_id, author_id) select id, ${id('u-p06')} from p;
-    insert into comments (post_id, author_id, body) select id, ${id('u-p06')}, 'A reply' from posts where author_id = ${id('u-admin')} limit 1;`);
-  assert.ok((await one(`select 'people.delete' = any (app.tier_permissions('director')) as ok`)).ok);
-  assert.ok((await rows(`select 1 from permission_catalog() where key = 'people.delete'`)).length === 1);
-
-  // Administrators and everyone else can't, and directors need their authenticator.
-  await as('u-ap', true);
-  await rejects(`select admin_delete_user(${id('u-p06')})`, /permission/);
-  await as('u-admin');
-  await rejects(`select admin_delete_user(${id('u-p06')})`, /MFA_REQUIRED/);
-  await as('u-p01');
-  await rejects(`select admin_delete_user(${id('u-p06')})`, /permission/);
-  await rejects(`delete from profiles where id = ${id('u-p06')}`, /permission denied/);
-
-  // Guards: not yourself, not a director, not a child (they're removed as students).
+  assert.ok(!(await one(`select 'people.delete' = any (app.tier_permissions('director')) as ok`)).ok, 'not a director power');
+  assert.equal((await rows(`select 1 from permission_catalog() where key = 'people.delete'`)).length, 0, 'not in the list');
+  assert.equal((await rows(`select 1 from admin_roles where 'people.delete' = any (permissions)`)).length, 0);
+  // Directors, in an authenticator-verified session, can't either: the function isn't theirs to call.
   await as('u-admin', true);
-  await rejects(`select admin_delete_user(${id('u-admin')})`, /your own account/);
+  await rejects(`select admin_delete_user(${id('u-p06')})`, /permission denied/);
+  await rejects(`select admin_set_access(${id('u-p01')}, null, array['people.delete'])`, /can't be granted/);
   await asSuper();
-  await db.exec(`update profiles set admin_tier = 'director' where id = ${id('u-ap')}`);
+  assert.equal((await rows(`select 1 from profiles where id = ${id('u-p06')}`)).length, 1, 'still there');
+});
+
+test('people & access: a parent holds an admin role (IT), keeps it as a parent, and admin_person shows one person', async () => {
   await as('u-admin', true);
-  await rejects(`select admin_delete_user(${id('u-ap')})`, /director role first/);
-  const child = (await one(`select admin_create_student('Delete', 'Testchild', 1, '2019-05-05') as id`)).id;
-  await rejects(`select admin_delete_user('${child}')`, /Students list/);
-
-  // Given to someone else, people.delete works on regular accounts but not on admins.
-  await asSuper();
-  await db.exec(`update profiles set admin_tier = 'administrator' where id = ${id('u-ap')};
-                 update profiles set permissions = array['people.delete'] where id = ${id('u-libr')}`);
-  await as('u-libr', true);
-  await rejects(`select admin_delete_user(${id('u-ap')})`, /delete an admin/);
-  await one(`select admin_delete_user(${id('u-p06')})`);
-
-  await asSuper();
-  assert.equal((await rows(`select 1 from profiles where id = ${id('u-p06')}`)).length, 0, 'profile gone');
-  assert.equal((await rows(`select 1 from auth.users where id = ${id('u-p06')}`)).length, 0, 'login gone');
-  assert.equal((await rows(`select 1 from posts where body in ('Signed post', 'Anonymous question')`)).length, 0, 'posts gone');
-  assert.equal((await rows(`select 1 from comments where body = 'A reply'`)).length, 0, 'comments gone');
-  const logged = await one(`select actor_id = ${id('u-libr')} as by_libr, detail from audit_log where action = 'user.deleted'`);
-  assert.ok(logged.by_libr);
-  assert.match(logged.detail.name, /\S/);
-  await db.exec(`update profiles set permissions = '{}' where id = ${id('u-libr')}`);
+  await one(`select admin_set_access(${id('u-p01')}, 'it', '{}')`);
+  await as('u-p01', true);
+  assert.ok((await one(`select 'feedback.triage' = any (app.permissions()) as ok`)).ok, 'IT powers as a parent');
+  await as('u-admin', true);
+  await one(`select admin_update_profile(${id('u-p01')}, 'parent', null)`);
+  assert.equal((await one(`select admin_tier from profiles where id = ${id('u-p01')}`)).admin_tier, 'it', 'kept');
+  const p = (await one(`select admin_person(${id('u-p01')}) as p`)).p;
+  assert.equal(p.adminTier, 'it');
+  assert.ok(Array.isArray(p.children) && Array.isArray(p.coaches) && Array.isArray(p.parents));
+  // Never students or Family accounts; the whitelist allows a parent with an admin role too.
+  const kid = (await one(`select student_id from guardians limit 1`)).student_id;
+  await rejects(`select admin_set_access('${kid}', 'it', '{}')`, /never students/);
+  await one(`select allowed_email_save('it.parent@example.com', 'It', 'Parent', 'parent', 'it')`);
+  await rejects(`select allowed_email_save('fam@example.com', 'F', 'A', 'family', 'it')`, /Only faculty, staff and parents/);
+  await as('u-p02', true);
+  await rejects(`select admin_person(${id('u-p01')})`, /permission/);
+  await as('u-admin', true);
+  await one(`select admin_set_access(${id('u-p01')}, null, '{}')`);
+  await one(`select allowed_email_remove('it.parent@example.com')`);
 });
 
 test('critical alerts: the roll call leaves out staff without a login', async () => {
@@ -3330,7 +3319,7 @@ test('substitutes: closed by default; the class teacher or the office schedules 
   // The office makes them a Substitute (Change roles); they never hold admin powers and leave every group.
   await as('u-admin', true);
   await one(`select admin_update_profile('${sub}', 'substitute')`);
-  await rejects(`select admin_set_access('${sub}', null, array['push.send'])`, /Substitutes can't have admin powers/);
+  await rejects(`select admin_set_access('${sub}', null, array['push.send'])`, /substitutes/);
   assert.ok((await rows(`select 1 from permission_catalog() where key = 'subs.manage'`)).length === 1);
   for (const role of ['director', 'administrator', 'office']) {
     assert.ok((await one(`select permissions from admin_roles where id = '${role}'`)).permissions.includes('subs.manage'), role);
@@ -6656,8 +6645,10 @@ test('student schedules: the office loads where each student should be, when and
   assert.deepEqual([w.now.title, w.next.title, w.next.with, w.next.withId], ['English 10 – Period 3', 'Reading help', 'Jessica Allen', sci]);
   w = await at('11:45');
   assert.deepEqual([w.now.title, w.next], ['Lunch', null]);
-  assert.deepEqual(await one(`select app.student_where('${ava}', '2026-12-22 09:30 America/Chicago') as w`), { w: { now: null, next: null } }, 'Christmas Break');
-  await db.exec(`delete from student_schedule_blocks; delete from section_meetings`);
+  // A No School day of its own: an earlier test turns a break that covers the day the tests run into a school day.
+  const off = (await one(`insert into events (title, starts_on, category) values ('Test break', '2031-03-11', 'No School') returning id`)).id;
+  assert.deepEqual(await one(`select app.student_where('${ava}', '2031-03-11 09:30 America/Chicago') as w`), { w: { now: null, next: null } }, 'No School');
+  await db.exec(`delete from events where id = '${off}'; delete from student_schedule_blocks; delete from section_meetings`);
 });
 
 test('hall pass: a teacher sends a student checked in to their class to someone else, who confirms they arrived; both are told', async () => {
@@ -7505,7 +7496,7 @@ test('clean start: only listed emails make accounts, people pick a role the offi
   await rejects(`select allowed_email_save('boss@example.com', 'Bo', 'Ss', 'admin', 'director')`, /permission/);
   await rejects(`select allowed_email_save('not an email')`, /isn't an email/);
   await as('u-cs-dir', true); await db.exec(`select allowed_email_save('boss@example.com', 'Bo', 'Ss', 'admin', 'director')`);
-  await rejects(`select allowed_email_save('tier@example.com', '', '', null, 'office')`, /Only faculty and staff/);
+  await rejects(`select allowed_email_save('tier@example.com', '', '', 'family', 'office')`, /Only faculty, staff and parents/);
   await as('u-cs-off', true); await rejects(`select allowed_email_remove('boss@example.com')`, /permission/);
   assert.equal(await one(`select allowed_emails_import('[{"email":"t1@example.com","role":"teacher"},{"email":"t2@example.com"}]'::jsonb) as n`).then((r) => r.n), 2);
   await rejects(`select allowed_emails_import('[{"email":"t3@example.com","role":"parent"},{"email":"bad","role":"parent"}]'::jsonb)`, /isn't an email/);

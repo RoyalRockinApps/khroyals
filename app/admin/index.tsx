@@ -129,7 +129,6 @@ function Dashboard({ access }: { access: Access }) {
     if (key === 'people' && p?.all != null) return count(Math.max(0, p.all - (p.pending ?? 0)), 'account');
     if (key === 'students' && p?.students != null) return count(p.students, 'student');
     if (key === 'classes' && d?.classes) return count(d.classes.length, 'class', 'classes');
-    if (key === 'admins' && p?.admins != null) return `${p.admins.toLocaleString()} with admin access`;
     if (key === 'usage' && d?.week != null) return `${count(d.week, 'person', 'people')} this week`;
     return undefined;
   };

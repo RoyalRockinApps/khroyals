@@ -119,10 +119,10 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   tester's own place in one stays. Sample files are in `scripts/sample-files` (`SAMPLE_FILES`). `--remove` takes it all
   out before launch. Never sample Tell Someone reports or critical alerts, and leave real counts (A/B tests, App usage)
   and the school's settings alone. A new feature adds its samples here.
-- **Deleting accounts** (`admin_delete_user`) needs `people.delete` (directors by default; they can
-  give it to a role or person). It refuses yourself, directors and children (remove them as students),
-  and admins unless the caller also has `admins.manage`. It deletes their posts (anonymous ones too) and
-  comments so nothing is left looking anonymous, and logs `user.deleted` with their name and email.
+- **Nobody deletes someone else's account in the app** (Pat, Dec 21, 2026; migration `…_people_and_access.sql`):
+  `people.delete` is gone from the permission list, every role and person, and `admin_delete_user` isn't granted to
+  `authenticated` any more (it stays for the database owner). To pause someone, revoke their access in People: their data
+  stays and giving it back restores it. Don't add another way to delete others' accounts.
   **Deleting your own account** (Apple requires it): My profile → Delete my account, also on the Waiting for approval
   screen (`src/comms/DeleteAccount.tsx`, `delete_my_account`, typed DELETE). It deletes the same way and logs
   `user.deleted_self` (name and role, not the email). A student whose parents are linked loses only the login, like
@@ -797,13 +797,20 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   Tests simulate this with `as(user, true)`.
 - **The Admin portal is people and access only**, and opens on a dashboard (`app/admin/index.tsx`): On-Site Attendance
   on top (below), tiles for what needs attention (`staff_today`'s admin counts),
-  its sections (People, Students, Classes, Admins & roles, Activity log; each its own screen, `app/admin/[section].tsx`,
+  its sections (People & access, Students, Classes, Activity log; each its own screen, `app/admin/[section].tsx`,
   listed in `SECTIONS` in `src/admin/sections.tsx` with the permission that opens it), recent activity, and the tools in
   other apps. An admin tool that belongs to an app goes in that app (announcements in the Announcements app,
   `app/announcements`; routing questions in Ask the School → All questions; the Alert map in Alerts)
   and in the portal's *Your tools in other apps* list (`ELSEWHERE` in `src/admin/sections.tsx`). A whole admin
   screen goes behind `MfaGate`; a tool on a screen everyone uses asks in place with `VerifyCard`
   (`needsCodeFor` / `mayHave` in `src/comms/mfa.ts`), never "go verify in the Admin portal".
+  **People & access** (`src/admin/sections.tsx`'s People; it took in Admins & roles, and `/admin/admins` opens its Admin
+  roles tab): a list of rows, each opening the person's page (`app/admin/person/[id].tsx`, `src/admin/PersonPage.tsx`,
+  `admin_person`): account kind and grade, admin access (one role with what it allows, single permissions, director),
+  duties (car line lead, Volunteer Leader, school nurse, extended care, the activities they coach), what they can do, and
+  family links from either side. Each section shows only to admins who can change it. Admin roles go on Teacher, Staff,
+  Admin **and Parent** accounts (Pat and Ben are parents with IT), never students, Family accounts or substitutes
+  (`admin_set_access`, `allowed_email_save`).
 - **React is pinned to 19.2.3** to match `react-dom` for the web build. Use
   `npx expo install <pkg>` (not `npm install`) for anything native so versions
   match the Expo SDK.

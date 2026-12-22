@@ -202,8 +202,8 @@ screen: same on web (`npx expo export --platform web`, host the `dist/` folder),
 Android and iPhone. It opens on a dashboard: **On-Site Attendance** for today on top
 (for the office: who is at school now, below), tiles for what needs attention (accounts
 waiting for approval, family requests, questions to route, new feedback, absence reports
-to mark seen), its sections (People, Students, Classes,
-Admins & roles, Activity log; each opens its own screen), recent activity, and the
+to mark seen), its sections (People & access, Students, Classes,
+Activity log; each opens its own screen), recent activity, and the
 admin's tools in other apps. It holds people and access only. Admin tools that belong to an app live in that app:
 sending a notification on the bell page, routing questions in Ask the School, the
 Alert map in Alerts, and so on. The portal lists the ones an admin holds under *Your
