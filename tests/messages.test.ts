@@ -62,7 +62,8 @@ test('the way in: a chat icon beside every tab\'s bell, and opening a group or q
   assert.match(readFileSync('app/group/[id]/index.tsx', 'utf8'), /useMarkRead\('group', id,/);
   assert.match(readFileSync('app/questions/[id].tsx', 'utf8'), /useMarkRead\('question', /);
   assert.match(readFileSync('src/comms/unread.ts', 'utf8'), /refreshMessages\(\)/, 'what refreshes the bell refreshes Messages');
-  assert.match(readFileSync('src/comms/unread.ts', 'utf8'), /onAuthChange\(\(\) => \{[\s\S]*?clearMessages\(\)/, 'signing in or out forgets the last list');
+  assert.match(readFileSync('src/comms/unread.ts', 'utf8'), /onAuthChange\(\(\) => \{[\s\S]*?loadMessages\(\)/, 'signing in loads theirs');
+  assert.match(readFileSync('src/accountCleanup.ts', 'utf8'), /const inMemory = \[[^\]]*\bclearMessages\b/, 'the account leaving forgets the last list');
   assert.match(readFileSync('src/api/chats.ts', 'utf8'), /if \(!current\) return \[\];\n  const rows = await rpc\('my_conversations'/, 'signed out: nothing');
 });
 

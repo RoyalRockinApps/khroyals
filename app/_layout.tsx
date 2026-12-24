@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { router, Stack, usePathname, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { isSchoolStaff, live, onAuthChange, session } from '../src/api/connect';
+import { useAccountTurn, watchAccounts } from '../src/accountCleanup';
 import { AccountGate, useAccountGate, WaitingBar } from '../src/AccountGate';
 import { browsable, type Gate } from '../src/gate';
 import { AlertTakeover } from '../src/alerts/AlertTakeover';
@@ -41,8 +42,23 @@ function usePush() {
   }, []);
 }
 
+/**
+ * A phone may be shared: when an account leaves it, nothing of theirs is kept (src/accountCleanup.ts) and the app starts
+ * fresh, on its first page with nothing else open, so the next person never lands on a screen of the last one. Returns
+ * the key for everything that shows or holds something of the signed-in person.
+ */
+function useFreshStart(): number {
+  const turn = useAccountTurn();
+  useEffect(() => watchAccounts(), []);
+  useEffect(() => {
+    if (turn) router.dismissTo('/');   // back to the tabs at the bottom, never a second copy of them on top
+  }, [turn]);
+  return turn;
+}
+
 export default function Root() {
   usePush();
+  const turn = useFreshStart();
   // The school's typeface, if it has one; screens use the phone's font until it has loaded.
   useFonts(FONT_FILES);
   // Only approved accounts use the app: everyone else sees the welcome screen over it.
@@ -84,6 +100,7 @@ export default function Root() {
   return (
     <View style={{ flex: 1 }}>
       <StatusBar style={open || looking ? 'light' : 'dark'} />
+      <Fragment key={turn}>
       {/* Hidden from screen readers while the welcome screen or the app tour covers it. */}
       <View style={{ flex: 1 }} importantForAccessibility={reachable ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!reachable} aria-hidden={!reachable}>
         {Platform.OS === 'web'
@@ -104,6 +121,7 @@ export default function Root() {
       <SupportBanner show={open && !leaving && !board} />
       {/* Which apps people open, for the Admin portal's App usage (counts only). */}
       <UsageTracker />
+      </Fragment>
       {(!open || leaving) && !looking && <AccountGate gate={leaving ?? gate} recheck={recheck} linking={path === '/auth'}
         leaving={!!leaving} onGone={() => setLeaving(null)} onBrowse={browse} />}
       {looking && <WaitingBar onBack={() => setBrowsing(false)} />}

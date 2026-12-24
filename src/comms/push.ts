@@ -33,6 +33,9 @@ Notifications.setNotificationHandler({
 });
 
 let token: string | null = null;
+let turn = 0;                                          // goes up when the account leaves
+const STOP_WAIT_MS = 8000;
+let stopping: Promise<unknown> = Promise.resolve();    // the last account's pushes being turned off
 
 /** True once this phone is registered for the school's pushes (they ring for alerts, so the app needn't). */
 export const pushRegistered = (): boolean => token !== null;
@@ -62,6 +65,7 @@ const projectId = (): string | undefined => (Constants.expoConfig?.extra as any)
  */
 export async function enablePush(opts: { critical?: boolean } = {}): Promise<{ state: PushState; detail?: string }> {
   if (Platform.OS === 'web') return { state: 'unsupported', detail: 'Notifications need the Android or iPhone app.' };
+  const asked = turn;
   try {
     await setUpChannels();  // Android 13+ only asks once a channel exists
     let perm = await Notifications.getPermissionsAsync();
@@ -74,7 +78,16 @@ export async function enablePush(opts: { critical?: boolean } = {}): Promise<{ s
     const id = projectId();
     if (!id) return { state: 'not-configured', detail: 'Push isn\'t set up for this build yet (missing Expo project id).' };
     if (!firebaseReady()) return { state: 'not-configured', detail: 'Push isn\'t set up for this build yet (missing the school\'s Firebase app).' };
-    token = (await Notifications.getExpoPushTokenAsync({ projectId: id })).data;
+    // Never held up for long, since this is also how critical alerts reach the phone; one that finishes late may have
+    // turned off this registration too, so register again.
+    const off = stopping;
+    let stopped = false;
+    off.then(() => { stopped = true; });
+    await Promise.race([off, new Promise((done) => setTimeout(done, STOP_WAIT_MS))]);
+    if (!stopped) off.then(() => { if (asked === turn) enablePush(opts); });
+    const mine = (await Notifications.getExpoPushTokenAsync({ projectId: id })).data;
+    if (asked !== turn) return { state: 'error', detail: 'You signed out.' };   // the next person registers for themselves
+    token = mine;
     await registerPushToken(token, Platform.OS);
     return { state: 'on' };
   } catch (e: any) {
@@ -94,6 +107,19 @@ export async function disablePush() {
   if (token) await unregisterPushToken(token).catch(() => {});
   token = null;
   await clearLocalNotifications();
+}
+
+/**
+ * The account left this phone (src/accountCleanup.ts), perhaps without signing out here: the school's pushes for it stop
+ * coming, even when the server couldn't be told, and the ones already showing go (a critical alert stays up).
+ */
+export async function forgetPush() {
+  turn++; token = null;
+  if (Platform.OS === 'web') return;
+  stopping = Notifications.unregisterForNotificationsAsync().catch(() => {});
+  const shown = await Notifications.getPresentedNotificationsAsync();
+  await Promise.all(shown.filter((n) => !n.request.content.data?.alertId).map((n) => Notifications.dismissNotificationAsync(n.request.identifier)));
+  await stopping;
 }
 
 /** Act on a tapped notification (car line Cancel, or open what it's about). Returns an unsubscribe function. */

@@ -11,6 +11,10 @@ const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 const LIFE = 50 * 60 * 1000;
 
+let turn = 0;
+/** The account has left this phone: its file links go, and ones still on their way are dropped. */
+export function forgetChatFileLinks() { turn++; cache.clear(); queue.clear(); }
+
 const fresh = (path: string) => { const c = cache.get(path); return !!c && c.until > Date.now(); };
 
 function flush() {
@@ -18,7 +22,9 @@ function flush() {
   const batch = [...queue];
   queue.clear();
   if (!batch.length) return;
+  const asked = turn;
   chatFileUrls(batch).then((urls) => {
+    if (asked !== turn) return;
     const until = Date.now() + LIFE;
     for (const [path, url] of Object.entries(urls)) cache.set(path, { url, until });
     listeners.forEach((l) => l());

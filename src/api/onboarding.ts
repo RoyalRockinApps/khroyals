@@ -94,7 +94,9 @@ export function onSupportChange(f: (until: string | null) => void) { listeners.a
 
 export async function supportStatus(): Promise<SupportStatus> {
   if (!live || !current) return { allowed: false, until: null };
+  const who = current.id;
   const s = (await rpc('support_status')) as unknown as SupportStatus;
+  if (current?.id !== who) return { allowed: false, until: null };
   if (s.until !== supportUntil) tell(s.until);
   return s;
 }
@@ -102,10 +104,14 @@ export async function supportStatus(): Promise<SupportStatus> {
 /** On for an hour (needs the authenticator code: MFA_REQUIRED until verified) or off. */
 export async function setSupportMode(on: boolean): Promise<string | null> {
   if (!live) throw demo();
+  const who = current?.id;
   const until = ((await rpc('support_mode', { p_on: on })) as string | null) ?? null;
-  tell(until);
+  if (current?.id === who) tell(until);
   return until;
 }
+
+/** The account has left this phone: no banner for the next person (on the server it ended with the sign-in). */
+export function forgetSupportMode() { if (supportUntil) tell(null); }
 
 /** Signing out ends it (the server also ties it to this sign-in). */
 export async function endSupportMode() {

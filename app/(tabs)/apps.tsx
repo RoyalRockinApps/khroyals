@@ -26,7 +26,7 @@ import { GOLD, NAVY } from '../../src/sports/ui';
 import { SCHOOL } from '../../src/school';
 import { MainFolder } from '../../src/schoolForms/MainFolder';
 import { EDGE_WIDTH } from '../../src/ScreenEdge';
-import { saveHomeSnapshot, useHomeSnapshot, type HomeSnapshot } from '../../src/homeSnapshot';
+import { homeSaver, useHomeSnapshot, type HomeSnapshot } from '../../src/homeSnapshot';
 import { useStaffViewSetting } from '../../src/staffView';
 import { setTourPage, useTourScroller } from '../../src/tour/tour';
 import { TourSpot } from '../../src/tour/TourSpot';
@@ -81,7 +81,7 @@ function usePerson(snap: HomeSnapshot | null) {
   // Until the profile is in, the one this phone saw last for this account.
   useEffect(() => { if (snap?.person) setPerson((was) => was ?? snap.person!); }, [snap]);
   useEffect(() => {
-    const check = () => session().then((p) => { setPerson(p); if (p) saveHomeSnapshot({ person: p }); }).catch(() => {});
+    const check = () => { const save = homeSaver(); session().then((p) => { setPerson(p); if (p) save({ person: p }); }).catch(() => {}); };
     check();
     // A fresh profile read in the background (role or grade changed) redraws the page.
     const offPeople = onPeopleChange(() => { const p = me(); if (p) setPerson(p); });
@@ -104,9 +104,10 @@ function useHasAdmin(staff: boolean, snap: HomeSnapshot | null) {
   useEffect(() => {
     if (!staff) { setPowers({ admin: false, announce: false }); return; }
     if (!live) { setPowers({ admin: true, announce: true }); return; }  // demo builds show them (nothing is really sent)
+    const save = homeSaver();
     myAccess().then((a) => {
       const next = { admin: !!a && (!!a.tier || a.granted.length > 0), announce: mayHave(a, 'push.send') };
-      setKnown(true); setPowers(next); saveHomeSnapshot(next);
+      setKnown(true); setPowers(next); save(next);
     }).catch(() => { /* keep what's shown (no connection) */ });
   }, [staff]);
   return powers;
@@ -119,7 +120,8 @@ function useIsParent(person: Person | null, staff: boolean, snap: HomeSnapshot |
   useEffect(() => { if (snap && !known) setKids(!!snap.kids); }, [snap, known]);
   useEffect(() => {
     if (!staff || !live) { setKids(false); return; }
-    myChildren().then((c) => { setKnown(true); setKids(c.length > 0); saveHomeSnapshot({ kids: c.length > 0 }); })
+    const save = homeSaver();
+    myChildren().then((c) => { setKnown(true); setKids(c.length > 0); save({ kids: c.length > 0 }); })
       .catch(() => { /* keep what's shown (no connection) */ });
   }, [staff]);
   return !!person && !person.pending && (person.schoolRole === 'parent' || kids);

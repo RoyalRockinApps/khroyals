@@ -4,6 +4,8 @@
  * them beside the school's. Show every on-device notification with
  * notifyLocal(), never Notifications.scheduleNotificationAsync directly
  * (tests/inbox.test.ts checks), so nothing the phone shows is missing there.
+ * Changes to the list go one at a time, so two at once both count, and clearing it when the account leaves the phone
+ * comes after any still under way.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
@@ -20,6 +22,14 @@ async function read(): Promise<LocalNotice[]> {
 }
 const write = (list: LocalNotice[]) => AsyncStorage.setItem(KEY, JSON.stringify(list)).catch(() => {});
 
+let turn = 0;                                    // goes up when the account leaves the phone
+let last: Promise<unknown> = Promise.resolve();  // the change under way
+function change(edit: (list: LocalNotice[]) => LocalNotice[]): Promise<void> {
+  const done = last.then(async () => write(edit(await read())));
+  last = done.catch(() => {});
+  return done;
+}
+
 type Content = { title: string; body: string; data?: Record<string, unknown>; categoryIdentifier?: string; sound?: boolean };
 
 /**
@@ -28,36 +38,57 @@ type Content = { title: string; body: string; data?: Record<string, unknown>; ca
  */
 export async function notifyLocal(content: Content, opts: { id?: string; at?: Date; channelId?: string } = {}): Promise<string> {
   const id = opts.id ?? `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  const showAt = (opts.at ?? new Date()).toISOString();
-  await write(addLocal(await read(), {
-    key: `${id}@${showAt}`, notificationId: id, title: content.title, body: content.body, data: content.data ?? {}, showAt,
+  const showAt = (opts.at ?? new Date()).toISOString(), key = `${id}@${showAt}`;
+  const asked = turn;
+  await change((list) => addLocal(list, {
+    key, notificationId: id, title: content.title, body: content.body, data: content.data ?? {}, showAt,
   }));
+  if (asked !== turn) return id;   // the account left the phone meanwhile
   await Notifications.scheduleNotificationAsync({
     identifier: id,
     content,
     trigger: opts.at ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date: opts.at, channelId: opts.channelId }
       : opts.channelId ? { channelId: opts.channelId } : null,
   });
+  // Taken back (or the account left) while the phone was scheduling it.
+  if (opts.at && (asked !== turn || !(await kept()).some((n) => n.key === key))) {
+    await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
+  }
   return id;
 }
 
 /** Take back a scheduled notification that hasn't shown yet (it won't appear on the page either). */
 export async function cancelLocal(id: string) {
   await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
-  await write(cancelLocalEntry(await read(), id));
+  await change((list) => cancelLocalEntry(list, id));
 }
+
+/** The list, once the changes under way are in. */
+const kept = () => last.then(read);
 
 /** This phone's own notifications that have shown, newest first. */
 export async function localNotifications(): Promise<LocalNotice[]> {
-  return shownLocal(await read());
+  return shownLocal(await kept());
 }
 
 /** Delete one from the Notifications page. */
 export async function dismissLocal(key: string) {
-  await write(removeLocal(await read(), key));
+  await change((list) => removeLocal(list, key));
 }
 
-/** Forget them all (sign-out, or "Clear all" on the Notifications page). */
+/** "Clear all" on the Notifications page. A reminder still to come stays, so it's listed once it shows. */
+export async function clearShownLocal() {
+  await change((list) => { const shown = new Set(shownLocal(list).map((n) => n.key)); return list.filter((n) => !shown.has(n.key)); });
+}
+
+/** The account has left this phone: forget them all, the reminders still to come, and any being added right now. */
 export async function clearLocalNotifications() {
-  await AsyncStorage.removeItem(KEY).catch(() => {});
+  turn++;
+  const done = last.then(async () => {
+    const waiting = (await read()).filter((n) => Date.parse(n.showAt) > Date.now());
+    await AsyncStorage.removeItem(KEY).catch(() => {});
+    await Promise.all(waiting.map((n) => Notifications.cancelScheduledNotificationAsync(n.notificationId).catch(() => {})));
+  });
+  last = done.catch(() => {});
+  await done;
 }

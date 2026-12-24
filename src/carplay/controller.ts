@@ -8,7 +8,7 @@
 import { AppRegistry } from 'react-native';
 import CarPlay from '../../modules/carplay';
 import {
-  carlineAnnounce, carlineCancel, carlineConfig, carlineToday, live, myPickupChildren, onAuthChange, pickupNumbers, session, subscribeCarline,
+  carlineAnnounce, carlineCancel, carlineConfig, carlineToday, live, myPickupChildren, onAccountLeft, onAuthChange, pickupNumbers, session, subscribeCarline,
 } from '../api/connect';
 import { currentSpot } from '../carline/location';
 import { hoursLabel } from '../carline/time';
@@ -64,8 +64,9 @@ if (CarPlay) {
     stop?.();
     const offLive = subscribeCarline(refresh);
     const offAuth = onAuthChange(refresh);
+    const offLeft = onAccountLeft(() => { shown = asked; });   // a look for the last family is dropped too
     const timer = setInterval(refresh, REFRESH_MS);
-    stop = () => { offLive(); offAuth(); clearInterval(timer); };
+    stop = () => { offLive(); offAuth(); offLeft(); clearInterval(timer); };
     refresh();
   };
 

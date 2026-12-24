@@ -12,6 +12,7 @@ let list: Conversation[] | null = null;
 const listeners = new Set<(l: Conversation[] | null) => void>();
 let loading: Promise<void> | null = null;
 let again = false;
+let turn = 0;   // goes up when the account leaves: a list asked for before is dropped
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 function set(l: Conversation[] | null) {
@@ -23,17 +24,23 @@ function set(l: Conversation[] | null) {
 export function loadMessages(): Promise<void> {
   if (timer) { clearTimeout(timer); timer = null; }
   if (loading) { again = true; return loading; }
-  loading = (async () => {
+  const asked = turn;
+  const mine = (async () => {
     do {
       again = false;
-      try { set(await myConversations()); } catch { /* keep the last list */ }
+      let l: Conversation[] | null = null;
+      try { l = await myConversations(); } catch { /* keep the last list */ }
+      if (asked !== turn) return;
+      if (l) set(l);
     } while (again);
-  })().finally(() => { loading = null; });
-  return loading;
+  })().finally(() => { if (loading === mine) loading = null; });
+  loading = mine;
+  return mine;
 }
 
-/** Someone signed in or out: forget the last person's list at once, then load theirs. */
+/** The account has left this phone: forget its list at once, and any still on its way, then load the next person's. */
 export function clearMessages() {
+  turn++; loading = null; again = false;
   set(null);
   loadMessages();
 }

@@ -14,6 +14,24 @@ export const directory = new Map<string, Person>();
 export let current: Person | null = null;
 let accountId: string | null = null;
 
+const leavers = new Set<(uid: string) => void>();
+/**
+ * Told at once when an account leaves this phone while the app runs: signed out here or by the server, the sign-in
+ * ran out, or another account signed in. src/accountCleanup.ts forgets everything of theirs.
+ */
+export function onAccountLeft(cb: (uid: string) => void) { leavers.add(cb); return () => { leavers.delete(cb); }; }
+
+/** The one place the signed-in account changes. */
+function become(uid: string | null) {
+  if (uid === accountId) return;
+  const left = accountId;
+  accountId = uid;
+  clearSession();
+  if (!left) return;
+  clearHomeSnapshot(); forgetDirectory();
+  leavers.forEach((cb) => { try { cb(left); } catch { /* the rest still goes */ } });
+}
+
 /**
  * The directory of everyone's profile (names, roles, grades, photo paths: what every screen shows for a person) is kept
  * on this phone, per account, with the photos' signed links, so the app starts with it and nothing waits for it. The
@@ -39,7 +57,8 @@ type Row = Parameters<typeof toPerson>[0] & { avatar_url?: string | null };
 type Stored = { uid: string; rows: Row[]; signed: [string, { url: string; until: number }][] };
 
 function clearSession() {
-  generation++; directory.clear(); clearSignedUrls(); current = null; directoryAt = 0; meAt = 0; directoryLoad = null; restored = null; rowsById = new Map();
+  generation++; directory.clear(); clearSignedUrls(); current = null; directoryAt = 0; meAt = 0;
+  directoryLoad = null; meLoad = null; restored = null; rowsById = new Map();
 }
 
 const personOf = (r: Row) => toPerson(r, avatarUrl(r.avatar_url));
@@ -97,7 +116,7 @@ function loadDirectory(uid: string): Promise<void> {
   return p;
 }
 
-/** Just your own profile (one small request; screens asking at once share it). */
+/** Just your own profile (one small request; screens asking at once share it, never another account's: clearSession). */
 let meLoad: Promise<void> | null = null;
 function loadMe(uid: string): Promise<void> {
   if (meLoad) return meLoad;
@@ -131,8 +150,8 @@ export async function session(opts: { refresh?: boolean | 'all' } = {}): Promise
   const { data, error } = await sb().auth.getSession();
   if (error) throw error;
   const uid = data.session?.user.id;
-  if (!uid) { accountId = null; clearSession(); return null; }
-  if (accountId !== uid) { clearSession(); accountId = uid; }
+  if (!uid) { become(null); clearSession(); return null; }
+  become(uid);
   // This sign-in becomes the account's only one, held by this device (signs out the others).
   await claimSession().catch(() => {});
   await restoreDirectory(uid);
@@ -156,6 +175,16 @@ export const getUser = (id: string): Person | undefined => (live ? directory.get
 
 export const listUsers = async (): Promise<Person[]> => (live ? [...directory.values()] : mock.listUsers());
 
+/**
+ * The signed-in account's id from the sign-in stored on the phone: null when nobody is signed in, undefined when that
+ * can't be told (a sign-in that ran out and can't be renewed without a connection is still a sign-in).
+ */
+export async function storedAccount(): Promise<string | null | undefined> {
+  if (!live) return undefined;
+  const { data, error } = await sb().auth.getSession();
+  return data.session?.user.id ?? (error ? undefined : null);
+}
+
 /** Whether this device has a saved sign-in (no network needed): keeps someone in when their profile can't load offline. */
 export async function hasSignIn(): Promise<boolean> {
   if (!live) return true;
@@ -163,23 +192,27 @@ export async function hasSignIn(): Promise<boolean> {
   return !!data.session;
 }
 
+function leave() { become(null); clearSession(); clearHomeSnapshot(); forgetDirectory(); }
+
 export async function signOut() {
   if (live) { const { error } = await sb().auth.signOut(); if (error) throw error; }
-  accountId = null; clearSession(); clearHomeSnapshot(); forgetDirectory();
+  leave();
 }
 
 /** Sign out on this device only, without asking the server (once the account is deleted there). */
 export async function signOutHere() {
   if (live) await sb().auth.signOut({ scope: 'local' }).catch(() => {});
-  accountId = null; clearSession(); clearHomeSnapshot(); forgetDirectory();
+  leave();
 }
 
 export const onAuthChange = (cb: () => void) => {
   if (!live) return () => {};
   const { data } = sb().auth.onAuthStateChange((event, auth) => {
-    if ((auth?.user.id ?? null) !== accountId || event === 'USER_UPDATED') {
-      clearSession(); accountId = auth?.user.id ?? null;
-    }
+    const uid = auth?.user.id ?? null;
+    // Without a connection the first event says nobody is signed in when the sign-in only couldn't be renewed. Just
+    // SIGNED_OUT (or another account) means this one is over; session() finds out about anything else.
+    if (uid || event === 'SIGNED_OUT') become(uid);
+    if (event === 'USER_UPDATED') clearSession();
     // Supabase holds an auth lock during this callback; database reads run after it returns.
     setTimeout(cb, 0);
   });

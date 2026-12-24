@@ -6,8 +6,8 @@
 import { useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { hasSignIn, live, onAuthChange, subscribeNotifications, unreadNotificationCount } from '../api/connect';
-import { clearMessages, refreshMessages } from './messages';
+import { live, onAuthChange, storedAccount, subscribeNotifications, unreadNotificationCount } from '../api/connect';
+import { loadMessages, refreshMessages } from './messages';
 
 let count = 0;
 let asked = 0;   // the newest request wins
@@ -25,12 +25,13 @@ export function refreshUnread() {
   refreshMessages();
   if (!live) return;
   const mine = ++asked;
-  hasSignIn().then((signedIn) => (signedIn ? unreadNotificationCount() : 0))
+  // Without a connection the count stays as it was: only nobody signed in means none.
+  storedAccount().then((uid) => (uid === null ? 0 : unreadNotificationCount()))
     .then((n) => { if (mine === asked) set(n); })
     .catch(() => {});
 }
 
-/** The bell page has just opened everything it shows. */
+/** The bell page has just opened everything it shows, or the account has left this phone (src/accountCleanup.ts). */
 export function clearUnread() {
   asked++;
   set(0);
@@ -41,7 +42,7 @@ function start() {
   const offAuth = onAuthChange(() => {
     // A new channel, so realtime sends the rows the person now signed in may see.
     offRealtime(); offRealtime = subscribeNotifications(refreshUnread);
-    clearMessages();   // never the last person's conversations, even for a moment
+    loadMessages();
     refreshUnread();
   });
   const foreground = AppState.addEventListener('change', (s) => { if (s === 'active') refreshUnread(); });

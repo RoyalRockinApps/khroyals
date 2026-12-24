@@ -12,9 +12,11 @@ export function recordPostViews(postIds: string[]) {
   if (!live || !current) return;
   postIds.forEach((id) => seen.add(id));
   if (flushTimer) return;
+  const who = current.id;
   flushTimer = setTimeout(() => {
     const ids = [...seen];
     seen.clear(); flushTimer = null;
+    if (current?.id !== who) return;   // the account left the phone meanwhile
     sb().rpc('record_post_views', { p_posts: ids }).then(() => {}, () => {});
   }, 1500);
 }

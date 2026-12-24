@@ -30,6 +30,7 @@ reports that its baseline should be retired.
 | [directory](directory.spec.cjs) | Profile changes, paging, account ownership, image cache invalidation and renewal |
 | [file-lifecycle](file-lifecycle.spec.cjs) | Absence notes, assignments and gallery uploads, lost confirmations, withdrawals and cleanup |
 | [role-boundaries](role-boundaries.spec.cjs) | Pending accounts, staff duties, volunteering, team chat, authenticator prompts and quiet hours |
+| [shared-phone](shared-phone.spec.cjs) | The app's account modules together on one phone: every way an account leaves, the next family, restarts, a lost connection and late answers |
 | [shared-device](shared-device.spec.cjs) | Conversation previews, notification counts and Android Auto pass changes during account switches |
 | [accounts](accounts.spec.cjs) | Home cache ownership, auth events, writes in flight, sign-out, MFA prompts, retries |
 | [screens](screens.spec.cjs) | React approval gate, device choice, active alerts, responses and all-clear |

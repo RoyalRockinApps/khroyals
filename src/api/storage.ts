@@ -2,7 +2,8 @@
 import { sb } from './client';
 import { run } from './client';
 
-export function clearSignedUrls() { avatarSigned.clear(); photoUrls.clear(); }
+let turn = 0;   // goes up when the account leaves: links asked for before are dropped
+export function clearSignedUrls() { turn++; avatarSigned.clear(); photoUrls.clear(); }
 
 type PhotoBucket = 'avatars' | 'marketplace' | 'volunteer' | 'boards' | 'announcements';
 
@@ -33,7 +34,9 @@ export async function signAvatars(paths: (string | null | undefined)[]) {
   const need = [...new Set(paths.filter((x): x is string =>
     !!x && !/^https?:/.test(x) && (avatarSigned.get(x)?.until ?? 0) < Date.now()))];
   if (!need.length) return;
+  const asked = turn;
   const { data } = await sb().storage.from('avatars').createSignedUrls(need, 24 * 3600);
+  if (asked !== turn) return;
   for (const d of data ?? []) if (d.path && d.signedUrl) avatarSigned.set(d.path, { url: d.signedUrl, until: Date.now() + 20 * 3600_000 });
 }
 
@@ -44,7 +47,9 @@ export async function signedPhotoUrls(bucket: PhotoBucket, paths: string[]): Pro
   const key = (p: string) => `${bucket}/${p}`;
   const need = [...new Set(paths)].filter((p) => (photoUrls.get(key(p))?.until ?? 0) < Date.now());
   if (need.length) {
+    const asked = turn;
     const { data } = await sb().storage.from(bucket).createSignedUrls(need, 3600);
+    if (asked !== turn) return {};
     for (const d of data ?? []) if (d.path && d.signedUrl) photoUrls.set(key(d.path), { url: d.signedUrl, until: Date.now() + 50 * 60_000 });
   }
   return Object.fromEntries(paths.flatMap((p) => (photoUrls.has(key(p)) ? [[p, photoUrls.get(key(p))!.url]] : [])));

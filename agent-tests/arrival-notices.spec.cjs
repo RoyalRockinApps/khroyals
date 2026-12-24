@@ -3,7 +3,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { fixture, deferred, memoryStore } = require('./support/fixture.cjs');
-const { regression } = require('./support/check.cjs');
 
 const minute = 60000;
 const start = Date.parse('2026-12-07T20:00:00Z');
@@ -57,6 +56,7 @@ function phone({ arrival = () => open, foreground = 'granted', background = 'gra
     './realtime': {}, './session': {}, './schemas': {}, './mappers': {},
   });
   const api = fixture('src/carline/autoCheckIn.ts', {
+    '@react-native-async-storage/async-storage': store,
     'expo-task-manager': { defineTask: (_, callback) => { task = callback; } },
     'react-native': { Platform: { OS: 'android' } }, 'expo-notifications': expo,
     'expo-location': location, 'expo-router': {}, '../school': { SCHOOL: { appName: 'Test school' } },
@@ -64,7 +64,7 @@ function phone({ arrival = () => open, foreground = 'granted', background = 'gra
   }, clock);
   assert.equal(typeof task, 'function');
   return {
-    api, inbox, entries, scheduled, requests, permissions, fallback,
+    api, inbox, entries, store, scheduled, requests, permissions, fallback,
     enter: () => task({ data: { eventType: 1 } }), exit: () => task({ data: { eventType: 2 } }),
     advance: ms => { now += ms; },
   };
@@ -173,39 +173,51 @@ test('Dismissing one entry preserves its neighbor until the 30-day boundary', as
   assert.deepEqual(await f.inbox.localNotifications(), []);
 });
 
-regression('R45a', 'Both notices scheduled together remain in local history',
-  ['a', 'b'], ['b'], async () => {
+test('Both notices scheduled together remain in local history', async () => {
     const f = phone();
     await Promise.all(['a', 'b'].map(id => f.inbox.notifyLocal(content, { id })));
     assert.deepEqual([...f.scheduled.keys()].sort(), ['a', 'b']);
-    return (await f.inbox.localNotifications()).map(n => n.notificationId).sort();
+    assert.deepEqual((await f.inbox.localNotifications()).map(n => n.notificationId).sort(), ['a', 'b']);
   });
 
-regression('R45b', 'Simultaneous dismissals do not restore a dismissed notice',
-  [], ['b'], async () => {
+test('Simultaneous dismissals do not restore a dismissed notice', async () => {
     const f = phone();
     for (const id of ['a', 'b']) { await f.inbox.notifyLocal(content, { id }); f.advance(minute); }
     const shown = await f.inbox.localNotifications();
     assert.deepEqual(shown.map(n => n.notificationId), ['b', 'a']);
     await Promise.all(shown.map(n => f.inbox.dismissLocal(n.key)));
-    return (await f.inbox.localNotifications()).map(n => n.notificationId);
+    assert.deepEqual(await f.inbox.localNotifications(), []);
   });
 
-regression('R46', 'Clearing local history during sign-out invalidates an in-flight update',
-  [], ['pending', 'original'], async () => {
+test('Clearing local history during sign-out invalidates an in-flight update', async () => {
     const f = phone();
     await f.inbox.notifyLocal(content, { id: 'original' });
     f.advance(minute);
     const pending = f.inbox.notifyLocal(content, { id: 'pending' });
     await f.inbox.clearLocalNotifications();
     await pending;
-    return (await f.inbox.localNotifications()).map(n => n.notificationId);
+    assert.deepEqual(await f.inbox.localNotifications(), []);
+    assert.equal(f.scheduled.has('pending'), false);
   });
 
+test('Signing out takes back a reminder still to come; Clear all keeps it for when it shows', async () => {
+  const f = phone({ arrival: () => early(10 * minute) });
+  await f.inbox.notifyLocal(content, { id: 'shown' });
+  await f.enter();
+  await f.inbox.clearShownLocal();
+  assert.deepEqual(await f.inbox.localNotifications(), []);
+  assert.equal(f.scheduled.has('carline-opens'), true);
+  f.advance(11 * minute);
+  assert.deepEqual((await f.inbox.localNotifications()).map(n => n.data.carline), ['opens']);
+
+  const g = phone({ arrival: () => early(10 * minute) });
+  await g.enter();
+  await g.inbox.clearLocalNotifications();
+  assert.equal(g.scheduled.size, 0);
+});
+
 for (const disable of [false, true]) {
-  regression(disable ? 'R47b' : 'R47a', 'Delayed opening time cannot restore a reminder after ' +
-    (disable ? 'opt-out' : 'leaving the zone'), { scheduled: 0, listed: [] },
-    { scheduled: 1, listed: ['opens'] }, async () => {
+  test('Delayed opening time cannot restore a reminder after ' + (disable ? 'opt-out' : 'leaving the zone'), async () => {
       const started = deferred(), waiting = deferred();
       const f = phone({ arrival: () => { started.resolve(); return waiting.promise; } });
       assert.equal(await f.api.enableAutoCheckIn(), null);
@@ -216,6 +228,39 @@ for (const disable of [false, true]) {
       waiting.resolve(early(5 * minute));
       await arrival;
       f.advance(6 * minute);
-      return { scheduled: f.scheduled.size, listed: (await f.inbox.localNotifications()).map(n => n.data.carline) };
+      assert.equal(f.scheduled.size, 0);
+      assert.deepEqual(await f.inbox.localNotifications(), []);
     });
 }
+
+test('A check-in that went through is still said after driving off, but not after the account left', async () => {
+  for (const [leave, said] of [['exit', ['checked-in']], ['account', []]]) {
+    const started = deferred(), waiting = deferred();
+    const f = phone({ arrival: () => { started.resolve(); return waiting.promise; } });
+    await f.api.enableAutoCheckIn();
+    const arrival = f.enter();
+    await started.promise;
+    if (leave === 'exit') await f.exit(); else await f.api.pauseAutoCheckIn('a');
+    waiting.resolve(open);
+    await arrival;
+    assert.deepEqual((await f.inbox.localNotifications()).map(n => n.data.carline), said, leave);
+  }
+});
+
+test('Signed out by the server, automatic check-in stops and comes back only for the same parent', async () => {
+  const f = phone();
+  await f.api.enableAutoCheckIn();
+  await f.api.pauseAutoCheckIn('a');
+  assert.equal(await f.api.autoCheckInEnabled(), false);
+  await f.api.resumeAutoCheckIn('a');
+  assert.equal(await f.api.autoCheckInEnabled(), true);
+  await f.api.pauseAutoCheckIn('a');
+  await f.api.resumeAutoCheckIn('b');
+  await f.api.resumeAutoCheckIn('a');
+  assert.equal(await f.api.autoCheckInEnabled(), false);
+  await f.api.enableAutoCheckIn();
+  await f.api.pauseAutoCheckIn('a');
+  await f.api.disableAutoCheckIn();   // turned off by hand: off means off
+  await f.api.resumeAutoCheckIn('a');
+  assert.equal(await f.api.autoCheckInEnabled(), false);
+});

@@ -2,8 +2,7 @@
 // Pause real module calls at fake I/O boundaries. No provider, network or device.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { fixture, deferred } = require('./support/fixture.cjs');
-const { regression } = require('./support/check.cjs');
+const { fixture, deferred, memoryStore } = require('./support/fixture.cjs');
 
 const nextTurn = () => new Promise(resolve => setImmediate(resolve));
 const ok = data => ({ data, error: null });
@@ -67,9 +66,8 @@ test('A normal account change clears the list before showing the new family', as
 });
 
 for (const offline of [false, true]) {
-  regression(offline ? 'R37b' : 'R37a',
-    'No previous conversation preview after switching while a read is pending' + (offline ? ' and offline' : ''),
-    [], ['Example old'], async t => {
+  test('No previous conversation preview after switching while a read is pending' + (offline ? ' and offline' : ''),
+    async t => {
       const { api, calls, responses, history, switchToB } = await messages(t);
       const previous = deferred();
       responses.a.push(previous.promise);
@@ -84,7 +82,7 @@ for (const offline of [false, true]) {
       if (!offline) assert.deepEqual(history.at(-1).map(c => c.id), ['new']);
 
       // Check every render, including an old preview that a successful reload might hide.
-      return history.flatMap(list => list ?? []).filter(c => c.id !== 'new').map(c => c.lastBody);
+      assert.deepEqual(history.flatMap(list => list ?? []).filter(c => c.id !== 'new').map(c => c.lastBody), []);
     });
 }
 
@@ -103,6 +101,7 @@ function carScreen(issue = () => ok('first'), revoked = () => ok(null)) {
     './client': client, './realtime': {}, './schemas': {}, './session': {}, './mappers': {},
   });
   const api = fixture('src/carline/carPass.ts', {
+    '@react-native-async-storage/async-storage': memoryStore(),
     '../../modules/car-line': { CarLine: {
       token: () => installed, setPass: (_url, _key, value) => { installed = value; },
       clearPass: () => { installed = null; },
@@ -151,9 +150,8 @@ test('A failed pass request leaves the car display empty', async () => {
 });
 
 for (const replacement of [false, true]) {
-  regression(replacement ? 'R38b' : 'R38a',
-    'A delayed car pass cannot ' + (replacement ? 'replace the next family’s pass' : 'return after sign-out'),
-    replacement ? 'second' : null, 'first', async () => {
+  test('A delayed car pass cannot ' + (replacement ? 'replace the next family’s pass' : 'return after sign-out') + ' and is given back',
+    async () => {
       const pending = deferred();
       const replies = [pending.promise, ok('second')];
       const { api, installed, calls } = carScreen(() => replies.shift());
@@ -167,9 +165,27 @@ for (const replacement of [false, true]) {
       }
       pending.resolve(ok('first'));
       await old;
-      return installed();
+      assert.equal(installed(), replacement ? 'second' : null);
+      assert.deepEqual(calls.at(-1), ['revoke_car_pass', { p_token: 'first' }]);
     });
 }
+
+test('Another account gets its own pass, never the one left on the phone', async () => {
+  const replies = [ok('first'), ok('second')];
+  const { api, installed, calls } = carScreen(() => replies.shift());
+  await api.syncCarPass(parent);
+  await api.syncCarPass({ ...parent, id: 'b' });
+  assert.equal(installed(), 'second');
+  assert.deepEqual(calls.map(c => c[0]), ['create_car_pass', 'revoke_car_pass', 'create_car_pass']);
+});
+
+test('A student signing in takes a parent’s pass off the phone without getting one', async () => {
+  const { api, installed, calls } = carScreen();
+  await api.syncCarPass(parent);
+  await api.syncCarPass({ id: 'student', schoolRole: 'student' });
+  assert.equal(installed(), null);
+  assert.deepEqual(calls.map(c => c[0]), ['create_car_pass', 'revoke_car_pass']);
+});
 
 // Drive a mounted notification bell through the app's real unread count RPC
 // adapter. There is no React renderer, realtime server or native device here.
@@ -186,8 +202,8 @@ async function bell(t) {
   });
   const api = fixture('src/comms/unread.ts', {
     'react-native': { Platform: { OS: 'web' }, AppState: { addEventListener: () => ({ remove() {} }) } },
-    'expo-notifications': {}, './messages': { clearMessages() {}, refreshMessages() {} },
-    '../api/connect': { ...notifications, live: true, hasSignIn: async () => signedIn,
+    'expo-notifications': {}, './messages': { loadMessages() {}, refreshMessages() {} },
+    '../api/connect': { ...notifications, live: true, storedAccount: async () => signedIn ? 'a' : null,
       onAuthChange(cb) { authChanged = cb; return () => { authChanged = null; }; } },
     react: { useEffect(effect) { t.after(effect()); }, useState(initial) { return [initial, n => { count = n; }]; } },
   });
@@ -227,17 +243,24 @@ test('The new signed-in account gets its own unread count when online', async t 
   assert.equal(b.count(), 2);
 });
 
-regression('R48', 'An offline account switch must not keep the previous notification count',
-  0, 7, async t => {
-    const b = await bell(t);
-    b.answers.push({ error: { message: 'Offline' } });
-    b.change(true);
-    await nextTurn();
-    assert.equal(b.reads(), 2);
-    const afterSwitch = b.count();
-    b.answers.push(ok(2));
-    b.api.refreshUnread();
-    await nextTurn();
-    assert.equal(b.count(), 2);
-    return afterSwitch;
-  });
+test('An offline account switch does not keep the previous notification count', async t => {
+  const b = await bell(t);
+  b.answers.push({ error: { message: 'Offline' } });
+  b.api.clearUnread();   // the account left (src/accountCleanup.ts; shared-phone.spec.cjs runs them together)
+  b.change(true);
+  await nextTurn();
+  assert.equal(b.reads(), 2);
+  assert.equal(b.count(), 0);
+  b.answers.push(ok(2));
+  b.api.refreshUnread();
+  await nextTurn();
+  assert.equal(b.count(), 2);
+});
+
+test('The sign-in renewing itself without a connection keeps this person’s count', async t => {
+  const b = await bell(t);
+  b.answers.push({ error: { message: 'Offline' } });
+  b.change(true);
+  await nextTurn();
+  assert.equal(b.count(), 7);
+});

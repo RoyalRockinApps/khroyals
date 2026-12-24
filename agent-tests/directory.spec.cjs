@@ -103,8 +103,7 @@ test('An old directory page cannot replace the next account’s people', async (
   assert.deepEqual((await api.listUsers()).map(p => p.id), ['b']);
 });
 
-regression('R39', 'The next family gets its own profile lookup even if the last read is in flight',
-  { user: 'b', reads: ['a', 'b'] }, { user: 'missing', reads: ['a'] }, async () => {
+test('The next family gets its own profile lookup even if the last read is in flight', async () => {
     const prior = deferred(), started = deferred();
     const { api, reads, switchTo } = device({ one: id => {
       if (id === 'a') { started.resolve(); return prior.promise; }
@@ -120,7 +119,7 @@ regression('R39', 'The next family gets its own profile lookup even if the last 
     await turn();
     prior.resolve(ok(profile('a')));
     assert.equal(await first, null);
-    return { user: await second, reads };
+    assert.deepEqual({ user: await second, reads }, { user: 'b', reads: ['a', 'b'] });
   });
 
 test('Photo batches deduplicate paths and keep separate bucket entries', async () => {
@@ -147,8 +146,7 @@ test('Sign-out invalidates completed avatar and board photo reads', async () => 
   assert.deepEqual(signs.map(x => x.bucket), ['avatars', 'boards', 'boards']);
 });
 
-regression('R40a', 'An avatar lookup completing after sign-out cannot refill the cleared photo cache',
-  '', 'image-portrait', async () => {
+test('An avatar lookup completing after sign-out cannot refill the cleared photo cache', async () => {
     const reply = deferred(), started = deferred();
     const { api, media } = device({
       page: () => ok([{ ...profile('a'), avatar_url: 'portrait' }]),
@@ -160,11 +158,10 @@ regression('R40a', 'An avatar lookup completing after sign-out cannot refill the
     reply.resolve(signed(['portrait']));
     assert.equal(await read, null);
     assert.equal(api.getUser('a'), undefined);
-    return media.avatarUrl('portrait');
+    assert.equal(media.avatarUrl('portrait'), '');
   });
 
-regression('R40b', 'After sign-out a delayed board image must be looked up again for the next account',
-  { calls: 2, result: {} }, { calls: 1, result: { photo: 'image-photo' } }, async () => {
+test('After sign-out a delayed board image must be looked up again for the next account', async () => {
     const reply = deferred();
     let calls = 0;
     const { api, media, switchTo } = device({ sign: () => ++calls === 1 ? reply.promise : ok([]) });
@@ -175,9 +172,9 @@ regression('R40b', 'After sign-out a delayed board image must be looked up again
     switchTo('b');
     await api.session({ refresh: 'all' });
     reply.resolve(signed(['photo']));
-    await first;
+    assert.deepEqual(await first, {});
     const result = await media.signedPhotoUrls('boards', ['photo']);
-    return { calls, result };
+    assert.deepEqual({ calls, result }, { calls: 2, result: {} });
   });
 
 for (const kind of ['avatars', 'boards']) {

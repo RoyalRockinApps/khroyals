@@ -104,6 +104,17 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   most, `app.link_ends`; the phone keeps its push tokens) or sign in here instead (`session_claim`, signing the phone out).
   One computer at a time; it ends with the phone's sign-in, when it runs out, or from either side (`session_unlink`, kept as
   ended so its token answers `link_ended` at once). `session_status` says which this device is.
+- **A phone may be shared: when an account leaves it, nothing of theirs stays** (`src/accountCleanup.ts`, the one list of what
+  goes; `tests/shared-phone.test.ts`, `agent-tests/shared-phone.spec.cjs`). `become()` in `src/api/session.ts` is the only place
+  the signed-in account changes. However it leaves (the sign-out buttons, another device, an authenticator reset, a sign-in that
+  ran out, another account signing in), it clears the profile, directory, photo links and Main Page answers, then
+  `onAccountLeft` clears Messages, the bell, the phone's own notices and pushes, the car pass and the rest, and the root layout
+  starts every screen fresh on the Home tab. A sign-in that ended while the app was closed is cleaned at the next start
+  (`khroyals.account` says whose things the phone holds). **Anything new kept for an account, stored or in memory, is cleared
+  there**, and an answer asked for before the account left is dropped (each module's `turn`; `homeSaver` for the Main Page).
+  **Losing the connection isn't signing out**: Supabase first reports nobody signed in when a sign-in can't be renewed offline,
+  so believe only `SIGNED_OUT`, another account, or `storedAccount()` being null (undefined: can't tell). Automatic check-in is
+  paused, not lost: it comes back when the same parent signs in on that phone again, and nobody else inherits it.
 - **App Admin** (`admin_tier = 'app_admin'`; Pat, Dec 23, 2026; migration `…_app_admin.sql`): full access for the people who
   build and test the app (Ben and Pat), kept apart from the school's Directors. It holds every Director permission
   (a new permission goes to both roles; `tests/db.test.ts` compares), passes `app.is_director()`, counts for "at least one

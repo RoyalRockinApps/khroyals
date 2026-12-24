@@ -48,8 +48,14 @@ async function loadBlocks(): Promise<void> {
   const who = current?.id ?? null;
   if (!live || !who || loadedFor === who) return;
   loadedFor = who;
-  try { blocked = new Set(((await rpc('my_blocks')) as unknown as string[]) ?? []); tell(); } catch { loadedFor = null; }
+  try {
+    const list = ((await rpc('my_blocks')) as unknown as string[]) ?? [];
+    if (loadedFor === who) { blocked = new Set(list); tell(); }
+  } catch { if (loadedFor === who) loadedFor = null; }
 }
+
+/** The account has left this phone: its blocks go with it (the next person's load when a chat opens). */
+export function forgetBlocks() { loadedFor = null; blocked = new Set(); tell(); }
 
 /** The people this person blocked (an empty set until it loads, and in demo builds). */
 export function useBlocked(): Set<string> {

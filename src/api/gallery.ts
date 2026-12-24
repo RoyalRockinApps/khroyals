@@ -42,10 +42,15 @@ export type NewGalleryPhoto = { full: string; thumb: string; width: number; heig
 export const thumbPath = (path: string) => path.replace(/\.jpg$/, '_t.jpg');
 
 const urls = new Map<string, { url: string; until: number }>();
+let turn = 0;
+/** The account has left this phone: its photo links go, and ones still on their way are dropped. */
+export function forgetGalleryLinks() { turn++; urls.clear(); }
 async function signed(paths: string[]): Promise<Record<string, string>> {
   const need = [...new Set(paths)].filter((p) => (urls.get(p)?.until ?? 0) < Date.now());
+  const asked = turn;
   for (let i = 0; i < need.length; i += 200) {
     const { data } = await sb().storage.from('gallery').createSignedUrls(need.slice(i, i + 200), 3600);
+    if (asked !== turn) return {};
     for (const d of data ?? []) if (d.path && d.signedUrl) urls.set(d.path, { url: d.signedUrl, until: Date.now() + 50 * 60_000 });
   }
   return Object.fromEntries(paths.flatMap((p) => (urls.has(p) ? [[p, urls.get(p)!.url]] : [])));

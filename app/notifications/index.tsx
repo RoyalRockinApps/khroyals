@@ -8,7 +8,7 @@ import {
 } from '../../src/api/connect';
 import { notificationHref } from '../../src/comms/inbox';
 import { mayHave } from '../../src/comms/mfa';
-import { clearLocalNotifications, dismissLocal, localNotifications } from '../../src/comms/localInbox';
+import { clearShownLocal, dismissLocal, localNotifications } from '../../src/comms/localInbox';
 import { enablePush, pushStatus, type Permission } from '../../src/comms/push';
 import { clearUnread, refreshUnread } from '../../src/comms/unread';
 import { SwipeToDelete } from '../../src/comms/SwipeToDelete';
@@ -112,7 +112,7 @@ export default function NotificationsScreen() {
   const clearAll = () => {
     const go = () => {
       setItems([]);
-      Promise.all([clearMyNotifications(), clearLocalNotifications()])
+      Promise.all([clearMyNotifications(), clearShownLocal()])
         .catch((e) => { Alert.alert('Notifications', e.message); load(); });
     };
     if (Platform.OS === 'web') { if (globalThis.confirm?.('Clear all notifications?')) go(); return; }

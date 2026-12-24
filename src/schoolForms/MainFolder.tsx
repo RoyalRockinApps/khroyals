@@ -27,7 +27,7 @@ import { coverLine } from './coverLine';
 import { Folder } from './Folder';
 import { pastForms, pastNotes } from './folderLists';
 import { usesForms } from './FormsGate';
-import { loadHomeSnapshot, saveHomeSnapshot } from '../homeSnapshot';
+import { homeSaver, loadHomeSnapshot } from '../homeSnapshot';
 
 const OUTSIDE = SCHOOL.theme.dark;
 const TRIM = C.accent;
@@ -51,6 +51,7 @@ function useFolderData(person: Person | null, staffView: boolean) {
   }, [eligible]);
   const load = useCallback(async () => {
     if (!eligible) { setData(null); return; }
+    const save = homeSaver();
     try {
       const staff = live && isSchoolStaff(person);
       const [kids, news, forms, notes] = await Promise.all([
@@ -59,7 +60,7 @@ function useFolderData(person: Person | null, staffView: boolean) {
       const next = kids && kids.length === 0 ? null : { news: news[0] ?? null, forms, notes };
       fresh.current = true;
       setData(next);
-      saveHomeSnapshot({ folder: next });
+      save({ folder: next });
     } catch { /* keep what's shown; it loads again when the page comes back */ }
   }, [eligible, person]);
   useFocusEffect(useCallback(() => { load(); }, [load]));

@@ -2,7 +2,6 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { phone } = require('./support/account.cjs');
 const { deferred } = require('./support/fixture.cjs');
-const { regression } = require('./support/check.cjs');
 const { AsyncCache } = require('../src/api/cache.ts');
 const { retryingFetch, askForCode } = require('../src/api/retryFetch.ts');
 const { needsCodeFor, mayHave } = require('../src/comms/mfa.ts');
@@ -45,29 +44,57 @@ for (const method of ['signOutHere', 'signOut']) {
   });
 }
 
-for (const [suffix, next] of [['a', null], ['b', 'family-b']]) {
-  regression('R3' + suffix, 'Discard the last folder after an auth event switches to ' + (next || 'signed out'),
-    null, ['Example'], async t => {
-      const { change, api, home } = phone();
-      t.after(api.onAuthChange(() => {}));
-      change('family-a');
-      await home.saveHomeSnapshot({ folder: ['Example'] });
-      assert.equal((await home.loadHomeSnapshot()).uid, 'family-a');
-      change(next);
-      return (await home.loadHomeSnapshot())?.folder ?? null;
-    });
+for (const next of [null, 'family-b']) {
+  test('The last folder is gone, on the phone too, after an auth event switches to ' + (next || 'signed out'), async t => {
+    const { change, api, home, store } = phone();
+    t.after(api.onAuthChange(() => {}));
+    change('family-a');
+    await home.saveHomeSnapshot({ folder: ['Example'] });
+    assert.equal((await home.loadHomeSnapshot()).uid, 'family-a');
+    change(next);
+    assert.equal(await home.loadHomeSnapshot(), null);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(store.values.has('khroyals.home.v1'), false);
+  });
 }
 
-regression('R17', 'Concurrent Home saves keep all completed updates after restart',
-  ['admin', 'folder', 'kids', 'uid'], ['folder', 'uid'], async () => {
-    const { home, store } = phone();
-    await Promise.all([home.saveHomeSnapshot({ kids: true }), home.saveHomeSnapshot({ admin: false }),
-      home.saveHomeSnapshot({ folder: ['Example'] })]);
-    const inMemory = await home.loadHomeSnapshot();
-    const onDisk = await phone(store).home.loadHomeSnapshot();
-    assert.deepEqual(inMemory, onDisk);
-    return Object.keys(onDisk).sort();
-  });
+test('A folder asked for by the last family is not kept for the next one', async t => {
+  const { change, api, home, store } = phone();
+  t.after(api.onAuthChange(() => {}));
+  change('family-a');
+  const save = home.homeSaver();   // family A's folder is on its way
+  change('family-b');
+  save({ folder: ['Example'] });
+  await home.saveHomeSnapshot({ kids: false });
+  assert.deepEqual(await home.loadHomeSnapshot(), { uid: 'family-b', kids: false });
+  assert.doesNotMatch(store.values.get('khroyals.home.v1'), /Example/);
+});
+
+test('An account leaving at any moment of a save leaves none of it behind', async t => {
+  for (let steps = 0; steps < 12; steps++) {
+    const { change, api, home, store } = phone();
+    const off = api.onAuthChange(() => {});
+    change('family-a');
+    const saving = home.saveHomeSnapshot({ folder: ['Example'] });
+    for (let i = 0; i < steps; i++) await null;
+    change('family-b');
+    await saving;
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(await home.loadHomeSnapshot(), null, 'after ' + steps + ' steps');
+    assert.equal(store.values.has('khroyals.home.v1'), false, 'after ' + steps + ' steps');
+    off();
+  }
+});
+
+test('Concurrent Home saves keep all completed updates after restart', async () => {
+  const { home, store } = phone();
+  await Promise.all([home.saveHomeSnapshot({ kids: true }), home.saveHomeSnapshot({ admin: false }),
+    home.saveHomeSnapshot({ folder: ['Example'] })]);
+  const inMemory = await home.loadHomeSnapshot();
+  const onDisk = await phone(store).home.loadHomeSnapshot();
+  assert.deepEqual(inMemory, onDisk);
+  assert.deepEqual(Object.keys(onDisk).sort(), ['admin', 'folder', 'kids', 'uid']);
+});
 
 test('Cache refuses late reads after an account switch even when the new request finishes first', async () => {
   const cache = new AsyncCache(1000);
