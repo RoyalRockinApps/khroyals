@@ -3,12 +3,12 @@
 ## Release priorities
 
 **Hold the family rollout for both schools.** Move the onboarding records into restricted storage first.
-Keep the schools’ existing emergency and dismissal procedures in place. Load whitelists and student schedules from a file only with a build that has items 6 and 16 (built Dec 23, 2026), and pause paid ticket sales until the checks below pass.
+Keep the schools’ existing emergency and dismissal procedures in place. Load whitelists and student schedules from a file only with a build that has items 6 and 16 (iPhone build 2026.1224.322 or later, or an Android build from Dec 23, 2026 on), and pause paid ticket sales until the checks below pass.
 
 **December 23, 2026** · **2 critical** and **9 high** priorities · [The review items and how to close them](#production-readiness-review) (22 of 50 open) · [Roadmap phases](#phases)
 
-**Latest tests** · [90 new cases](PRODUCTION_PLAN.md#additional-local-tests) · 68 passed · **22 failed in strict mode across [12 additional findings](#additional-unit-and-integration-findings)**.
-The [earlier audit](#december-19-audit-evidence) reproduced 11 issues and flagged 4 database risks for verification. The [standard build](https://github.com/RoyalRockinApps/khroyals/actions/runs/50534243586) passed all 538 tests.
+**Latest tests (December 23, 2026)** · all 602 standard tests and every demo screen for both schools [passed](https://github.com/RoyalRockinApps/khroyals/actions/runs/51499639201) · [local agent tests](agent-tests/README.md): 333 of 348 passed, none failed, and **15 still reproduce open items below**.
+The [earlier audit](#december-19-audit-evidence) reproduced 11 issues and flagged 4 database risks for verification.
 
 | Priority | Finding | Potential impact |
 |---|---|---|
@@ -478,5 +478,5 @@ Working in the app and on the server today.
 | Staff | Standard / Staff view | Teachers, staff and admins switch the Main Page to Staff: Alerts, Classes, the Admin portal and the staff versions of Car Line, Calendar, Forms and Ask the School, marked in gold; coaches add Activities events and post in Volunteer. Everyone else has a thin gold bar across the screen in the switch's place |
 | Staff | Classes | One app for a teacher's classes: each class's roll and assignments, messages from students (Ask the Teacher), substitutes and check-out lists; the office's every-class roll, check in and out, and reported absences at the top |
 | Admin tools | In their apps | Sending a notification is on the bell page, routing questions in Ask the School (All questions), the Alert map in Alerts; each asks for the authenticator code right there, and the Admin portal (people and access) lists the ones an admin holds |
-| Builds | iPhone app on TestFlight | Version 1.0 builds with date build numbers go to the Core 4 testers with a What to Test note, through Beta App Review ([DEVELOPING §9](DEVELOPING.md#9-testflight-iphone-testers)) |
+| Builds | iPhone app on TestFlight | Version 1.0 builds with date build numbers go to the Core 4 and KH Faculty Beta 1 testers with a What to Test note, through Beta App Review ([DEVELOPING §9](DEVELOPING.md#9-testflight-iphone-testers)). Latest: 2026.1224.322, sent to both groups Dec 23, 2026 |
 | Builds | Web, Android and iPad | The KH Royals test APK builds on every push to `main`. The web app builds with `expo export` and still needs a host. On iPads and tablets, pages sit in a centered column with five Main Page tiles across |
