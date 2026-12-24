@@ -3,24 +3,26 @@
  * when and with whom. Every student by name (search), each opening their week (app/attendance/schedule.tsx): their
  * classes' meeting times and the blocks of their own the office keeps (speech, lunch, reading help). The office
  * (people.family or checkin.manage, in a verified session) loads a spreadsheet saved as CSV: the app reads it on the
- * device (src/schedule/scheduleFile.ts), shows how many rows and students it found and the rows it can't read, and on
- * Load each student in the file gets exactly its rows (their blocks before are replaced). Rows whose student isn't found
- * come back with the reason. Hall Pass shows the same schedule when picking a student and who they're going to.
+ * device (src/schedule/scheduleFile.ts), and the school's server says which student each row is (previewSchedules). Every
+ * student is listed with what the file replaces, those who share a name first, next to the rows it can't use and why. On
+ * Load each of those students gets exactly the file's rows, by their id, and nobody else's schedule changes. Hall Pass shows the same schedule when picking a student and who they're going to.
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { Stack, router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  errorText, importSchedules, isSchoolStaff, live, me as currentPerson, myAccess, session, studentSchedulesList,
-  type Access, type Person, type ScheduleImportResult, type ScheduleStudent,
+  errorText, importSchedules, isSchoolStaff, live, me as currentPerson, myAccess, previewSchedules, session, studentSchedulesList,
+  type Access, type Person, type ScheduleImportResult, type SchedulePreview, type ScheduleStudent,
 } from '../../src/api/connect';
+import { clock } from '../../src/absences/labels';
 import { gradeLabel } from '../../src/comms/grades';
 import { VerifyCard } from '../../src/comms/MfaGate';
 import { needsCodeFor } from '../../src/comms/mfa';
 import { Heading } from '../../src/hub';
 import { pickScheduleFile } from '../../src/schedule/pickScheduleFile';
-import { readScheduleFile, rowsToLoad, type ScheduleFile } from '../../src/schedule/scheduleFile';
+import { matchedRows, previewOrder, readScheduleFile, rowsToLoad, type ScheduleFile } from '../../src/schedule/scheduleFile';
+import { daysLabel } from '../../src/schedule/week';
 import { Button, C, Card, H, Input, Loading, P, s } from '../../src/ui';
 
 const PERMS = ['people.family', 'checkin.manage'];
@@ -32,6 +34,9 @@ export default function StudentSchedules() {
   const [list, setList] = useState<ScheduleStudent[] | null>(null);
   const [find, setFind] = useState('');
   const [file, setFile] = useState<(ScheduleFile & { name: string }) | null>(null);
+  const [preview, setPreview] = useState<SchedulePreview | null>(null);
+  const [trouble, setTrouble] = useState<string | null>(null);
+  const turn = useRef(0);   // a preview for a file that was put away is dropped
   const [result, setResult] = useState<ScheduleImportResult | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -55,16 +60,27 @@ export default function StudentSchedules() {
 
   const office = PERMS.some((x) => access?.permissions.includes(x)) || !live;
   const needsCode = !office && PERMS.some((x) => needsCodeFor(access, x));
+  const check = async (f: ScheduleFile) => {
+    const mine = ++turn.current;
+    setPreview(null); setTrouble(null);
+    const { rows } = rowsToLoad(f);
+    if (f.missing.length || !rows.length) return;
+    try { const p = await previewSchedules(rows); if (mine === turn.current) setPreview(p); }
+    catch (e) { if (mine === turn.current) setTrouble(errorText(e)); }
+  };
+  const putAway = () => { turn.current++; setFile(null); setPreview(null); setTrouble(null); };
   const choose = async () => {
     try {
       const f = await pickScheduleFile();
-      if (f) { setFile({ ...readScheduleFile(f.name, f.text), name: f.name }); setResult(null); }
+      if (!f) return;
+      const read = readScheduleFile(f.name, f.text);
+      setFile({ ...read, name: f.name }); setResult(null); check(read);
     } catch (e) { Alert.alert('Student schedules', errorText(e)); }
   };
   const loadFile = async () => {
-    if (!file) return;
+    if (!file || !preview) return;
     setLoading(true);
-    try { setResult(await importSchedules(rowsToLoad(file).rows)); setFile(null); load(); }
+    try { setResult(await importSchedules(matchedRows(rowsToLoad(file).rows, preview))); putAway(); load(); }
     catch (e) { Alert.alert('Student schedules', errorText(e)); }
     finally { setLoading(false); }
   };
@@ -84,11 +100,11 @@ export default function StudentSchedules() {
           </View>
           <P muted>A spreadsheet saved as CSV, a row for each time a student is somewhere, with these column headers:</P>
           <Text style={{ fontFamily: 'Courier', color: C.ink, fontSize: 13 }}>Student, Grade, Days, Start, End, What, Where, With</Text>
-          <P muted>Days like “MWF”, “Tue/Thu” or “Every day”; times like “1:00 PM”; With is a teacher’s name or email. Each student in the file gets exactly its rows.</P>
+          <P muted>Days like “MWF”, “Tue/Thu” or “Every day”; times like “1:00 PM”; With is a teacher’s name or email. If two students share a name, add a Birthday column. You’ll see who each row is before anything changes.</P>
           <Button label="Choose a file" onPress={choose} />
         </Card>
       )}
-      {file && <FilePreview file={file} loading={loading} onLoad={loadFile} onCancel={() => setFile(null)} />}
+      {file && <FilePreview file={file} preview={preview} trouble={trouble} loading={loading} onLoad={loadFile} onRetry={() => check(file)} onCancel={putAway} />}
       {result && (
         <Card style={{ gap: 6 }}>
           <View style={s.row}>
@@ -120,24 +136,50 @@ export default function StudentSchedules() {
   );
 }
 
-/** What a picked file holds before it's loaded: its rows and students, and the rows it can't read. */
-function FilePreview({ file, loading, onLoad, onCancel }: { file: ScheduleFile & { name: string }; loading: boolean; onLoad: () => void; onCancel: () => void }) {
+/** What loading a picked file will do: every student it matched and what it replaces, and the rows left out. */
+function FilePreview({ file, preview, trouble, loading, onLoad, onRetry, onCancel }: {
+  file: ScheduleFile & { name: string }; preview: SchedulePreview | null; trouble: string | null; loading: boolean;
+  onLoad: () => void; onRetry: () => void; onCancel: () => void;
+}) {
   const ok = rowsToLoad(file);
-  const bad = file.rows.filter((r) => r.problem);
+  const out = [
+    ...file.rows.flatMap((r) => (r.problem ? [{ line: r.line, student: r.student, reason: r.problem }] : [])), ...(preview?.missed ?? []),
+  ].sort((a, b) => a.line - b.line);
+  const students = preview ? previewOrder(preview.students) : [];
+  const replaced = students.filter((x) => x.before.length > 0).length;
+  const times = students.reduce((n, x) => n + x.lines.length, 0);
   return (
     <Card style={{ gap: 8 }}>
       <H>{file.name}</H>
       {file.missing.length > 0 ? (
         <P>This file needs a header row with these columns: {file.missing.join(', ')}. Add them in the first row and save it as CSV again.</P>
-      ) : (
-        <P>{ok.rows.length} {ok.rows.length === 1 ? 'row' : 'rows'} for {ok.students} {ok.students === 1 ? 'student' : 'students'}. Their schedules before are replaced by these.</P>
-      )}
-      {bad.length > 0 && <P muted>{bad.length} {bad.length === 1 ? 'row is' : 'rows are'} left out:</P>}
-      {bad.slice(0, 20).map((r) => <Text key={r.line} style={{ color: AMBER }}>Row {r.line}{r.student ? ` (${r.student})` : ''}: {r.problem}</Text>)}
-      {bad.length > 20 && <Text style={{ color: C.muted }}>…and {bad.length - 20} more.</Text>}
+      ) : trouble ? (
+        <><Text style={{ color: C.danger }}>Couldn’t check the file: {trouble}</Text><Button kind="ghost" label="Try again" onPress={onRetry} /></>
+      ) : preview ? (
+        <P>{times} {times === 1 ? 'time' : 'times'} for {students.length} {students.length === 1 ? 'student' : 'students'}.{' '}
+          {replaced ? `${replaced} of them already ${replaced === 1 ? 'has' : 'have'} times of their own, which this file replaces.` : 'None of them has times of their own yet.'}</P>
+      ) : ok.rows.length > 0 ? <><P muted>Finding each student…</P><Loading /></> : null}
+      {out.length > 0 && <Text style={{ fontWeight: '700', color: AMBER }}>{out.length} {out.length === 1 ? 'row is' : 'rows are'} left out:</Text>}
+      {out.slice(0, 20).map((r) => <Text key={r.line} style={{ color: AMBER }}>Row {r.line}{r.student ? ` (${r.student})` : ''}: {r.reason}</Text>)}
+      {out.length > 20 && <Text style={{ color: C.muted }}>…and {out.length - 20} more.</Text>}
+      {students.map((x) => (
+        <View key={x.id} style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8, gap: 2 }}>
+          <View style={s.row}>
+            <Text style={{ flex: 1, fontWeight: '700', color: C.ink }}>{x.name}</Text>
+            <Text style={{ color: C.muted }}>{x.grade != null ? gradeLabel(x.grade) : 'No grade'}</Text>
+          </View>
+          <Text style={{ color: C.muted }}>{x.lines.length} {x.lines.length === 1 ? 'time' : 'times'} (row{x.lines.length === 1 ? '' : 's'} {x.lines.join(', ')})</Text>
+          {x.sameName && <Text style={{ color: AMBER, fontWeight: '700' }}>Another student here has this name. Check that this is the right one.</Text>}
+          {x.before.length > 0 && (
+            <Text style={{ color: AMBER }}>Replaces {x.before.map((b) => `${b.title} (${daysLabel(b.weekdays)}, ${clock(b.start)}–${clock(b.end)})`).join('; ')}</Text>
+          )}
+        </View>
+      ))}
       <View style={[s.row, { justifyContent: 'flex-end' }]}>
         <Button kind="ghost" label="Cancel" onPress={onCancel} />
-        {file.missing.length === 0 && ok.rows.length > 0 && <Button label={loading ? 'Loading…' : 'Load'} disabled={loading} onPress={onLoad} />}
+        {students.length > 0 && (
+          <Button label={loading ? 'Loading…' : `Load ${students.length} ${students.length === 1 ? 'student' : 'students'}`} disabled={loading} onPress={onLoad} />
+        )}
       </View>
     </Card>
   );

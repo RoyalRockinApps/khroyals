@@ -26,9 +26,10 @@ function chat({ signedIn = true, live = true, failAt, cleanupFails = false } = {
       },
     };
   } };
+  const client = { live, run: async result => (await result) ?? [], sb: () => ({ storage }) };
   const api = fixture('src/api/chatFiles.ts', {
-    './session': { current: signedIn ? { id: 'sender' } : null },
-    './client': { live, run: async result => result, sb: () => ({ storage }) }, '../chat/files': files,
+    './session': { current: signedIn ? { id: 'sender' } : null }, './client': client, '../chat/files': files,
+    './uploads': fixture('src/api/uploads.ts', { './client': client, './errors': require('../src/api/errors.ts') }),
   });
   return {
     uploads, removed, urls: api.chatFileUrls,
@@ -59,17 +60,25 @@ test('Successful uploads keep selection order, scope paths by chat and sender an
   }
   assert.deepEqual(c.removed, []);
 });
-test('A failed second upload cleans up just the first and never posts a message', async () => {
+test('A failed second upload cleans up both, since it may have arrived, and never posts a message', async () => {
   const c = chat({ failAt: 1 });
   await assert.rejects(c.send(assert.fail), /Upload interrupted/);
   assert.equal(c.uploads.length, 1);
-  assert.deepEqual(c.removed, [c.uploads[0].path]);
+  assert.equal(c.removed[0], c.uploads[0].path);
+  assert.equal(c.removed[1], c.uploads[0].path.replace('-1.pdf', '-2.pdf'));
+  assert.equal(c.removed.length, 2);
 });
-test('A failed post requests cleanup for every upload and preserves the original error', async () => {
+test('A refused message requests cleanup for every upload and preserves the original error', async () => {
   const c = chat({ cleanupFails: true });
-  await assert.rejects(c.send(async () => { throw Error('Message rejected'); }), /Message rejected/);
+  await assert.rejects(c.send(async () => { throw Object.assign(Error('Message rejected'), { code: 'P0001' }); }), /Message rejected/);
   assert.equal(c.removed.length, 2);
   assert.deepEqual(c.removed, c.uploads.map(u => u.path));
+});
+test('A message sent without an answer keeps its files: it may be in the chat', async () => {
+  const c = chat();
+  await assert.rejects(c.send(async () => { throw TypeError('Network request failed'); }), /Network request failed/);
+  assert.equal(c.uploads.length, 2);
+  assert.deepEqual(c.removed, []);
 });
 test('A missing signed URL cannot be paired with another attachment', async () => {
   const c = chat();

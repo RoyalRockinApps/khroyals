@@ -16,6 +16,7 @@ import {
   me as currentPerson, myAccess, myChildren, requestTranscript, session, type CollegeDate, type CollegeOpportunity, type CollegePlan,
   type OpportunityStatus, type Person, type TranscriptMethod,
 } from '../../src/api/connect';
+import { CouldntLoad } from '../../src/CouldntLoad';
 import { PAST_STYLE, PastToggle, usePastToggle } from '../../src/calendar/PastToggle';
 import { schoolToday } from '../../src/calendar/past';
 import { DateCard, OpportunityCard, RequestCard, StepRow } from '../../src/college/parts';
@@ -37,6 +38,7 @@ export default function College() {
   const [tab, setTab] = useState<Tab>(TABS.some(([k]) => k === params.tab) ? params.tab as Tab : 'checklist');
   const [data, setData] = useState<Data | null>(null);
   const [kid, setKid] = useState<string | null>(params.child ?? null);
+  const [failed, setFailed] = useState<unknown>(null);
   const [open, setOpen] = useState<number | null>(null);   // a grade opened besides the student's own
   const [form, setForm] = useState<{ sendTo: string; method: TranscriptMethod; address: string; neededBy: string; note: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,7 +52,7 @@ export default function College() {
       const student = me?.schoolRole === 'student';
       const [access, kids] = await Promise.all([
         live && me && !student ? myAccess().catch(() => null) : Promise.resolve(null),
-        live && me && !student && !isFamily(me) ? myChildren().catch(() => [] as Person[]) : Promise.resolve([] as Person[]),
+        live && me && !student && !isFamily(me) ? myChildren() : Promise.resolve([] as Person[]),
       ]);
       const teens = kids.filter((k) => (k.grade ?? 0) >= 9 && (k.grade ?? 0) <= 12);
       const whose = params.student ?? (student ? null : kid ?? teens[0]?.id ?? null);
@@ -59,7 +61,8 @@ export default function College() {
         theirs ? collegePlan(whose) : Promise.resolve(null), collegeDates(), theirs ? collegeOpportunities(whose) : Promise.resolve([]),
       ]);
       setData({ me, plan, dates, aid, kids: teens, counselor: !live || mayHave(access, 'college.manage') });
-    } catch (e) { oops(e); setData((d) => d ?? { me: null, plan: null, dates: [], aid: [], kids: [], counselor: false }); }
+      setFailed(null);
+    } catch (e) { setFailed(e); }   // said on the screen, which tries again
   }, [kid, params.student]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -67,7 +70,8 @@ export default function College() {
     ? () => <ManageButton app="College & Career" items={[{ icon: 'school-outline', label: 'Counseling tools', sub: 'Students, aid, transcripts, dates, checklist', href: '/college/counsel' }]} />
     : undefined;
   const header = <Stack.Screen options={{ title: 'College & Career', headerRight: gear }} />;
-  if (!data) return <>{header}<Loading /></>;
+  const trouble = !!failed && <CouldntLoad what="College & Career" error={failed} onRetry={load} />;
+  if (!data) return trouble ? <View style={[s.screen, s.pad]}>{header}{trouble}</View> : <>{header}<Loading /></>;
   const { me, plan, dates } = data;
   const box = (body: React.ReactNode) => <View style={[s.screen, s.pad]}>{header}{body}</View>;
   if (!me || me.pending) return box(<Card><P muted>Sign in with an approved account to see College & Career.</P></Card>);
@@ -103,6 +107,7 @@ export default function College() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
       {header}
+      {trouble}
       {data.kids.length > 1 && !params.student && (
         <View style={[s.row, { gap: 6, flexWrap: 'wrap' }]}>
           {data.kids.map((k) => (

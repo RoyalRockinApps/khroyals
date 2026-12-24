@@ -4,7 +4,7 @@ import type { BusyLimits, InvitePerson, Opportunity, Signup, VolunteerAttendance
 import { live, rpc, run, sb } from './client';
 import type { Json } from './database.types';
 import { current } from './session';
-import { removeStoredPhoto, signedPhotoUrls, uploadJpeg } from './storage';
+import { dropUnsavedPhoto, removeStoredPhoto, signedPhotoUrls, uploadJpeg } from './storage';
 import { schoolToday } from '../calendar/past';
 import { toAttendance, toInvite, toMessage, toOpportunity, toSignup, toVolunteerEvent } from './mappers';
 import { enumValue } from './validation';
@@ -49,7 +49,7 @@ export async function setVolunteerPhoto(of: { opportunityId: string } | { eventI
       ? await rpc('volunteer_set_image', { p_opportunity: of.opportunityId, p_image: path })
       : await rpc('volunteer_event_set_image', { p_event: of.eventId, p_image: path });
   } catch (error) {
-    if (path) await removeStoredPhoto('volunteer', path).catch(() => {});
+    if (path) await dropUnsavedPhoto('volunteer', path, error);
     throw error;
   }
   // Someone else's old photo stays (only its uploader removes it); that mustn't fail the change.

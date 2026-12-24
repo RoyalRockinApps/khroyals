@@ -4,6 +4,7 @@ import type { Assignment, AssignmentFile, ChildAssignment, Section, StudentWork 
 import { WORK_TYPES, type WorkType } from '../assignments/fileTypes';
 import { live, rpc, run, sb } from './client';
 import { current } from './session';
+import { removeFiles, saveWithFiles } from './uploads';
 
 const FILES = 'assignment-files';
 
@@ -63,27 +64,23 @@ export function subscribeAssignments(onChange: () => void): () => void {
 /** A file picked to turn in (src/assignments/pickWork.ts). */
 export type WorkUpload = { name: string; mimeType: WorkType; body: ArrayBuffer | Blob; size: number };
 
-/**
- * A student turns in a file for a class assignment: uploaded into their own folder, then added. A file that couldn't
- * be added isn't left behind.
- */
+/** A student turns in a file for a class assignment: uploaded into their own folder, then added. */
 export async function turnInWork(assignmentId: string, f: WorkUpload): Promise<AssignmentFile> {
   const me = current?.id;
   if (!live || !me) throw new Error('Sign in first.');
   const path = `${me}/${assignmentId}/${Date.now().toString(36)}.${WORK_TYPES[f.mimeType].ext}`;
-  await run(sb().storage.from(FILES).upload(path, f.body, { contentType: f.mimeType }));
-  try {
-    return fileOf(await rpc('assignment_file_add', { p_assignment: assignmentId, p_path: path, p_name: f.name, p_mime: f.mimeType, p_size: f.size }));
-  } catch (e) {
-    await sb().storage.from(FILES).remove([path]).catch(() => {});
-    throw e;
-  }
+  return saveWithFiles(FILES, (put) => put(path, f.body, f.mimeType),
+    async () => fileOf(await rpc('assignment_file_add', { p_assignment: assignmentId, p_path: path, p_name: f.name, p_mime: f.mimeType, p_size: f.size })),
+    async () => {
+      const [row] = await run(sb().from('assignment_files').select('*').eq('path', path));
+      return row ? { answer: fileOf(row) } : null;
+    });
 }
 
-/** A student takes back a file they turned in (and its upload). */
-export async function removeWork(fileId: string) {
+/** A student takes back a file they turned in. False: the teacher no longer has it, but the file is still to be deleted, which the school's server does. */
+export async function removeWork(fileId: string): Promise<boolean> {
   const path = await rpc('assignment_file_remove', { p_id: fileId });
-  if (path) await sb().storage.from(FILES).remove([path]).catch(() => {});
+  return !path || removeFiles(FILES, [path]);
 }
 
 /** For the class's teachers: every student in the class and the files they turned in; null for anyone else. */

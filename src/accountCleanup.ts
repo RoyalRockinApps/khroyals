@@ -3,7 +3,7 @@
  * what goes. It runs however the account leaves: signed out here, signed out by the server (another device signed in, the
  * authenticator was reset, the sign-in ran out), another account signing in, or a sign-in that ended while the app was
  * closed. Losing the connection isn't leaving. src/api/session.ts clears the profile, the directory, photo links and the
- * Main Page's kept answers itself, and app/_layout.tsx starts every screen fresh (useAccountTurn).
+ * Main Page's kept answers itself (again here, for a sign-in that ended while the app was closed), and app/_layout.tsx starts every screen fresh (useAccountTurn).
  *
  * Anything new that's kept for an account, on the phone or in memory, is cleared here
  * (tests/shared-phone.test.ts lists everything that stores).
@@ -11,7 +11,7 @@
 import { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  forgetBlocks, forgetGalleryLinks, forgetSupportMode, live, onAccountLeft, onAuthChange, storedAccount,
+  dropKeptDirectory, forgetBlocks, forgetGalleryLinks, forgetSupportMode, live, onAccountLeft, onAuthChange, storedAccount,
 } from './api/connect';
 import { pauseAutoCheckIn, resumeAutoCheckIn } from './carline/autoCheckIn';
 import { forgetCarPass } from './carline/carPass';
@@ -20,6 +20,7 @@ import { clearLocalNotifications } from './comms/localInbox';
 import { clearMessages } from './comms/messages';
 import { forgetPush } from './comms/push';
 import { clearUnread } from './comms/unread';
+import { clearHomeSnapshot } from './homeSnapshot';
 import { forgetRecentActivities } from './sports/recent';
 import { stopTour } from './tour/tour';
 
@@ -33,7 +34,7 @@ const inMemory = [clearUnread, clearMessages, forgetChatFileLinks, forgetGallery
 
 /** What's kept on the phone or set up on it. Each starts at once, so an answer still on its way is already too late. */
 const onPhone = (uid: string) => Promise.all([
-  clearLocalNotifications, forgetRecentActivities, forgetCarPass, forgetPush, () => pauseAutoCheckIn(uid),
+  dropKeptDirectory, clearHomeSnapshot, clearLocalNotifications, forgetRecentActivities, forgetCarPass, forgetPush, () => pauseAutoCheckIn(uid),
 ].map(attempt));
 
 let work: Promise<unknown> = Promise.resolve();

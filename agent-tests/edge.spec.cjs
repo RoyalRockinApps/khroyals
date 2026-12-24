@@ -251,3 +251,53 @@ test('The push worker checkpoints and releases the same claimed notification', a
 });
 regression('R10', 'Keep the accepted provider ticket ID for later delivery checks', true, false, async () =>
   JSON.stringify(await dispatch()).includes('receipt-example'));
+
+// remove-files: the database's list, claimed a batch at a time; Storage deletes what it can.
+function sweeper(batches, { broken = [], stays = [], throws = false } = {}) {
+  const removed = [], failed = [], claims = [];
+  const run = handler('remove-files', { db: {
+    rpc: async (name, args) => {
+      if (name === 'unused_files_failed') { failed.push(args); return { data: null }; }
+      assert.equal(name, 'unused_files_claim');
+      claims.push(args);
+      return batches === 'down' ? { error: { message: 'secret path in the error' } } : { data: batches.shift() ?? [] };
+    },
+    storage: { from: bucket => ({ remove: async paths => {
+      if (throws) throw new TypeError('fetch failed');
+      if (broken.includes(bucket)) return { data: null, error: { message: 'Storage is down' } };
+      const gone = paths.filter(p => !stays.includes(p));
+      removed.push(...gone.map(p => bucket + '/' + p));
+      return { data: gone.map(name => ({ name })), error: null };
+    } }) },
+  } });
+  return { run, removed, failed, claims };
+}
+const file = (bucket, path) => ({ bucket, path });
+test('remove-files deletes just what the database hands it, batch by batch, for any caller', async () => {
+  const s = sweeper([[file('gallery', 'a.jpg'), file('absence-notes', 'n.pdf')], [file('gallery', 'b.jpg')]]);
+  const answer = await s.run('', { bucket: 'gallery', path: 'someone-elses.jpg' }, false);
+  assert.deepEqual([answer.status, await answer.json()], [200, { removed: 3, failed: 0 }]);
+  assert.deepEqual(s.removed, ['gallery/a.jpg', 'absence-notes/n.pdf', 'gallery/b.jpg']);
+  assert.deepEqual(s.failed, []);
+});
+test('remove-files goes on past a bucket it cannot delete from, and the database hears why', async () => {
+  const s = sweeper([[file('gallery', 'a.jpg'), file('absence-notes', 'n.pdf'), file('gallery', 'b.jpg')]], { broken: ['gallery'] });
+  assert.deepEqual(await (await s.run()).json(), { removed: 1, failed: 2 });
+  assert.deepEqual(s.removed, ['absence-notes/n.pdf']);
+  assert.deepEqual(s.failed, [{ p_bucket: 'gallery', p_paths: ['a.jpg', 'b.jpg'], p_error: 'Storage is down' }]);
+});
+test('remove-files counts only files Storage says are gone, and no answer as not gone', async () => {
+  const s = sweeper([[file('gallery', 'a.jpg'), file('gallery', 'b.jpg')]], { stays: ['b.jpg'] });
+  assert.deepEqual(await (await s.run()).json(), { removed: 1, failed: 1 });
+  const none = sweeper([[file('gallery', 'a.jpg')]], { throws: true });
+  assert.deepEqual(await (await none.run()).json(), { removed: 0, failed: 1 });
+  assert.match(none.failed[0].p_error, /fetch failed/);
+});
+test('remove-files stops after ten batches and never repeats a database error to its caller', async () => {
+  const s = sweeper(Array.from({ length: 30 }, (_, i) => [file('gallery', i + '.jpg')]));
+  assert.deepEqual(await (await s.run()).json(), { removed: 10, failed: 0 });
+  assert.equal(s.claims.length, 10);
+  const down = await sweeper('down').run();
+  assert.equal(down.status, 503);
+  assert.ok(!(await down.text()).includes('secret'));
+});

@@ -59,10 +59,11 @@ export async function whitelist(): Promise<Whitelist> {
   return (await rpc('allowed_emails_list')) as unknown as Whitelist;
 }
 
-export async function saveAllowedEmail(e: { email: string; firstName?: string; lastName?: string; role: string; note?: string }) {
+/** `tier` and `note`: what the entry already has, when it's on the list (they're replaced by what's sent). */
+export async function saveAllowedEmail(e: { email: string; firstName?: string; lastName?: string; role: string; tier?: string | null; note?: string }) {
   if (!live) throw demo();
   await rpc('allowed_email_save', {
-    p_email: e.email, p_first: e.firstName ?? '', p_last: e.lastName ?? '', p_role: e.role ?? null, p_tier: null, p_note: e.note ?? '',
+    p_email: e.email, p_first: e.firstName ?? '', p_last: e.lastName ?? '', p_role: e.role ?? null, p_tier: e.tier ?? null, p_note: e.note ?? '',
   });
 }
 

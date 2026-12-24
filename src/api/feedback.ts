@@ -1,7 +1,7 @@
 /** feedback: internal API implementation. Screens import the connect facade. */
 import type { Feedback, FeedbackWorkshop } from './types';
 import { live, rpc, run, sb } from './client';
-import { current } from './session';
+import { current, session } from './session';
 import { enumValue } from './validation';
 import { PRIORITIES, STATUSES, type FeedbackKind, type FeedbackPriority, type FeedbackStatus } from '../feedback/kinds';
 
@@ -9,7 +9,7 @@ const noServer = () => { throw new Error('Feedback needs the school server; this
 
 /** The signed-in person's feedback, or (triage) everyone's, newest first. */
 export async function listFeedback(): Promise<Feedback[]> {
-  if (!live || !current) return [];
+  if (!live || !(current ?? await session())) return [];
   return (await rpc('feedback_list')).map((r) => ({
     id: r.id, authorId: r.author_id, authorName: r.author_name ?? '', authorRole: r.author_role ?? null,
     kind: r.kind === 'idea' ? 'idea' : 'bug', area: r.area, title: r.title, details: r.details ?? '', device: r.device ?? '',
@@ -32,7 +32,7 @@ export async function triageFeedback(id: string, t: { status: FeedbackStatus; pr
 
 /** Triage: every workshop, soonest first (undated last). */
 export async function listWorkshops(): Promise<FeedbackWorkshop[]> {
-  if (!live || !current) return [];
+  if (!live || !(current ?? await session())) return [];
   const rows = await run(sb().from('feedback_workshops').select('*').order('held_on', { nullsFirst: false }).order('created_at'));
   return rows.map((r) => ({ id: r.id, title: r.title, description: r.description, heldOn: r.held_on, createdAt: r.created_at }));
 }

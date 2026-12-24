@@ -8,7 +8,8 @@
  */
 import { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { live, sb } from './api/client';
+import { live, signInKey } from './api/client';
+import { signedInAs } from './api/offline';
 import type { Person } from './api/types';
 
 const KEY = 'khroyals.home.v1';
@@ -16,10 +17,10 @@ const KEY = 'khroyals.home.v1';
 /** `folder`: the Class Folder's papers as last loaded (src/schoolForms/MainFolder.tsx); null when it has none to show. */
 export type HomeSnapshot = { uid: string; person?: Person; admin?: boolean; announce?: boolean; kids?: boolean; folder?: unknown };
 
-/** The signed-in account's id, from the sign-in stored on the phone (no network). */
+/** The signed-in account's id, from the sign-in stored on the phone (no network, so one that ran out still counts). */
 async function signedInId(): Promise<string | null> {
   if (!live) return null;
-  try { return (await sb().auth.getSession()).data.session?.user.id ?? null; } catch { return null; }
+  try { return signedInAs(await AsyncStorage.getItem(signInKey))?.id ?? null; } catch { return null; }
 }
 
 let loaded: Promise<HomeSnapshot | null> | null = null;

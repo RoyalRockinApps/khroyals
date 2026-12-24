@@ -112,14 +112,14 @@ for (const school of SCHOOLS) describe(school + ' / migrations and school settin
     assert.deepEqual(peer.schedule.items.map(r => r.title), ['Existing']);
   });
 
-  regression('R16d', 'A grade 1.0 spreadsheet must preserve the other student’s grade 10 schedule',
-    ['Existing'], ['Lab'], async () => {
-      await sameNameStudents();
-      await scheduleImport('1.0', 'Lab');
-      await ctx.reset();
-      const rows = await ctx.rows('select activity from student_schedule_blocks where student_id=$1', [ctx.ids.peer]);
-      return rows.map(r => r.activity);
-    });
+  test('[R16d] A grade 1.0 spreadsheet preserves the other student’s grade 10 schedule', async () => {
+    await sameNameStudents();
+    await scheduleImport('1.0', 'Lab');
+    for (const grade of ['13', '1-2']) assert.equal((await scheduleImport(grade, 'Wrong')).blocks, 0);
+    await ctx.reset();
+    const own = async id => (await ctx.rows('select activity from student_schedule_blocks where student_id=$1', [id])).map(r => r.activity);
+    assert.deepEqual([await own(ctx.ids.peer), await own(ctx.ids.child)], [['Existing'], ['Lab']]);
+  });
 
   test('A teacher and an unverified director cannot issue an emergency alert', async () => {
     await ctx.as('teacher');

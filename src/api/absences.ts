@@ -2,6 +2,7 @@
 import type { AbsenceKind, AbsenceReason } from '../absences/labels';
 import { live, rpc, run, sb } from './client';
 import { current } from './session';
+import { removeFiles, saveWithFiles } from './uploads';
 
 export type AbsenceReport = {
   id: string; studentId: string; student: string; grade: number | null; kind: AbsenceKind; startsOn: string; endsOn: string;
@@ -37,27 +38,25 @@ export async function reportAbsence(a: { studentId: string; kind: AbsenceKind; s
 
 /**
  * A parent attaches a doctor's note to their report: uploaded into their own folder, then attached (the office is
- * told). The file it replaces is removed; a file that couldn't be attached isn't left behind.
+ * told). The file it replaces is removed (the other parent's upload: by the school's server).
  */
 export async function attachDoctorNote(reportId: string, f: DoctorNoteFile) {
   const me = current?.id;
   if (!live || !me) throw new Error('Sign in first.');
   const path = `${me}/${reportId}/${Date.now().toString(36)}.${f.mimeType === 'application/pdf' ? 'pdf' : 'jpg'}`;
-  await run(sb().storage.from(NOTES).upload(path, f.body, { contentType: f.mimeType }));
-  let old: string | null;
-  try {
-    old = await rpc('absence_attach_note', { p_id: reportId, p_path: path });
-  } catch (e) {
-    await sb().storage.from(NOTES).remove([path]).catch(() => {});
-    throw e;
-  }
-  if (old) await sb().storage.from(NOTES).remove([old]).catch(() => { /* the other parent's upload: theirs to remove */ });
+  const old = await saveWithFiles<void, string | null>(NOTES, (put) => put(path, f.body, f.mimeType),
+    () => rpc('absence_attach_note', { p_id: reportId, p_path: path }),
+    async () => {
+      const [report] = await run(sb().from('absence_reports').select('doctor_note').eq('id', reportId));
+      return report?.doctor_note === path ? { answer: null } : null;
+    });
+  if (old) await removeFiles(NOTES, [old]);
 }
 
-/** A parent takes the doctor's note off their report. */
-export async function removeDoctorNote(reportId: string) {
-  const old = await rpc('absence_attach_note', { p_id: reportId, p_path: null });
-  if (old) await sb().storage.from(NOTES).remove([old]).catch(() => {});
+/** A parent takes the doctor's note off their report. False: it's off, but its file is still to be deleted, which the school's server does. */
+export async function removeDoctorNote(reportId: string): Promise<boolean> {
+  const old: string | null = await rpc('absence_attach_note', { p_id: reportId, p_path: null });
+  return !old || removeFiles(NOTES, [old]);
 }
 
 /** A link to open a doctor's note for five minutes (the child's parents and the office only). */

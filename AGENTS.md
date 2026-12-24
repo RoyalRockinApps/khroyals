@@ -63,7 +63,12 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   `whitelist_only` setting is 'on', only emails in `app.allowed_emails` (private) make an account: Supabase's before-user-created
   hook (`public.hook_before_user_created`, switched on in the dashboard) refuses the rest, and `app.handle_new_user` does too as
   the backstop; a student login (the child's profile already exists) always gets through. `people.approve` holders keep the list
-  (`allowed_email_save` / `_remove` / `_import`; Admin portal → Who can sign up, `src/admin/WhitelistPanel.tsx`). **Being on the
+  (`allowed_email_save` / `_remove` / `_import`; Admin portal → Who can sign up, `src/admin/WhitelistPanel.tsx`).
+  **A pasted list is never guessed at** (`src/admin/whitelistText.ts`, `tests/clean-start.test.ts`): columns go by their headers,
+  or in order without them; only an empty role takes the default; an unknown role, a line that reads two ways or an email twice
+  with two roles is a problem, and nothing saves while there is one. Everyone is shown with their role, and what changes for
+  people already listed, first. `allowed_emails_import` loads whole or not at all and never changes an entry with an admin role;
+  `allowed_email_save` replaces an entry, so pass on its `tier` and `note`. **Being on the
   list is the school's approval** (migration `…_whitelist_is_approval.sql`): every entry carries a role (`school_role` not null;
   saved without one it's a Parent, until an administrator changes the account in People), given with its admin role
   (`admins.manage` only) the moment the account is made, and an account that signed up before its entry had one gets it as soon
@@ -115,6 +120,11 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   **Losing the connection isn't signing out**: Supabase first reports nobody signed in when a sign-in can't be renewed offline,
   so believe only `SIGNED_OUT`, another account, or `storedAccount()` being null (undefined: can't tell). Automatic check-in is
   paused, not lost: it comes back when the same parent signs in on that phone again, and nobody else inherits it.
+  **A phone holding a sign-in never asks as a visitor** (`src/api/renew.ts`, `tests/renew.test.ts`): Supabase would send
+  requests with the public key while a sign-in that ran out can't be renewed, and the database answers a visitor with empty
+  lists. `asMe` renews it as soon as the server answers, or fails the request like any dropped connection; keep it outermost
+  in the client's `fetch`. A read that starts with `if (!live || !current) return []` answers "none" when a screen opened
+  straight from a link asks before anyone is known: use `current ?? await session()`.
 - **App Admin** (`admin_tier = 'app_admin'`; Pat, Dec 23, 2026; migration `…_app_admin.sql`): full access for the people who
   build and test the app (Ben and Pat), kept apart from the school's Directors. It holds every Director permission
   (a new permission goes to both roles; `tests/db.test.ts` compares), passes `app.is_director()`, counts for "at least one
@@ -394,9 +404,11 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   `schedule.tsx`): a student's week is their sections' `section_meetings` plus blocks of their own (what, weekdays, times,
   place, and who with: a staff member's id or a name as written). The office (`app.edits_student_schedules`: people.family or
   checkin.manage, so `aal2`) adds and changes blocks (`student_schedule_block_save` / `_delete`) or loads a CSV
-  (`student_schedule_import`: read on the device by `src/schedule/scheduleFile.ts`, `tests/schedule-file.test.ts`; students
-  matched by name and grade, staff by email or name, `app.schedule_person`; each student in the file gets exactly its rows,
-  the rest come back in `missed`). Staff, a sub on duty for one of their classes, the student and their parents read it
+  (read on the device by `src/schedule/scheduleFile.ts`, `tests/schedule-file.test.ts`). **It never guesses a student**:
+  `app.schedule_match` finds each row's by id, or by name with the grade and birthday; a grade it can't read, or a name two
+  students share, misses the row. The office sees who each row is and what it replaces (`student_schedule_preview`), and the
+  load (`student_schedule_import`) sends those ids back: each student shown gets exactly the file's rows, the rest come back
+  in `missed`. Staff are matched by email or name (`app.schedule_person`). Staff, a sub on duty for one of their classes, the student and their parents read it
   (`app.sees_student_schedule`, `student_schedule`; never Family accounts). `app.student_where` says where they should be now
   and next (a block before a class it overlaps).
   **Hall Pass** (`hall_passes`; `app/attendance/hall-pass.tsx`, `new-hall-pass.tsx`): a teacher, staff member or a sub on duty
@@ -791,6 +803,15 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   `daily_verse_save`'s rules first, so a file loads whole or not at all; the file is never uploaded); students see it on
   top of their Planner (`src/devotion/VerseCard.tsx`, `daily_verse_today`: today's, else the last week's latest).
   Everyone signed in may read them; quote a translation the school may use (the KJV is free to quote).
+- **Files saved with a record** (`src/api/uploads.ts`, `tests/uploads.test.ts`): upload and save through `saveWithFiles`
+  (a single photo: `replacePhoto` / `dropUnsavedPhoto`). **After a save with no answer, never delete the file**: it may be
+  saved, so only a refusal from the database (`wasRefused`) does; `saved` reads the record back. `removeFiles` says whether
+  the files are gone, since Storage leaves out someone else's without an error. The server finishes the rest (migration
+  `…_unused_files.sql`): in the buckets `app.file_used` knows (gallery, absence-notes, assignment-files, folder-files) a file
+  in use can't be deleted from the app, one a record lets go of goes on `app.unused_files` (trigger `file_dropped`), uploads
+  never saved join it after a day, and the `remove-files` Edge Function deletes them. A new table that keeps paths in one of
+  those buckets goes in `app.file_used` and gets the trigger **in the same migration**, or its files are deleted a day later;
+  a new bucket is added only with every place that keeps its paths.
 - **New tables need explicit grants.** Supabase no longer auto-grants new `public`
   tables to the Data API (from Oct 30, 2026), so the migration that creates a table must
   `grant select … to authenticated` (and `anon` if signed-out visitors read it) and
@@ -816,7 +837,9 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   Keep it that way — new write paths need a function + a DB test.
 - **Screens never wait on the people directory** (`src/api/session.ts`): everyone's profile (names, roles, grades, photo
   paths, the photos' signed links; never emails or anything else) is kept on the phone per account and forgotten on
-  sign-out. `session()` answers from it and reloads the server's copy in the background a page at a time (at start, then
+  sign-out. **Someone's children never come from the directory alone** (`myChildren`, `myPickupChildren`): `peopleById` reads
+  the ones it doesn't have yet and fails when it can't, and the screen says so and tries again (`src/CouldntLoad.tsx`), never
+  "no children". `session()` answers from it and reloads the server's copy in the background a page at a time (at start, then
   every 15 minutes) and your own profile on its own; `onPeopleChange` tells screens. It waits only for your own profile on
   a phone that has none, after `refresh` (your own change) or `refresh: 'all'`. The Main Page's tiles, admin powers and
   Folder papers are kept the same way (`src/homeSnapshot.ts`): only what to draw, never what anyone may do.
@@ -871,7 +894,10 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   reach `car_carline_status` / `car_carline_check_in`.
 - **Approved accounts only.** `src/AccountGate.tsx` (mounted last in `app/_layout.tsx`) covers every
   screen until an approved account is signed in: the welcome screen (the Kingdom Heights shield, Log in /
-  Create account) or Waiting for approval. The app stays mounted underneath, so sign-in links and
+  Create account) or Waiting for approval. **Without a connection** only an account this phone already knows as approved gets in,
+  for `OFFLINE_DAYS` (7) after the school last confirmed it (`offlineAccount` in `src/api/session.ts`, `gateOffline` in
+  `src/gate.ts`, rules in `src/api/offline.ts`, `tests/offline.test.ts`); someone waiting stays waiting, and when it can't tell,
+  the cover says "Can't check your account" and keeps trying. A failed read never lifts the cover. The app stays mounted underneath, so sign-in links and
   notification taps still finish there; demo builds without the server stay open. `tests/gate.test.ts`
   checks it's mounted. Database reads open to signed-out visitors (`anon`) stay as they are, but the app
   shows nothing until approval. Signing in (or being approved) there keeps it up for a moment while its shield

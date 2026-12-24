@@ -27,8 +27,8 @@ reports that its baseline should be retired.
 | Suite | What runs |
 |---|---|
 | [arrival-notices](arrival-notices.spec.cjs) | Location consent, reminder timing, leaving the zone, opt-out, concurrent inbox updates and cleanup |
-| [directory](directory.spec.cjs) | Profile changes, paging, account ownership, image cache invalidation and renewal |
-| [file-lifecycle](file-lifecycle.spec.cjs) | Absence notes, assignments and gallery uploads, lost confirmations, withdrawals and cleanup |
+| [directory](directory.spec.cjs) | Profile changes, paging, account ownership, a parent's children on a cold or partial directory, image cache invalidation and renewal |
+| [file-lifecycle](file-lifecycle.spec.cjs) | Absence notes, assignments and gallery uploads, refused and unanswered saves, withdrawals and files left behind |
 | [role-boundaries](role-boundaries.spec.cjs) | Pending accounts, staff duties, volunteering, team chat, authenticator prompts and quiet hours |
 | [alert-reach](alert-reach.spec.cjs) | What the sender of a critical alert is told: the count of phones, one that couldn't be checked, and a send that failed, on a phone and in a browser |
 | [push-registration](push-registration.spec.cjs) | Whether the phone is really registered for pushes, the ring for an alert and the Emergency alerts card: slow, failed and repeated registrations, notifications turned off, the next account |
@@ -36,11 +36,11 @@ reports that its baseline should be retired.
 | [shared-device](shared-device.spec.cjs) | Conversation previews, notification counts and Android Auto pass changes during account switches |
 | [accounts](accounts.spec.cjs) | Home cache ownership, auth events, writes in flight, sign-out, MFA prompts, retries |
 | [screens](screens.spec.cjs) | React approval gate, device choice, active alerts, responses and all-clear |
-| [pickup](pickup.spec.cjs) | Family links, directory timing, arrival estimates, board ordering, reconnect and cleanup |
+| [pickup](pickup.spec.cjs) | Family links, arrival estimates, board ordering, reconnect and cleanup |
 | [database](database.spec.cjs) | Shared and school-specific migrations, family access, dismissal, schedules, alert recipients, safety reports, MFA reset and queued mail |
 | [imports](imports.spec.cjs) | Role conflicts, fee amounts, spreadsheet normalization, schedules and daily readings |
 | [delivery](delivery.spec.cjs) | Push batching, failure recovery, email worker, inbox history and destinations |
-| [edge](edge.spec.cjs) | Student login and records, newsletters, calendar feeds, ticket checkout and redirects, push worker |
+| [edge](edge.spec.cjs) | Student login and records, newsletters, calendar feeds, ticket checkout and redirects, push worker, file clean-up |
 | [chat](chat.spec.cjs) | File paths, partial upload cleanup, failed sends and signed URL mapping |
 | [school-day](school-day.spec.cjs) | Central time, dates, lunch visits, sibling forms, assignment archives, hall passes and study progress |
 

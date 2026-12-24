@@ -71,7 +71,7 @@ export default function Root() {
   const [leaving, setLeaving] = useState<Gate | null>(null);
   if (gate !== seen) {
     setSeen(gate);
-    setLeaving(gate === 'in' && (seen === 'out' || seen === 'waiting' || seen === 'device') ? seen : null);
+    setLeaving(gate === 'in' && (seen === 'out' || seen === 'waiting' || seen === 'device' || seen === 'unknown') ? seen : null);
   }
   const path = usePathname();
   // Waiting for approval, they may open the school's public screens from the waiting screen (src/gate.ts); it comes

@@ -5478,6 +5478,133 @@ test("assignment files: students turn in work for a class assignment; only they 
   await db.exec(`delete from assignments where id = '${own}'; delete from storage.objects where bucket_id = 'assignment-files'`);
 });
 
+test('unused files: a file in use is never deleted, one a record let go of always is, whoever uploaded it', async () => {
+  const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
+  const [ava, rosa, eng] = [await uid('u-s01'), await uid('u-p01'), await uid('u-eng')];
+  await asSuper();
+  await db.exec(`delete from app.unused_files; delete from storage.objects; delete from absence_reports; delete from assignment_files`);
+  const father = (await one(`select id from profiles where school_role = 'parent' and id <> '${rosa}'
+    and id not in (select guardian_id from guardians where student_id = '${ava}') order by id limit 1`)).id as string;
+  const [theirs] = await rows(`select guardian_id, student_id, relation from guardians where student_id = '${ava}' and guardian_id = '${rosa}'`);
+  await db.exec(`insert into guardians (guardian_id, student_id, relation) values ('${father}', '${ava}', '${theirs.relation === 'father' ? 'mother' : 'father'}')`);
+  const asId = async (u: string) => {
+    await asSuper();
+    await db.exec(`select set_config('request.jwt.claim.sub', '${u}', false),
+      set_config('request.jwt.claims', json_build_object('sub', '${u}', 'aal', 'aal1')::text, false); set role authenticated;`);
+  };
+  const service = async () => { await asSuper(); await db.exec('set role service_role'); };
+  const put = (bucket: string, who: string, path: string) => db.exec(`insert into storage.objects (bucket_id, name, owner) values ('${bucket}', '${path}', '${who}')`);
+  /** What Storage deletes for whoever is signed in: only the rows its policies let them. */
+  const remove = async (bucket: string, ...paths: string[]) =>
+    (await rows(`delete from storage.objects where bucket_id = '${bucket}' and name in (${paths.map((x) => `'${x}'`).join(',')}) returning name`)).length;
+  const list = async () => { await asSuper(); return (await rows(`select bucket || '/' || path as f from app.unused_files order by 1`)).map((r) => r.f as string); };
+  const due = async () => { await asSuper(); await db.exec(`update app.unused_files set next_try = now()`); };
+  const claim = async () => { await service(); return (await rows(`select * from unused_files_claim()`)).map((r) => `${r.bucket}/${r.path}`).sort(); };
+
+  // A doctor's note: while the report has it, not even the parent who uploaded it deletes the file.
+  await as('u-p01');
+  const report = (await one(`select * from absence_report('${ava}', 'absent', app.school_today(), null, null, 'sick', '')`)).id;
+  const [first, second] = [`${rosa}/${report}/1.jpg`, `${father}/${report}/2.pdf`];
+  await put('absence-notes', rosa, first);
+  await one(`select absence_attach_note('${report}', '${first}')`);
+  assert.equal(await remove('absence-notes', first), 0, 'in use');
+  assert.deepEqual(await list(), []);
+  // The other parent replaces it. They can't delete Rosa's upload, so it goes on the list for the school's server.
+  await asId(father);
+  await put('absence-notes', father, second);
+  assert.equal((await one(`select absence_attach_note('${report}', '${second}') as old`)).old, first);
+  assert.equal(await remove('absence-notes', first), 0, "someone else's upload");
+  assert.deepEqual(await list(), [`absence-notes/${first}`]);
+  assert.deepEqual(await claim(), [], 'the app gets two minutes to do it itself');
+  await due();
+  assert.deepEqual(await claim(), [`absence-notes/${first}`]);
+  assert.deepEqual(await claim(), [], 'not handed out twice at once');
+  await one(`select unused_files_failed('absence-notes', array['${first}'], 'Storage is down')`);
+  await asSuper();
+  const waiting = await one(`select tries, last_error, next_try > now() + interval '9 minutes' as later from app.unused_files`);
+  assert.deepEqual([waiting.tries, waiting.last_error, waiting.later], [1, 'Storage is down', true]);
+  await due();
+  assert.deepEqual(await claim(), [`absence-notes/${first}`], "one that couldn't be deleted comes back");
+  await asSuper();
+  await remove('absence-notes', first);
+  await claim();
+  assert.deepEqual(await list(), [], "off the list once it's gone from Storage");
+  // Taken off by the parent who uploaded it: the app deletes it right away, and nothing is left to do.
+  await asId(father);
+  assert.equal((await one(`select absence_attach_note('${report}', null) as old`)).old, second);
+  assert.equal(await remove('absence-notes', second), 1);
+  await due();
+  assert.deepEqual(await claim(), []);
+  assert.deepEqual(await list(), []);
+
+  // Turned-in work: the student can't delete a file the teacher has; the files go when the teacher deletes the assignment.
+  await as('u-eng');
+  const essay = (await one(`select * from assignment_add('Reading log', '', app.school_today() + 3, 'eng10-p3')`)).id;
+  await as('u-s01');
+  const work = `${ava}/${essay}/log.pdf`;
+  await put('assignment-files', ava, work);
+  await one(`select * from assignment_file_add('${essay}', '${work}', 'Log.pdf', 'application/pdf', 5000)`);
+  assert.equal(await remove('assignment-files', work), 0);
+  await as('u-eng');
+  await one(`select assignment_delete('${essay}')`);
+  assert.deepEqual(await list(), [`assignment-files/${work}`]);
+
+  // The Folder: a bulletin's picture. The gallery: a photo and its thumbnail; staff can't delete one an album shows.
+  const flyer = `${eng}/b9/1.jpg`, photo = `${rosa}/p9.jpg`, thumb = `${rosa}/p9_t.jpg`;
+  await as('u-eng');
+  await put('folder-files', eng, flyer);
+  const note = (await one(`select folder_bulletin_send(array['eng10-p3'], 'Flyer', 'See the flyer.', '[{"kind":"image","path":"${flyer}"}]'::jsonb) as id`)).id;
+  assert.equal(await remove('folder-files', flyer), 0);
+  await asSuper();
+  const album = (await one(`insert into gallery_albums (title, taken_on, created_by, category_id) values ('Unused files', app.school_today(), '${eng}', (select id from gallery_categories limit 1)) returning id`)).id;
+  await put('gallery', rosa, photo);
+  await put('gallery', rosa, thumb);
+  await db.exec(`insert into gallery_photos (album_id, path, width, height, created_by) values ('${album}', '${photo}', 10, 10, '${rosa}')`);
+  for (const who of ['u-p01', 'u-eng']) {
+    await as(who);
+    assert.equal(await remove('gallery', photo, thumb), 0, `${who}: the album still shows it`);
+  }
+  await as('u-eng');
+  await one(`select folder_note_delete('${note}')`);
+  await one(`select gallery_album_delete('${album}')`);
+  assert.equal(await remove('gallery', photo), 1, "staff clear a photo's file once no album has it");
+  assert.deepEqual(await list(), [`assignment-files/${work}`, `folder-files/${flyer}`, `gallery/${photo}`, `gallery/${thumb}`]);
+  // A file a record uses after all is never handed over (the photo is in an album again, so its thumbnail stays).
+  await due();
+  const again = (await one(`insert into gallery_albums (title, taken_on, created_by, category_id) values ('Again', app.school_today(), '${eng}', (select id from gallery_categories limit 1)) returning id`)).id;
+  await db.exec(`insert into gallery_photos (album_id, path, width, height, created_by) values ('${again}', '${photo}', 10, 10, '${rosa}')`);
+  assert.deepEqual(await claim(), [`assignment-files/${work}`, `folder-files/${flyer}`]);
+  assert.deepEqual(await list(), [`assignment-files/${work}`, `folder-files/${flyer}`], 'and it is off the list');
+
+  // Once a day: uploads never saved, a day old, in these buckets only. Too many at once means something else is wrong.
+  await asSuper();
+  await db.exec(`delete from app.unused_files; delete from storage.objects;
+    insert into storage.objects (bucket_id, name, created_at) values
+      ('gallery', '${rosa}/lost.jpg', now() - interval '2 days'), ('gallery', '${rosa}/just-now.jpg', now()),
+      ('absence-notes', '${rosa}/x/lost.jpg', now() - interval '25 hours'),
+      ('chat-files', 'group/x/${rosa}/a.jpg', now() - interval '9 days'), ('avatars', '${rosa}/1.jpg', now() - interval '9 days')`);
+  assert.equal((await one(`select app.find_unused_files() as n`)).n, 2);
+  assert.deepEqual(await list(), [`absence-notes/${rosa}/x/lost.jpg`, `gallery/${rosa}/lost.jpg`]);
+  assert.equal((await one(`select app.file_used('avatars', '${rosa}/1.jpg') as u`)).u, true, 'a bucket not listed always counts as used');
+  await db.exec(`insert into app.unused_files (bucket, path) values ('avatars', '${rosa}/1.jpg')`);
+  assert.deepEqual(await claim(), [`absence-notes/${rosa}/x/lost.jpg`, `gallery/${rosa}/lost.jpg`], 'and is never handed over');
+  await asSuper();
+  await db.exec(`delete from app.unused_files;
+    insert into storage.objects (bucket_id, name, created_at) select 'gallery', '${rosa}/many-' || i || '.jpg', now() - interval '2 days' from generate_series(1, 501) i`);
+  assert.equal((await one(`select app.find_unused_files() as n`)).n, 1, 'the gallery is left alone, the notes are not');
+  assert.deepEqual(await list(), [`absence-notes/${rosa}/x/lost.jpg`]);
+
+  // Only the server reads or changes the list.
+  await as('u-p01');
+  await rejects(`select * from unused_files_claim()`, /permission denied/);
+  await rejects(`select unused_files_failed('gallery', array['x'], 'x')`, /permission denied/);
+  await rejects(`select app.kick_remove_files()`, /permission denied/);
+  await rejects(`select * from app.unused_files`, /permission denied/);
+  await asSuper();
+  await db.exec(`delete from gallery_albums where id = '${again}'; delete from storage.objects; delete from absence_reports; delete from folder_notes;
+    delete from guardians where guardian_id = '${father}' and student_id = '${ava}'; delete from app.unused_files`);
+});
+
 test("notes to teachers: a parent writes to one of their child's teachers, who reads it; nobody else sees it", async () => {
   const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
   const [ava, eng, sci] = [await uid('u-s01'), await uid('u-eng'), await uid('u-sci')];
@@ -6713,7 +6840,43 @@ test('student schedules: the office loads where each student should be, when and
     [4, 'No student by that name'], [5, 'No student by that name in that grade'], [6, 'No school days (Monday to Friday)'],
     [7, "The times don't work (it ends after it starts)"], [8, "The times don't work (it ends after it starts)"],
   ]);
+
+  // Two students with one name: nobody's schedule changes until the file says which one, and the preview shows both sides.
   await asSuper();
+  const twin = await uid('u-s02');
+  const was = await one(`select first_name, last_name, grade from profiles where id = '${twin}'`);
+  await db.exec(`update profiles set first_name = 'Ava', last_name = 'Reyes', grade = 1 where id = '${twin}';
+    insert into student_details (student_id, birthday) values ('${twin}', '2019-05-06') on conflict (student_id) do update set birthday = excluded.birthday;
+    insert into student_details (student_id, birthday) values ('${ava}', '2011-02-03') on conflict (student_id) do update set birthday = excluded.birthday`);
+  await as('u-admin', true);
+  const look = async (list: object[]) => (await one(`select student_schedule_preview('${JSON.stringify(list).replace(/'/g, "''")}'::jsonb) as r`)).r;
+  const titles = async (who: string) => (await rows(`select activity from student_schedule_blocks where student_id = '${who}' order by start_time`)).map((x: any) => x.activity);
+  const lab = { ...row, activity: 'Lab', line: 2 };
+  for (const [more, why] of [
+    [{}, 'More than one student has that name; add their grade, birthday or student ID'], [{ grade: 13 }, 'Grade not understood'],
+    [{ grade: '1.0' }, 'Grade not understood'], [{ birthday: '2000-01-01' }, 'More than one student has that name; add their grade, birthday or student ID'],
+    [{ grade: 10, birthday: '2019-05-06' }, 'That student has another birthday'], [{ id: 'nobody' }, 'No student with that ID'],
+    [{ id: sci }, 'No student with that ID'], [{ id: twin, student: 'Liam Chen' }, 'That ID is a student with another name'],
+  ] as [object, string][]) {
+    const [seen, done] = [await look([{ ...lab, ...more }]), (await one(load([{ ...lab, ...more }]))).r];
+    assert.deepEqual([seen.students, seen.missed.map((m: any) => m.reason), done.blocks, done.missed.map((m: any) => m.reason)], [[], [why], 0, [why]]);
+  }
+  assert.deepEqual([await titles(ava), await titles(twin)], [['Reading help', 'Lunch'], []]);
+  // The grade, the birthday or the id picks the right one; the preview changes nothing and says what the load replaces.
+  for (const pick of [{ grade: 1 }, { birthday: '2019-05-06' }, { id: twin }]) {
+    const seen = await look([{ ...lab, ...pick }, { ...lab, line: 3, grade: 10 }]);
+    assert.deepEqual(seen.students.map((s: any) => [s.id, s.grade, s.lines, s.sameName]), [[twin, 1, [2], true], [ava, 10, [3], true]]);
+    assert.deepEqual(seen.students[1].before.map((b: any) => [b.title, b.weekdays, b.start, b.end]), [['Reading help', [2, 4], '09:05', '13:45'], ['Lunch', [1, 2, 3, 4, 5], '11:30', '12:00']]);
+    assert.deepEqual(await titles(twin), []);
+    assert.deepEqual((await one(load([{ ...lab, ...pick }]))).r, { students: 1, blocks: 1, missed: [] });
+    assert.deepEqual([await titles(twin), await titles(ava)], [['Lab'], ['Reading help', 'Lunch']]);
+    await db.exec(`reset role; delete from student_schedule_blocks where student_id = '${twin}'`);
+    await as('u-admin', true);
+  }
+  for (const who of ['u-eng', 'u-p01', 'u-s01']) { await as(who, true); await rejects(`select student_schedule_preview('[{}]'::jsonb)`, /Only the office/); }
+  await asSuper();
+  await db.exec(`update profiles set first_name = '${was.first_name}', last_name = '${was.last_name}', grade = ${was.grade} where id = '${twin}';
+    update student_details set birthday = null where student_id in ('${twin}', '${ava}')`);
   await db.exec(`insert into section_meetings (section_id, weekdays, start_time, end_time, room) values ('eng10-p3', '{1,2,3,4,5}', '08:00', '08:50', 'Room 204')`);
 
   // Ava, her parents and staff read her week (her classes and her own blocks, by time); a Family account and other students don't.
@@ -7598,6 +7761,22 @@ test('clean start: only listed emails make accounts, people pick a role the offi
   await as('u-cs-off', true); await rejects(`select allowed_email_remove('boss@example.com')`, /permission/);
   assert.equal(await one(`select allowed_emails_import('[{"email":"t1@example.com","role":"teacher"},{"email":"t2@example.com"}]'::jsonb) as n`).then((r) => r.n), 2);
   await rejects(`select allowed_emails_import('[{"email":"t3@example.com","role":"parent"},{"email":"bad","role":"parent"}]'::jsonb)`, /isn't an email/);
+  // An import never takes an admin role or a note away, keeps a name the line doesn't have, and never picks between two roles.
+  await as('u-cs-dir', true);
+  const entry = async (e: string) => (await one(`select allowed_emails_list() as l`)).l.entries.find((x: any) => x.email === e);
+  await db.exec(`select allowed_email_save('it@example.com', 'Ina', 'Tee', 'staff', 'it', 'Runs the network')`);
+  await db.exec(`select allowed_email_save('noted@example.com', 'No', 'Ted', 'staff', null, 'Mornings only')`);
+  const load = (rows: object[]) => `select allowed_emails_import('${JSON.stringify(rows)}'::jsonb) as n`;
+  assert.equal((await one(load([{ email: 'IT@example.com', firstName: 'X', role: 'staff' }, { email: 'noted@example.com', role: 'Teacher' }]))).n, 1);
+  const it = await entry('it@example.com'), noted = await entry('noted@example.com');
+  assert.deepEqual([it.tier, it.role, it.firstName, it.note], ['it', 'staff', 'Ina', 'Runs the network']);
+  assert.deepEqual([noted.role, noted.firstName, noted.note], ['teacher', 'No', 'Mornings only']);
+  await rejects(load([{ email: 'one@example.com', role: 'parent' }, { email: 'it@example.com', role: 'teacher' }]), /has an admin role on the list/);
+  await rejects(load([{ email: 'one@example.com', role: 'parent' }, { email: ' ONE@example.com', role: 'teacher' }]), /twice with different roles/);
+  await rejects(load([{ email: 'one@example.com', role: 'parent' }, { email: 'two@example.com', role: 'teachre' }]), /Pick a role from the list/);
+  assert.equal(await entry('one@example.com'), undefined);
+  await db.exec(`select allowed_email_remove('it@example.com'); select allowed_email_remove('noted@example.com')`);
+  await as('u-cs-off', true);
   const list = (await one(`select allowed_emails_list() as l`)).l;
   assert.equal(list.on, true);
   assert.ok(list.entries.some((e: any) => e.email === 'new.parent@example.com' && e.firstName === 'Nia' && e.role === 'parent'));

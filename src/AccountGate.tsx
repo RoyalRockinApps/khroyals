@@ -3,7 +3,9 @@
  * the Kingdom Heights shield, large in the middle, with Log in / Create account below it, or, once
  * they've asked for an account, Waiting for approval. Everything underneath stays mounted, so sign-in
  * links (email, Google on the web) and notification taps still finish there. Demo builds without the
- * school server stay open. Mounted last in app/_layout.tsx, over the whole app. The shield fades in
+ * school server stay open. Without a connection, an approved account opens with what its phone keeps
+ * (src/api/offline.ts); anyone the phone can't vouch for sees "Can't check your account" until the
+ * server answers. Mounted last in app/_layout.tsx, over the whole app. The shield fades in
  * first, then everything below it (straight away for people who turn on Reduce Motion). Once someone
  * signs in (or is approved), the page fades away while the shield shrinks into the Home button in the
  * middle of the tab bar, as if it turns into the button (a plain fade with Reduce Motion, or when the
@@ -13,7 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Animated, AppState, Easing, Keyboard, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  ASKABLE_LABELS, ASKABLE_ROLES, askForRole, deviceChoice, endSupportMode, errorText, hasSignIn, live, me, myRoleRequest, onAuthChange, onPeopleChange,
+  ASKABLE_LABELS, ASKABLE_ROLES, askForRole, deviceChoice, endSupportMode, errorText, live, me, myRoleRequest, offlineAccount, onAuthChange, onPeopleChange,
   onSignedOutNotice, session, signOut, updateMyName, type AskableRole, type MyRoleRequest,
 } from './api/connect';
 import { DeviceChoice } from './comms/DeviceChoice';
@@ -22,21 +24,22 @@ import { forgetCarPass } from './carline/carPass';
 import { DeleteAccount } from './comms/DeleteAccount';
 import { SignIn } from './comms/SignIn';
 import { disablePush } from './comms/push';
-import { BROWSE_WHILE_WAITING, gateFor, type Gate } from './gate';
+import { BROWSE_WHILE_WAITING, gateFor, gateOffline, type Gate } from './gate';
 import { flightPath, frameOf, hideHomeButton, homeButtonFrame } from './homeShield';
 import { Shield } from './Shield';
 import { Button, C, Card, Field, H, P, s } from './ui';
 import { SCHOOL } from './school';
 
-/** Where the signed-in person stands; checks again on sign-in and out, when the app comes back to the front, and every minute while waiting. */
+/** Where the signed-in person stands; checks again on sign-in and out, when the app comes back to the front, every minute while waiting, and every 15 seconds while the server can't say. */
 export function useAccountGate(): { gate: Gate; recheck: (refresh?: boolean) => void } {
   const [gate, setGate] = useState<Gate>(live ? 'checking' : 'in');
   const recheck = useCallback((refresh = false) => {
     if (!live) return;
     session({ refresh })
-      .then((p) => setGate(gateFor(p, !!deviceChoice())))
-      // The profile didn't load (no connection?): someone already signed in on this phone stays in.
-      .catch(() => hasSignIn().then((yes) => setGate(yes ? 'in' : 'out')).catch(() => setGate('out')));
+      // Nobody, for a question about an account that has left since: whoever is here now counts.
+      .then((p) => setGate(gateFor(p ?? me(), !!deviceChoice())))
+      // The server didn't answer: only what this phone knows about this account, never a guess that lets someone in.
+      .catch(() => offlineAccount().then((known) => setGate(gateOffline(known, !!deviceChoice())), () => setGate('unknown')));
   }, []);
   useEffect(() => {
     recheck();
@@ -47,10 +50,10 @@ export function useAccountGate(): { gate: Gate; recheck: (refresh?: boolean) => 
     const front = AppState.addEventListener('change', (state) => { if (state === 'active') recheck(true); });
     return () => { off(); offDevice(); offPeople(); front.remove(); };
   }, [recheck]);
-  // Waiting for approval: notice the office's yes without a restart.
+  // Waiting for approval: notice the office's yes without a restart. Couldn't check: open as soon as the server answers.
   useEffect(() => {
-    if (gate !== 'waiting') return;
-    const t = setInterval(() => recheck(true), 60_000);
+    if (gate !== 'waiting' && gate !== 'unknown') return;
+    const t = setInterval(() => recheck(gate === 'waiting'), gate === 'waiting' ? 60_000 : 15_000);
     return () => clearInterval(t);
   }, [gate, recheck]);
   return { gate, recheck };
@@ -148,10 +151,28 @@ export function AccountGate({ gate, recheck, linking, leaving = false, onGone, o
           {checking ? <ActivityIndicator color={C.primary} />
             : gate === 'waiting' ? <Waiting recheck={recheck} onBrowse={onBrowse} />
             : gate === 'device' ? <DeviceChoice onDone={() => recheck()} />
+            : gate === 'unknown' ? <CantCheck recheck={recheck} />
             : <SignIn embedded onDone={() => recheck()} />}
         </Animated.View>
       </ScrollView>
     </View>
+  );
+}
+
+const leaveHere = () => disablePush().then(disableAutoCheckIn).then(forgetCarPass).then(endSupportMode).then(signOut);
+
+/** Signed in, but the server can't be reached to say they're approved, and this phone can't vouch for them. */
+function CantCheck({ recheck }: { recheck: (refresh?: boolean) => void }) {
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Card>
+      <H>Can’t check your account</H>
+      <P>The {SCHOOL.appName} app opens once the school’s server confirms your account, and it isn’t answering right now. Check your
+        connection. This page keeps trying by itself.</P>
+      {!!error && <Text style={{ color: C.danger }}>{error}</Text>}
+      <Button label="Try again" onPress={() => recheck()} />
+      <Button kind="ghost" label="Sign out" onPress={() => leaveHere().then(() => recheck()).catch((e) => setError(errorText(e)))} />
+    </Card>
   );
 }
 
@@ -246,7 +267,7 @@ function Waiting({ recheck, onBrowse }: { recheck: (refresh?: boolean) => void; 
         </View>
       )}
       <Button kind="ghost" label="Check again" onPress={() => { load(); recheck(true); }} />
-      <Button kind="ghost" label="Sign out" onPress={() => disablePush().then(disableAutoCheckIn).then(forgetCarPass).then(endSupportMode).then(signOut).then(() => recheck())} />
+      <Button kind="ghost" label="Sign out" onPress={() => leaveHere().then(() => recheck())} />
       <DeleteAccount person={person} onDone={() => recheck()} />
     </Card>
   );

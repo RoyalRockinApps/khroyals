@@ -1,6 +1,6 @@
 /**
  * Sends what the database put in the outbox, after its transaction committed: Lambda invocations (send-push,
- * send-email, student-records), live-update pokes (AppSync Events), Cognito users of deleted accounts and S3 files of
+ * send-email, student-records, remove-files), live-update pokes (AppSync Events), Cognito users of deleted accounts and S3 files of
  * deleted rows. Plain signed HTTPS calls (aws/api/sigv4.ts), so nothing here needs the AWS SDK. Returns the messages
  * that failed, which the API puts back in the outbox for the scheduler to retry.
  */

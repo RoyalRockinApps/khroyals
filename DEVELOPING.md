@@ -226,6 +226,13 @@ cancels it). They're sent by the `send-email` Edge Function through **Resend**:
 3. `node scripts/supabase_setup.mjs` deploys the function; pg_cron (`send-email` job)
    runs it every minute.
 
+### Files nobody uses
+
+The `remove-files` Edge Function deletes stored files no record uses any more (a replaced doctor's note, work from a
+deleted assignment, photos whose upload was cut off). pg_cron wakes it every 10 minutes when something is due
+(`remove-files` job) and looks for uploads that were never saved once a day (`find-unused-files`). Ones it can't delete
+stay on the list with the reason: `select bucket, tries, last_error, queued_at from app.unused_files where tries > 3;`
+
 ### Google and Apple sign-in
 
 The sign-in screen shows **Continue with Apple** (iPhones) and **Continue with Google**

@@ -8,6 +8,7 @@ import { schoolYearOf } from '../gallery/years';
 import { live, rpc, run, sb } from './client';
 import type { Database } from './database.types';
 import { current } from './session';
+import { removeFiles, saveWithFiles } from './uploads';
 
 export type GalleryCategory = { id: string; name: string; icon: string };
 /** 'everyone': every approved account; 'staff': staff only (e.g. while it's being put together). */
@@ -139,32 +140,32 @@ const bytes = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCod
 export async function addGalleryPhotos(albumId: string, photos: NewGalleryPhoto[], onProgress?: (done: number) => void): Promise<number> {
   const me = current?.id;
   if (!me) throw new Error('Sign in first.');
-  const added: { path: string; width: number; height: number; caption: string }[] = [];
-  try {
+  return saveWithFiles('gallery', async (put) => {
+    const added: { path: string; width: number; height: number; caption: string }[] = [];
     for (const [i, p] of photos.entries()) {
       const path = `${me}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-      await run(sb().storage.from('gallery').upload(path, bytes(p.full), { contentType: 'image/jpeg' }));
-      await run(sb().storage.from('gallery').upload(thumbPath(path), bytes(p.thumb), { contentType: 'image/jpeg' }));
+      await put(path, bytes(p.full), 'image/jpeg');
+      await put(thumbPath(path), bytes(p.thumb), 'image/jpeg');
       added.push({ path, width: p.width, height: p.height, caption: p.caption ?? '' });
       onProgress?.(i + 1);
     }
-    return await rpc('gallery_add_photos', { p_album: albumId, p_photos: added });
-  } catch (e) {
-    // Don't leave files behind that no photo points to.
-    await sb().storage.from('gallery').remove(added.flatMap((a) => [a.path, thumbPath(a.path)])).catch(() => {});
-    throw e;
-  }
+    return added;
+  }, (added) => rpc('gallery_add_photos', { p_album: albumId, p_photos: added }), async (added) => {
+    // They're added all together or not at all, so one tells.
+    const [first] = await run(sb().from('gallery_photos').select('id').eq('path', added[0].path));
+    return first ? { answer: added.length } : null;
+  });
 }
 
 /** Remove a photo: your own, or (teachers, staff, admins) anyone's with a reason; whoever added it is told. */
 export async function deleteGalleryPhoto(id: string, why?: { reason: RemovalReason; note?: string }) {
   const path = await rpc('gallery_photo_delete', { p_photo: id, p_reason: why?.reason, p_note: why?.note?.trim() || undefined });
-  if (path) await sb().storage.from('gallery').remove([path, thumbPath(path)]).catch(() => {});
+  if (path) await removeFiles('gallery', [path, thumbPath(path)]);
 }
 
 export async function deleteAlbum(id: string) {
   const paths = (await rpc('gallery_album_delete', { p_album: id })) ?? [];
-  if (paths.length) await sb().storage.from('gallery').remove(paths.flatMap((p) => [p, thumbPath(p)])).catch(() => {});
+  await removeFiles('gallery', paths.flatMap((p) => [p, thumbPath(p)]));
 }
 
 /** Take a grade album off your own account (the office can give it back). */

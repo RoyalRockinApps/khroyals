@@ -113,17 +113,18 @@ function useHasAdmin(staff: boolean, snap: HomeSnapshot | null) {
   return powers;
 }
 
-/** Whether this person is a parent here: a parent account, or staff with children (asked once). */
+/** Whether this person is a parent here: a parent account, or staff with children (asked until there's an answer). */
 function useIsParent(person: Person | null, staff: boolean, snap: HomeSnapshot | null) {
   const [kids, setKids] = useState(false);
   const [known, setKnown] = useState(false);
   useEffect(() => { if (snap && !known) setKids(!!snap.kids); }, [snap, known]);
-  useEffect(() => {
-    if (!staff || !live) { setKids(false); return; }
+  useEffect(() => { if (!staff || !live) { setKids(false); setKnown(false); } }, [staff]);
+  useFocusEffect(useCallback(() => {
+    if (!staff || !live || known) return;
     const save = homeSaver();
     myChildren().then((c) => { setKnown(true); setKids(c.length > 0); save({ kids: c.length > 0 }); })
-      .catch(() => { /* keep what's shown (no connection) */ });
-  }, [staff]);
+      .catch(() => { /* keep what's shown (no connection); asked again when the page comes back */ });
+  }, [staff, known]));
   return !!person && !person.pending && (person.schoolRole === 'parent' || kids);
 }
 

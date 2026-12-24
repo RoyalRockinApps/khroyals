@@ -1,7 +1,7 @@
 /** myCalendar: internal API implementation. Screens import the connect facade. */
 import type { MyCalendarItem, StudentEvent } from './types';
 import { live, rpc } from './client';
-import { current } from './session';
+import { current, session } from './session';
 import { enumValue } from './validation';
 import { KIND_LABELS } from '../sports/categories';
 
@@ -9,7 +9,7 @@ const noServer = () => { throw new Error('My calendar needs the school server; t
 
 /** The signed-in staff member's own calendar from `from` to `to` (YYYY-MM-DD). */
 export async function myCalendar(from: string, to: string): Promise<MyCalendarItem[]> {
-  if (!live || !current) return [];
+  if (!live || !(current ?? await session())) return [];
   return (await rpc('my_calendar', { p_from: from, p_to: to })).map((r) => ({
     id: r.id, sportEventId: r.sport_event_id ?? null, sportId: r.sport_id ?? null, title: r.title, date: r.starts_on,
     startTime: r.start_time ?? null, endTime: r.end_time ?? null, location: r.location ?? null, address: r.address ?? null,
@@ -19,7 +19,7 @@ export async function myCalendar(from: string, to: string): Promise<MyCalendarIt
 
 /** For a teacher: activity schedule items students in their classes take part in, from `from` to `to`. */
 export async function studentEvents(from: string, to: string): Promise<StudentEvent[]> {
-  if (!live || !current) return [];
+  if (!live || !(current ?? await session())) return [];
   return (await rpc('student_events', { p_from: from, p_to: to })).map((r) => ({
     id: r.id, seasonId: r.season_id, kind: enumValue(r.kind, Object.keys(KIND_LABELS) as (keyof typeof KIND_LABELS)[]), title: r.title,
     startsAt: r.starts_at, endsAt: r.ends_at ?? null, location: r.location ?? null, address: r.address ?? null, home: r.home ?? null,

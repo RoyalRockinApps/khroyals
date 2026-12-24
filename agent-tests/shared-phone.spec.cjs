@@ -4,6 +4,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { fixture, deferred, memoryStore } = require('./support/fixture.cjs');
+const offlineRules = require('../src/api/offline.ts');
+const { gateFor, gateOffline } = require('../src/gate.ts');
 
 const ok = data => ({ data, error: null });
 const offline = { message: 'Network request failed' };
@@ -16,18 +18,23 @@ const settled = async () => {
 };
 const react = { useEffect: f => { f(); }, useState: v => [typeof v === 'function' ? v() : v, () => {}] };
 const SIGN_IN = 'sign-in';
+const signInOf = id => JSON.stringify({ expires_at: 1, user: { id, email: id + '@example.invalid' } });
 
 /** What stays when the app closes: storage, the phone's notification list, the car screen's pass and the zone. */
 const newPhone = () => ({ store: memoryStore(), scheduled: new Map(), tray: [], pass: null, zone: false, pushes: 'off' });
 
-/** The app starting on that phone. `net.up` false: no connection, and the sign-in has run out. */
+/**
+ * The app starting on that phone. `net.up` false: no connection, and the sign-in has run out (`net.slow`: still trying to
+ * renew it). `net.profile`: the school's answer about someone. `net.now`: the phone's clock. `net.choosing`: a computer
+ * that hasn't linked to the phone or taken over.
+ */
 function start(phone, { net = { up: true }, rpc = () => undefined, unregister = async () => {} } = {}) {
   const calls = [], listeners = new Set();
-  const uid = () => phone.store.values.get(SIGN_IN) ?? null;
+  const uid = () => JSON.parse(phone.store.values.get(SIGN_IN) ?? 'null')?.user.id ?? null;
   const session = () => uid() ? { user: { id: uid(), email: uid() + '@example.invalid' } } : null;
   const emit = (event, s = session()) => listeners.forEach(cb => cb(event, s));
   const auth = {
-    getSession: async () => net.up ? { data: { session: session() }, error: null }
+    getSession: async () => net.slow ? net.slow : net.up ? { data: { session: session() }, error: null }
       : { data: { session: null }, error: uid() ? offline : null },
     onAuthStateChange(cb) {
       listeners.add(cb);
@@ -51,12 +58,12 @@ function start(phone, { net = { up: true }, rpc = () => undefined, unregister = 
     if (name === 'carline_config') return ok({ latitude: 1, longitude: 2, radius: 100 });
     return ok(null);
   };
-  const profile = id => ({ id, school_role: 'parent', avatar_url: 'photo-' + id });
+  const profile = id => ({ id, school_role: 'parent', avatar_url: 'photo-' + id, ...net.profile?.(id) });
   const supabase = {
     auth, rpc: answer,
     from: () => ({ select: () => ({
-      order: () => ({ range: async () => net.up ? ok([profile(uid()), profile('friend-of-' + uid())]) : { data: null, error: offline } }),
-      eq: (_, id) => ({ single: async () => net.up ? ok(profile(id)) : { data: null, error: offline } }),
+      order: () => ({ range: async () => net.up && !net.noProfile ? ok([profile(uid()), profile('friend-of-' + uid())]) : { data: null, error: offline } }),
+      eq: (_, id) => ({ single: async () => net.up && !net.noProfile ? ok(profile(id)) : { data: null, error: offline } }),
     }) }),
     storage: { from: () => ({ createSignedUrls: async paths => net.up ? ok(paths.map(path => ({ path, signedUrl: 'link-' + path }))) : { data: null, error: offline } }) },
   };
@@ -73,17 +80,19 @@ function start(phone, { net = { up: true }, rpc = () => undefined, unregister = 
     scheduleNotificationAsync: async req => { phone.scheduled.set(req.identifier, req); return req.identifier; },
     cancelScheduledNotificationAsync: async id => { phone.scheduled.delete(id); },
   };
-  const client = fixture('src/api/client.ts', { './supabase': { supabase } });
-  const media = fixture('src/api/storage.ts', { './client': client });
-  const home = fixture('src/homeSnapshot.ts', { ...storage, './api/client': client, react });
+  const client = fixture('src/api/client.ts', { './supabase': { supabase, signInKey: SIGN_IN, renewSignIn: async () => net.renew?.() ?? null } });
+  const rules = { ...offlineRules, RENEW_PATIENCE: 20 };
+  const clock = { Date: class extends Date { static now() { return net.now ?? Date.now(); } } };
+  const media = fixture('src/api/storage.ts', { './client': client, './errors': {} });
+  const home = fixture('src/homeSnapshot.ts', { ...storage, './api/client': client, './api/offline': rules, react });
   const people = fixture('src/api/session.ts', {
     ...storage, './client': client, './storage': media, './mockApi': {}, '../homeSnapshot': home,
-    './mappers': { toPerson: (p, avatar) => ({ id: p.id, schoolRole: p.school_role, avatar }) },
-    './oneSession': { claimSession: async () => {} },
-  });
+    './mappers': { toPerson: (p, avatar) => ({ id: p.id, schoolRole: p.school_role, avatar, pending: p.school_role == null }) },
+    './oneSession': { claimSession: async () => {}, deviceChoice: () => net.choosing ? {} : null }, './offline': rules,
+  }, clock);
   const none = { './client': client, './session': people, './mappers': {}, './schemas': {}, './realtime': { subscribeChanges: () => () => {} } };
   const chats = fixture('src/api/chats.ts', { ...none, './mockApi': {}, '../comms/mute': {}, '../boards/sample': {}, '../sports/sample': {}, './teachers': {} });
-  const gallery = fixture('src/api/gallery.ts', { ...none, '../gallery/years': {} });
+  const gallery = fixture('src/api/gallery.ts', { ...none, '../gallery/years': {}, './uploads': {} });
   const moderation = fixture('src/api/moderation.ts', { ...none, react, '../comms/reportKinds': {} });
   const onboarding = fixture('src/api/onboarding.ts', none);
   const connect = {
@@ -91,7 +100,7 @@ function start(phone, { net = { up: true }, rpc = () => undefined, unregister = 
     chatFileUrls: async paths => Object.fromEntries(paths.map(p => [p, 'link-' + p])),
   };
   // `session` and friends are live bindings, so they come straight from the module.
-  for (const k of ['session', 'me', 'hasSignIn', 'signOut', 'signOutHere', 'onAuthChange', 'onAccountLeft', 'storedAccount', 'listUsers', 'getUser']) connect[k] = people[k];
+  for (const k of ['session', 'me', 'offlineAccount', 'dropKeptDirectory', 'signOut', 'signOutHere', 'onAuthChange', 'onAccountLeft', 'storedAccount', 'listUsers', 'getUser']) connect[k] = people[k];
   const inbox = fixture('src/comms/localInbox.ts', { ...storage, 'expo-notifications': expo, './inbox': fixture('src/comms/inbox.ts', {}) });
   const auto = fixture('src/carline/autoCheckIn.ts', {
     ...storage, 'expo-task-manager': { defineTask() {} }, 'react-native': native, 'expo-notifications': expo, 'expo-router': {},
@@ -121,7 +130,7 @@ function start(phone, { net = { up: true }, rpc = () => undefined, unregister = 
   let toured = 0;
   const cleanup = fixture('src/accountCleanup.ts', {
     ...storage, react, './api/connect': connect, './carline/autoCheckIn': auto, './carline/carPass': car, './chat/fileUrls': files,
-    './comms/localInbox': inbox, './comms/messages': messages, './comms/push': push, './comms/unread': unread, './sports/recent': recent,
+    './comms/localInbox': inbox, './comms/messages': messages, './comms/push': push, './comms/unread': unread, './sports/recent': recent, './homeSnapshot': home,
     './tour/tour': { stopTour() { toured++; } },
   });
   const stop = cleanup.watchAccounts();
@@ -133,9 +142,12 @@ function start(phone, { net = { up: true }, rpc = () => undefined, unregister = 
   return {
     phone, calls, people, home, media, messages, unread, inbox, auto, car, push, recent, files, moderation, onboarding, gallery, stop,
     toured: () => toured, emit,
-    signIn: async id => { await phone.store.setItem(SIGN_IN, id); emit('SIGNED_IN'); await settled(); },
+    signIn: async id => { await phone.store.setItem(SIGN_IN, signInOf(id)); emit('SIGNED_IN'); await settled(); },
     kicked: async () => { await phone.store.removeItem(SIGN_IN); emit('SIGNED_OUT', null); await settled(); },
     names: () => calls.map(c => c[1]),
+    // What src/AccountGate.tsx shows.
+    gate: () => people.session().then(p => gateFor(p ?? people.me(), !!net.choosing),
+      () => people.offlineAccount().then(known => gateOffline(known, !!net.choosing))),
   };
 }
 
@@ -235,7 +247,7 @@ test('A sign-in that ended while the app was closed is cleaned up at the next st
     const phone = newPhone(), first = start(phone);
     await used(first);
     first.stop();
-    if (next) await phone.store.setItem(SIGN_IN, next); else await phone.store.removeItem(SIGN_IN);
+    if (next) await phone.store.setItem(SIGN_IN, signInOf(next)); else await phone.store.removeItem(SIGN_IN);
     const app = start(phone);
     t.after(app.stop);
     await settled();
@@ -246,6 +258,7 @@ test('A sign-in that ended while the app was closed is cleaned up at the next st
     assert.equal(phone.zone, false);
     assert.doesNotMatch(String(phone.pass), /pass-a/);
     assert.equal(await app.home.loadHomeSnapshot(), null);
+    if (!next) assert.doesNotMatch(JSON.stringify([...phone.store.values].filter(([k]) => k !== 'khroyals.autoCheckIn.paused')), /of a|of-a|"a\\?"|photo-a/);
   }
 });
 
@@ -317,4 +330,165 @@ test('A slow push shut-off never leaves the next person without pushes', async t
   await settled();
   assert.equal(app.phone.pushes, 'on');            // and again, since finishing late turned it off
   assert.equal(app.push.pushRegistered(), true);
+});
+
+// Who gets in without the school's server: src/api/offline.ts, as src/AccountGate.tsx asks it.
+const DAY = 24 * 3600000;
+/** Family a used the app, then closed it. */
+async function closedApp(net = { up: true }) {
+  const phone = newPhone(), app = start(phone, { net });
+  await app.signIn('a');
+  await app.people.session({ refresh: 'all' });
+  await app.home.saveHomeSnapshot({ folder: ['Folder of a'] });
+  await settled();
+  app.stop();
+  return phone;
+}
+
+test('An approved family opens the app offline with what the phone keeps, for a week', async t => {
+  const began = Date.now();
+  for (const [days, gate] of [[0, 'in'], [6.9, 'in'], [7.1, 'unknown'], [-3, 'unknown']]) {
+    const phone = await closedApp();
+    const net = { up: false, now: began + days * DAY }, app = start(phone, { net });
+    t.after(app.stop);
+    assert.equal(await app.gate(), gate, days + ' days later');
+    if (gate !== 'in') { assert.equal(app.people.me(), null); continue; }
+    const p = await app.people.session();
+    assert.deepEqual([p.id, p.email, p.schoolRole], ['a', 'a@example.invalid', 'parent']);
+    assert.ok(app.people.getUser('friend-of-a'));
+    assert.deepEqual((await app.home.loadHomeSnapshot()).folder, ['Folder of a']);
+    await assert.rejects(app.people.session({ refresh: true }), 'a change still needs the server');
+  }
+});
+
+test('A week offline ends the app’s own turn too, and the server’s next answer starts it again', async t => {
+  const net = { up: true }, app = start(newPhone(), { net });
+  t.after(app.stop);
+  await app.signIn('a');
+  assert.equal(await app.gate(), 'in');
+  net.up = false; net.now = Date.now() + 8 * DAY;
+  assert.equal(await app.gate(), 'unknown');
+  net.up = true;
+  assert.equal(await app.gate(), 'in');
+});
+
+test('Back online after a week, approval is asked before the app opens', async t => {
+  const phone = await closedApp();
+  const net = { up: true, now: Date.now() + 8 * DAY, profile: () => ({ school_role: null }) }, app = start(phone, { net });
+  t.after(app.stop);
+  assert.equal(await app.gate(), 'waiting');
+});
+
+test('Someone waiting for approval stays waiting offline, also after a restart', async t => {
+  const net = { up: true, profile: () => ({ school_role: null }) };
+  const phone = newPhone(), first = start(phone, { net });
+  await first.signIn('a');
+  assert.equal(await first.gate(), 'waiting');
+  net.up = false;
+  assert.equal(await first.gate(), 'waiting');
+  first.stop();
+  const app = start(phone, { net });
+  t.after(app.stop);
+  assert.equal(await app.gate(), 'waiting');
+});
+
+test('Approval given or taken away counts offline from then on, without waiting for the directory', async t => {
+  let role = null;
+  const net = { up: true, profile: () => ({ school_role: role }) }, phone = newPhone(), first = start(phone, { net });
+  await first.signIn('a');
+  await first.people.session({ refresh: 'all' });
+  for (const [next, gate] of [['parent', 'in'], [null, 'waiting']]) {
+    role = next;
+    await first.people.session({ refresh: true });
+    await settled();
+    const app = start({ ...phone, store: { ...memoryStoreFrom(phone.store) } }, { net: { up: false } });
+    t.after(app.stop);
+    assert.equal(await app.gate(), gate);
+  }
+  first.stop();
+});
+function memoryStoreFrom(store) {
+  const copy = memoryStore();
+  for (const [k, v] of store.values) copy.values.set(k, v);
+  return copy;
+}
+
+test('A first sign-in the server cannot confirm stays covered, then opens once it answers', async t => {
+  const net = { up: true, noProfile: true }, app = start(newPhone(), { net });
+  t.after(app.stop);
+  await app.signIn('a');
+  assert.equal(await app.gate(), 'unknown');
+  net.up = false;
+  assert.equal(await app.gate(), 'unknown');
+  net.up = true; net.noProfile = false;
+  assert.equal(await app.gate(), 'in');
+});
+
+test('A slow renewal does not hold the app up, and never lets in someone the phone cannot vouch for', async t => {
+  const phone = await closedApp();
+  const net = { up: true, slow: new Promise(() => {}) }, app = start(phone, { net });
+  t.after(app.stop);
+  assert.equal(await app.gate(), 'in');
+  const stranger = newPhone();
+  await stranger.store.setItem(SIGN_IN, signInOf('b'));
+  const late = deferred(), other = start(stranger, { net: { up: true, slow: late.promise } });
+  t.after(other.stop);
+  let gate = 'checking';
+  const asked = other.gate().then(g => { gate = g; });
+  await new Promise(resolve => setTimeout(resolve, 60));
+  assert.equal(gate, 'checking');
+  late.resolve({ data: { session: null }, error: offline });
+  await asked;
+  assert.equal(gate, 'unknown');
+});
+
+test('Another family’s sign-in never uses the approval the last one left on the phone', async t => {
+  const phone = await closedApp();
+  await phone.store.setItem(SIGN_IN, signInOf('b'));
+  const app = start(phone, { net: { up: false } });
+  t.after(app.stop);
+  assert.equal(await app.gate(), 'unknown');
+  assert.equal(app.people.getUser('friend-of-a'), undefined);
+  assert.equal(await app.home.loadHomeSnapshot(), null);
+});
+
+test('A sign-in that ran out opens the app as soon as the server is back, not a minute later', async t => {
+  const net = { up: false }, phone = newPhone(), app = start(phone, { net });
+  t.after(app.stop);
+  await phone.store.setItem(SIGN_IN, signInOf('a'));
+  await assert.rejects(app.people.session());
+  net.renew = () => { net.up = true; return 'renewed'; };   // the server answers, though Supabase still says it failed
+  assert.equal((await app.people.session()).id, 'a');
+});
+
+test('Another sign-in landing in storage changes nothing until the app is told of it', async t => {
+  const net = { up: true }, phone = newPhone(), app = start(phone, { net });
+  t.after(app.stop);
+  await app.signIn('a');
+  await app.people.session({ refresh: 'all' });
+  net.up = false;
+  await phone.store.setItem(SIGN_IN, signInOf('b'));
+  assert.deepEqual(await app.people.offlineAccount(), { signedIn: true, person: null });
+  assert.equal(app.people.me().id, 'a');
+  assert.ok(app.people.getUser('friend-of-a'));
+});
+
+test('Signed out, or a phone whose storage cannot be read yet, is never let in', async t => {
+  const phone = await closedApp();
+  await phone.store.removeItem(SIGN_IN);
+  const out = start(phone, { net: { up: false } });
+  t.after(out.stop);
+  assert.equal(await out.gate(), 'out');
+  const locked = newPhone();
+  locked.store.getItem = async () => { throw Error('locked'); };
+  const app = start(locked, { net: { up: false } });
+  t.after(app.stop);
+  assert.deepEqual(await app.people.offlineAccount(), { signedIn: true, person: null });
+});
+
+test('A computer still choosing between its phone and itself keeps nothing that opens it offline', async t => {
+  const phone = await closedApp({ up: true, choosing: true });
+  const app = start(phone, { net: { up: false } });
+  t.after(app.stop);
+  assert.equal(await app.gate(), 'unknown');
 });

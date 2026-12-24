@@ -14,7 +14,9 @@ role changes.
    the office lists them with their role, and they sign in.
 2. **The office keeps the list** (Admin portal → Who can sign up): anyone with `people.approve` (Office, Administrator,
    Director); an Admin kind or an admin role on an entry needs `admins.manage`. A kind is changed later in People. A
-   parent's children are approved separately, as today.
+   parent's children are approved separately, as today. A pasted list shows everyone with the role they'd get, and what changes
+   for people already listed, before it's saved; one line that isn't clear (a role that isn't one, the same email with two
+   roles) stops all of it, and it never changes an entry that has an admin role.
 3. **Admin roles and duties are never picked,** only given by the people allowed to give them (below), mostly after the
    person has joined.
 4. **With the whitelist off** (sign-up open to anyone), a new account picks what it is on first sign-in and waits: the

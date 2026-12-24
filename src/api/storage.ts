@@ -1,6 +1,6 @@
 /** storage: internal API implementation. Screens import the connect facade. */
-import { sb } from './client';
-import { run } from './client';
+import { run, sb } from './client';
+import { wasRefused } from './errors';
 
 let turn = 0;   // goes up when the account leaves: links asked for before are dropped
 export function clearSignedUrls() { turn++; avatarSigned.clear(); photoUrls.clear(); }
@@ -16,11 +16,16 @@ export async function removeStoredPhoto(bucket: PhotoBucket, path?: string | nul
   if (path && !/^https?:/.test(path)) await run(sb().storage.from(bucket).remove([path]));
 }
 
-/** Roll back an upload if attaching it to its record fails. Old files are removed only after attachment. */
+/** After a save that failed, the photo uploaded for it: deleted only if the school's database refused, since a save whose answer was lost may be using it. */
+export async function dropUnsavedPhoto(bucket: PhotoBucket, path: string, error: unknown) {
+  if (wasRefused(error)) await removeStoredPhoto(bucket, path).catch(() => {});
+}
+
+/** Roll back an upload if attaching it to its record is refused. Old files are removed only after attachment. */
 export async function replacePhoto(path: string, base64: string, attach: () => Promise<unknown>, oldPath?: string | null) {
   await uploadJpeg('avatars', path, base64);
   try { await attach(); }
-  catch (error) { await removeStoredPhoto('avatars', path).catch(() => {}); throw error; }
+  catch (error) { await dropUnsavedPhoto('avatars', path, error); throw error; }
   // A cleanup failure must not report a successful profile change as a failed save.
   await removeStoredPhoto('avatars', oldPath).catch(() => {});
 }

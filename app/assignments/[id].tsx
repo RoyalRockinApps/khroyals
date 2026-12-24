@@ -10,7 +10,7 @@ import { Alert, Linking, Platform, Pressable, ScrollView, Text, View } from 'rea
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  assignmentWork, errorText, isSchoolStaff, listAssignments, live, removeWork, session, turnInWork, workFileUrl,
+  FILE_LEFT, assignmentWork, errorText, isSchoolStaff, listAssignments, live, removeWork, session, turnInWork, workFileUrl,
   type Assignment, type AssignmentFile, type Person, type StudentWork,
 } from '../../src/api/connect';
 import { downloadAllWork } from '../../src/assignments/downloadAll';
@@ -74,7 +74,11 @@ export default function AssignmentScreen() {
   };
   const remove = (f: AssignmentFile) => ask('Remove this file?', `${f.name}. Your teacher won’t see it anymore.`, 'Remove', async () => {
     setBusy(true);
-    try { await removeWork(f.id); await load(); } catch (e) { Alert.alert('Not removed', errorText(e)); } finally { setBusy(false); }
+    try {
+      const deleted = await removeWork(f.id);
+      await load();
+      if (!deleted) Alert.alert('Removed', `Your teacher no longer has ${f.name}. ${FILE_LEFT}`);
+    } catch (e) { Alert.alert('Not removed', errorText(e)); } finally { setBusy(false); }
   });
 
   return (

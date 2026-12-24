@@ -1,7 +1,7 @@
 /** pickup: internal API implementation. Screens import the connect facade. */
 import type { ChildPickupPeople, Person, PickupRelationship, PickupTransfers } from './types';
 import { live, run, sb, rpc } from './client';
-import { current, directory } from './session';
+import { current, peopleById, session } from './session';
 
 /** A child's parents (mother/father), Family links and approved pickup people (parents and staff). */
 export async function childPickupPeople(studentId: string): Promise<ChildPickupPeople> {
@@ -17,11 +17,11 @@ export async function addPickupPerson(studentId: string, email: string, relation
 
 export async function removePickupPerson(id: string) { await rpc('remove_pickup_person', { p_id: id }); }
 
-/** Children this person may pick up today: their own, Family links, and approvals that cover today. */
+/** Children this person may pick up today: their own, Family links, and approvals that cover today. All of them, or it fails. */
 export async function myPickupChildren(): Promise<Person[]> {
-  if (!live || !current) return [];
+  if (!live || !(current ?? await session())) return [];
   const rows = await rpc('my_pickup_children');
-  return rows.map((r) => directory.get(typeof r === 'string' ? r : Object.values(r)[0] as string)).filter(Boolean) as Person[];
+  return peopleById(rows.map((r) => (typeof r === 'string' ? r : Object.values(r)[0] as string)));
 }
 
 /** Parents: approved adults to hand pickup to, by name (at least two letters). Names only. */

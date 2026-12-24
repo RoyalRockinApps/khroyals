@@ -67,12 +67,13 @@ export default function MessagesScreen() {
   const [has, setHas] = useState<{ children: number; sections: number } | null>(null);
   const [writing, setWriting] = useState(false);
   const [menu, setMenu] = useState<Conversation | null>(null);   // the conversation long pressed
-  useFocusEffect(useCallback(() => { loadMessages(); }, []));
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
+    loadMessages();
     if (!live) return;
-    Promise.all([myChildren().catch(() => []), mySections().catch(() => [])])
-      .then(([children, sections]) => setHas({ children: children.length, sections: sections.length }));
-  }, []);
+    // One that couldn't be read stays as it was, and is asked again the next time the screen is opened.
+    Promise.all([myChildren().catch(() => null), mySections().catch(() => null)])
+      .then(([children, sections]) => setHas((h) => ({ children: children?.length ?? h?.children ?? 0, sections: sections?.length ?? h?.sections ?? 0 })));
+  }, []));
   const refresh = () => { setRefreshing(true); loadMessages().finally(() => setRefreshing(false)); };
   const choices = has ? newMessageChoices(me(), has) : [];
 
