@@ -25,6 +25,12 @@ export function newArrivals<T extends Row & { id: string }>(seen: ReadonlySet<st
   return seen ? rows.filter((r) => r.status === 'waiting' && !seen.has(r.id)) : [];
 }
 
+/** The board after a pickup was confirmed or undone (`by`: who confirmed it), without waiting for the next look at the line. */
+export function settled<T extends Row & { id: string; pickedUpBy: string }>(rows: T[], p: { id: string; status: string; pickedUpAt: string | null }, by: string): T[] {
+  const status = p.status === 'picked_up' ? 'picked_up' as const : 'waiting' as const;
+  return rows.map((r) => (r.id === p.id ? { ...r, status, pickedUpAt: p.pickedUpAt, pickedUpBy: status === 'picked_up' ? by : '' } : r));
+}
+
 /** "Avery Johnson" → ["A", "very Johnson"]: on a birthday the crown hangs off the first letter. */
 export function splitInitial(name: string): [string, string] {
   const [first = '', ...rest] = Array.from(name.trim());

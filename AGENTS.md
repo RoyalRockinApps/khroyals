@@ -128,7 +128,11 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   `user.deleted_self` (name and role, not the email). A student whose parents are linked loses only the login, like
   `student_login_remove` (their parents are told); directors are refused until they hand the role on. Keep it in the app.
 - **Car line:** parents announce with their location (`carline_announce`; the server
-  checks the radius — never add a check-in path without it). All staff see the board
+  checks the radius — never add a check-in path without it). **Every screen of the line reads it through
+  `src/carline/useFreshLine.ts`** (rules in `freshLine.ts`, `tests/carline-fresh.test.ts`): a reply older than what's shown,
+  or than something just done here (`changed`), is dropped, so a picked-up child never goes back in line; it looks again on
+  resume, on reconnect and by itself after a failure, says "Not updating" and since when until then, and "Live" only while live
+  updates are coming in. The server has the last word on a confirmation (`carline_confirm`: still waiting, and today's). All staff see the board
   (`carline_board`) with pickup numbers (`pickup_numbers`: staff + the child's parents
   only). **Car line leads** (`carline_duty`) and people.family set the spot, radius,
   hours and "open now" (`carline_set_config`, `carline_open_now`). The **big-screen board**

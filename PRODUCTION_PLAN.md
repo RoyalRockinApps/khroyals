@@ -12,7 +12,6 @@
 | Priority | Finding | Potential impact |
 |---|---|---|
 | 🔴 **Critical** | [Move onboarding records into private storage](#onboarding-records) | Personal information belongs in a restricted school record. |
-| 🔴 **Critical** | [The car line can show an outdated pickup status after reconnecting](#pickup-status) | Staff could act on an old dismissal list. |
 | 🔴 **Critical** | [A shared phone can keep the previous account’s cached data](#shared-phones) | One family could see another family’s information. |
 | 🟠 **High** | [A failed profile refresh can lift the approval screen](#offline-approval) | A pending account can see the app shell while offline. |
 | 🟠 **High** | [A schedule import can replace another student’s schedule](#schedule-grades) | A spreadsheet grade of `1.0` can select a same-name student in grade 10. |
@@ -53,7 +52,6 @@ Use only synthetic accounts and data in this repository.
 | Item | Owner | Status | Finding and work needed | How to close it |
 |---|---|---|---|---|
 | **7. Show linked children**<a name="linked-children"></a> | — | Not started | [Family](src/api/carline.ts) and [pickup](src/api/pickup.ts) returned empty or incomplete lists while directory entries were loading. | Resolve authorized profiles before showing a final list. Show loading and retry states. Test cold start, siblings on different pages and a new transfer in R7a–c and on a device. |
-| **8. Refresh the dismissal line**<a name="pickup-status"></a> | — | Not started | A simulated reconnect triggered a refresh for alerts but none for the [car line](src/api/carline.ts). | Refresh on reconnect and resume. Flag stale results and verify current status before confirming. R8 and two devices must agree after a correction without a new arrival. |
 | **10. Track emergency delivery**<a name="push-receipts"></a> | — | Not started | The [push worker](supabase/functions/send-push/index.ts) recorded provider acceptance without passing the receipt ID to the database. | Persist ticket IDs, check final receipts, and surface failures separately from staff replies. Extend R10 through receipt processing and rehearse a fallback for missing replies. |
 | **11. Recover interrupted mail**<a name="email-recovery"></a> | — | Not started | Both databases left interrupted and temporarily failed messages unclaimed after aging them by two days. The [email worker](supabase/functions/send-email/index.ts) reported success after a failed completion write. | Recover abandoned claims, handle transient failures, check completion and prevent duplicates. Recheck R11a–c and verify a reversed pickup suppresses its reminder. |
 

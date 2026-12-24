@@ -369,3 +369,155 @@ test('Tapping safe hands the recorded answer to the watcher', async t => {
   await React.act(async () => root.findByProps({ accessibilityLabel: "I'm safe" }).props.onPress());
   assert.deepEqual(sent, [answer]);
 });
+
+// The real car line API, screens and staff panel on a pretend school. `hold` keeps reads of the board waiting until the
+// test lets them go, in whatever order; `down` fails every read; `refuse` answers a confirmation with that message.
+function dismissal({ role = 'teacher', line = { state: 'open' } } = {}) {
+  const s = { status: 'waiting', by: null, line, hold: null, down: false, refuse: null, person: { id: 'me', firstName: 'Mina', lastName: 'Vela', schoolRole: role }, said: [], timers: [] };
+  const ava = { id: 'ava', firstName: 'Ava', lastName: 'Reyes', schoolRole: 'student' };
+  let changed, onStatus, authChanged, appState;
+  const at = '2026-12-14T20:50:00Z', done = '2026-12-14T21:00:00Z';
+  const db = () => ({ id: 'p1', student_id: 'ava', guardian_id: 'rosa', status: s.status, arrived_at: at, picked_up_at: s.status === 'picked_up' ? done : null,
+    picked_up_by: s.by, via: 'app', vehicle: null });
+  const row = () => ({ id: 'p1', studentId: 'ava', status: s.status, via: 'app', arrivedAt: at, pickedUpAt: s.status === 'picked_up' ? done : null,
+    distanceM: 5, number: '12', name: 'Ava Reyes', grade: 3, parent: 'Rosa Reyes', pickedUpBy: s.by ?? '', vehicle: null, vehicleColor: null, vehicleKind: null });
+  const reads = {
+    carline_board: () => [row()], carline_today: () => [db()], carline_coming: () => [], carline_on_way_mine: () => [],
+    carline_config: () => ({ latitude: 0, longitude: 0, radius: 1, start: '14:45', end: '15:30', line: { ...s.line }, canEdit: false }),
+  };
+  const rpc = async name => {
+    if (name === 'carline_confirm' || name === 'carline_reopen') {
+      if (s.refuse) throw Error(s.refuse);
+      Object.assign(s, name === 'carline_confirm' ? { status: 'picked_up', by: 'me' } : { status: 'waiting', by: null });
+      return db();
+    }
+    if (s.down) throw Error('Network request failed');
+    const answer = reads[name]();   // what the school knew when it was asked
+    if (s.hold && name === 'carline_board') await new Promise(go => s.hold.push(go));
+    return answer;
+  };
+  const carline = fixture('src/api/carline.ts', {
+    './client': { live: true, rpc }, './session': {}, './schemas': {}, './mappers': require('../src/api/mappers.ts'),
+    './realtime': { subscribeChanges: (_, __, fn, opts) => { changed = fn; onStatus = opts.onStatus; return () => {}; } },
+  });
+  const staff = p => !!p && ['admin', 'teacher', 'staff'].includes(p.schoolRole);
+  const ok = value => async () => { if (s.down) throw Error('Network request failed'); return value; };
+  const connect = {
+    ...carline, live: true, me: () => s.person, session: async () => s.person, errorText: e => e.message, isFamily: () => false,
+    isSchoolStaff: staff, isSubstitute: () => false, onAuthChange: fn => { authChanged = fn; return () => {}; },
+    myChildren: ok([]), myPickupChildren: ok(role === 'parent' ? [ava] : []), myVehicles: ok([]), pickupNumbers: ok({ ava: '12' }),
+    pickupTransfers: ok({ children: [], asked: [] }), schoolBreaks: ok([]),
+  };
+  const native = { ...base['react-native'], Alert: { alert: (_, text) => s.said.push(text) },
+    AppState: { addEventListener: (_, fn) => { appState = fn; return { remove() {} }; } },
+    ActivityIndicator: 'spinner', Image: 'img', useWindowDimensions: () => ({ width: 1200, height: 800 }),
+    Animated: { Value: class { interpolate() { return 0; } setValue() {} }, View: 'View', stagger: () => ({ start() {}, stop() {} }), timing() {} },
+    Easing: { quad: 0, out: x => x } };
+  const focus = { Stack: { Screen: 'header' }, router: { push() {} }, useFocusEffect: fn => React.useEffect(fn, [fn]) };
+  const icons = { Ionicons: 'icon', MaterialCommunityIcons: 'icon' };
+  const time = require('../src/carline/time.ts'), fresh = require('../src/carline/freshLine.ts'), board = require('../src/carline/board.ts');
+  const format = { ...time, gradeLabel: g => 'Grade ' + g };
+  const useFreshLine = fixture('src/carline/useFreshLine.ts', { react: React, 'react-native': native, 'expo-router': focus, '../api/connect': connect, './freshLine': fresh });
+  const ui = { Button: 'button', C: {}, s: {}, Card: 'card', H: 'h1', P: 'p', Loading: 'loading' };
+  const onTheWay = require('../src/carline/onTheWay.ts');
+  const duty = fixture('src/carline/DutyView.tsx', { react: React, 'react-native': native, '@expo/vector-icons': icons, 'expo-router': focus, '../api/connect': connect,
+    '../ui': ui, './format': format, './location': { distanceLabel: () => '' }, './onTheWay': onTheWay, './TrafficFlow': { TrafficFlow: 'map' }, './VehicleIcon': { VehicleIcon: 'icon' }, './freshLine': fresh });
+  // Long timers (opening and closing time) are run by the test; the rest are the hook's own.
+  const timers = { setTimeout: (fn, ms) => s.timers.push({ fn, ms }), clearTimeout: n => { if (s.timers[n - 1]) s.timers[n - 1].fn = null; } };
+  const screens = {
+    phone: () => fixture('app/carline.tsx', { react: React, 'react-native': native, 'expo-router': focus, '@expo/vector-icons': icons, '../src/api/connect': connect,
+      '../src/carline/DutyView': duty, '../src/carline/ParentView': { ParentView: 'parents' }, '../src/carline/Transfers': { TransferAsks: 'asks' }, '../src/carline/board': board,
+      '../src/carline/format': format, '../src/carline/freshLine': fresh, '../src/carline/time': time, '../src/carline/useFreshLine': useFreshLine,
+      '../src/staffView': { useStaffView: staff }, '../src/ui': ui, '../src/ManageButton': {}, '../src/school': { SCHOOL: {} } }, timers).default,
+    big: () => fixture('app/carline-board.tsx', { react: React, 'react-native': native, 'expo-router': focus, '@expo/vector-icons': icons, 'expo-keep-awake': { useKeepAwake() {} },
+      '../src/api/connect': connect, '../src/carline/board': board, '../src/carline/festive': require('../src/carline/festive.ts'), '../src/calendar/past': require('../src/calendar/past.ts'),
+      '../src/carline/Fanfare': {}, '../src/carline/SeasonScene': { SeasonScene: 'scene', Snowfall: 'snow' }, '../src/carline/format': format, '../src/carline/useFreshLine': useFreshLine,
+      '../src/carline/VehicleIcon': { VehicleIcon: 'icon' }, '../src/carline/onTheWay': onTheWay, '../src/ui': ui, '../src/school': { SCHOOL: {} }, '@school/assets/icon.png': 1 }).default,
+  };
+  const act = fn => React.act(async () => { await fn(); });
+  return {
+    s, open: async (t, name) => (await render(t, screens[name]())).root,
+    update: () => act(() => changed()), connection: up => act(() => onStatus(up)), resume: () => act(() => appState('active')),
+    signIn: person => act(() => { s.person = person; authChanged(); }),
+    release: i => act(() => s.hold.splice(i, 1)[0]()),
+  };
+}
+const has = (root, text) => words(root).includes(text);
+const tap = (root, label) => React.act(async () => root.findAll(el => typeof el.type === 'string' && el.props.onPress && has(el, label)).at(-1).props.onPress());
+
+for (const name of ['phone', 'big']) {
+  test('[P2] A late reply never puts a picked up child back in the line (' + name + ' screen)', async t => {
+    const page = dismissal();
+    const root = await page.open(t, name);
+    assert.ok(has(root, 'Ava Reyes') && !has(root, 'PICKED UP TODAY'));
+    page.s.hold = [];
+    await page.update();                                          // asked while Ava was waiting
+    Object.assign(page.s, { status: 'picked_up', by: 'other' });
+    await page.update();
+    await page.release(1);
+    assert.ok(has(root, 'PICKED UP TODAY'));
+    await page.release(0);
+    assert.ok(has(root, 'PICKED UP TODAY'), 'the older answer is dropped');
+  });
+  test('[R8] The ' + name + ' screen says when it is not current, and catches up on reconnecting', async t => {
+    const page = dismissal();
+    const root = await page.open(t, name);
+    await page.connection(true);
+    assert.ok(!has(root, 'Not updating'));
+    page.s.down = true;
+    await page.connection(false);
+    assert.match(words(root), /Not updating/);
+    assert.match(words(root), /as of \d+:\d\d [AP]M/);
+    assert.ok(has(root, 'Ava Reyes'), 'the line stays up');
+    Object.assign(page.s, { down: false, status: 'picked_up', by: 'other' });
+    await page.connection(true);
+    await page.update();
+    assert.ok(has(root, 'PICKED UP TODAY') && !has(root, 'Not updating'));
+  });
+}
+test('[P2] Confirming moves the child down at once, and a look from before the tap changes nothing', async t => {
+  const page = dismissal();
+  const root = await page.open(t, 'phone');
+  page.s.hold = [];
+  await page.update();
+  await tap(root, 'Picked up');
+  assert.ok(has(root, 'PICKED UP TODAY') && has(root, 'Mina Vela'), 'before any look comes back');
+  await page.release(0);
+  assert.ok(has(root, 'PICKED UP TODAY'));
+  page.s.hold = null;
+  await tap(root, 'Undo');
+  assert.ok(!has(root, 'PICKED UP TODAY'));
+});
+test('[P2] A refused confirmation says why and loads the line again', async t => {
+  const page = dismissal();
+  const root = await page.open(t, 'phone');
+  Object.assign(page.s, { refuse: "That child isn't waiting in the car line.", status: 'picked_up', by: 'other' });
+  await tap(root, 'Picked up');
+  assert.deepEqual(page.s.said, ["That child isn't waiting in the car line."]);
+  assert.ok(has(root, 'PICKED UP TODAY'));
+});
+test('[P1] Check-in hours follow the school at opening time, on resume and with every update', async t => {
+  const page = dismissal({ role: 'parent', line: { state: 'early', opensAt: new Date(Date.now() + 60_000).toISOString() } });
+  const root = await page.open(t, 'phone');
+  const state = () => root.findByType('parents').props.config.line.state;
+  assert.equal(state(), 'early');
+  const opening = page.s.timers.filter(x => x.fn).at(-1);
+  assert.ok(opening.ms > 55_000 && opening.ms < 70_000);
+  page.s.line = { state: 'open' };
+  await React.act(async () => opening.fn());
+  assert.equal(state(), 'open');
+  page.s.line = { state: 'closed' };
+  await page.resume();
+  assert.equal(state(), 'closed');
+  page.s.line = { state: 'open', openedNow: true };
+  await page.update();
+  assert.equal(state(), 'open');
+});
+test('The car line of one account is never shown to the next', async t => {
+  const page = dismissal();
+  const root = await page.open(t, 'phone');
+  page.s.hold = [];
+  await page.signIn({ id: 'dan', firstName: 'Dan', lastName: 'Ortiz', schoolRole: 'teacher' });
+  assert.ok(!has(root, 'Ava Reyes'));
+  assert.equal(root.findAllByType('loading').length, 1);
+});

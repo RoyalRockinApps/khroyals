@@ -37,9 +37,15 @@ if (CarPlay) {
   const car = CarPlay;
   AppRegistry.registerComponent('carplay', () => () => null);
 
-  const refresh = () => load()
-    .then((state) => car.setScreen(carScreen(state)))
-    .catch((e) => car.setScreen(carScreen({ kind: 'error', message: e?.message ?? String(e) })));
+  // Looks can come back in any order: one asked for before what's shown, or before a check-in, is dropped.
+  let asked = 0, shown = 0;
+  const refresh = async () => {
+    const look = ++asked;
+    const state = await load().catch((e): CarState => ({ kind: 'error', message: e?.message ?? String(e) }));
+    if (look <= shown) return;
+    shown = look;
+    car.setScreen(carScreen(state));
+  };
 
   const act = async (id: string) => {
     const action = parseAction(id);
@@ -49,6 +55,7 @@ if (CarPlay) {
     } catch (e: any) {
       await car.showAlert(e?.message ?? "That didn't go through. Try again.");
     }
+    shown = asked;
     await refresh();
   };
 

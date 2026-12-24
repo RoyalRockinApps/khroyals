@@ -46,9 +46,10 @@ export async function chooseVehicle(id: string) { await rpc('vehicle_use', { p_i
 
 export async function carlineCancel(pickupId: string) { await rpc('carline_cancel', { p_pickup: pickupId }); }
 
-export async function carlineConfirm(pickupId: string) { await rpc('carline_confirm', { p_pickup: pickupId }); }
+/** Staff: this child is in the car (the server checks they're still waiting today). Returns the pickup as it is now. */
+export async function carlineConfirm(pickupId: string): Promise<Pickup> { return toPickup(await rpc('carline_confirm', { p_pickup: pickupId })); }
 
-export async function carlineReopen(pickupId: string) { await rpc('carline_reopen', { p_pickup: pickupId }); }
+export async function carlineReopen(pickupId: string): Promise<Pickup> { return toPickup(await rpc('carline_reopen', { p_pickup: pickupId })); }
 
 /** Where and when automatic check-in runs. */
 export async function carlineConfig(): Promise<CarlineConfig> { return rpc('carline_config') as Promise<CarlineConfig>; }
@@ -108,9 +109,13 @@ export async function pickupNumbers(): Promise<Record<string, string>> {
   return Object.fromEntries(rows.map((r) => [r.student_id, r.number]));
 }
 
-/** Live car line changes, people on their way and pickup handoffs (row-level security limits them to what this person may see). */
-export function subscribeCarline(onChange: () => void): () => void {
-  return subscribeChanges('subscribeCarline', [{ event: '*', table: 'carline_pickups' }, { event: '*', table: 'pickup_transfers' }, { event: '*', table: 'carline_on_way' }], onChange);
+/**
+ * Live car line changes, people on their way and pickup handoffs (row-level security limits them to what this person may
+ * see), and again on every reconnect, for what changed while this device was offline. `onStatus`: whether they're coming in.
+ */
+export function subscribeCarline(onChange: () => void, onStatus?: (connected: boolean) => void): () => void {
+  return subscribeChanges('subscribeCarline', [{ event: '*', table: 'carline_pickups' }, { event: '*', table: 'pickup_transfers' }, { event: '*', table: 'carline_on_way' }], onChange,
+    { onConnect: true, onStatus });
 }
 
 /** A car pass for this phone: lets the car screen show and check in only this parent's children. */

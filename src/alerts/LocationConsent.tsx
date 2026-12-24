@@ -58,7 +58,7 @@ export function LocationConsent() {
         <MaterialCommunityIcons name="map-marker-radius" size={56} color={NAVY} />
         <Text style={{ fontSize: 26, fontWeight: '900', color: NAVY }} accessibilityRole="header">Your location in an emergency</Text>
         <Text style={{ fontSize: 17, lineHeight: 25, color: C.ink }}>
-          When there’s a critical alert (an active threat, severe weather or another danger) and you tap I’m safe or I need help,
+          When there’s a critical alert (an active threat, severe weather or another danger) and you tap I’m safe or I need help,{' '}
           {SCHOOL.appName} can send where you are along with your answer, so the office can find you and get help to you faster.
         </Text>
         {[

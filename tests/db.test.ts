@@ -443,6 +443,20 @@ test('car line: parents announce from the pickup spot; staff see the line and co
   await asSuper();
   await db.exec(`insert into carline_pickups (student_id, day) values (${id('u-s01')}, app.school_today() - 1)`);
   assert.equal((await today('u-p01')).length, 1, "only today's check-in");
+  // A screen left open overnight can't confirm yesterday's (nor email the parents about it); today's still works.
+  const old = await one(`select id from carline_pickups where student_id = ${id('u-s01')} and day = app.school_today() - 1`);
+  await as('u-eng');
+  await rejects(`select carline_confirm('${old.id}')`, /another day/);
+  await asSuper();
+  assert.deepEqual(await one(`select status, picked_up_at from carline_pickups where id = '${old.id}'`), { status: 'waiting', picked_up_at: null });
+  assert.equal((await rows(`select 1 from app.email_queue where pickup_id = '${old.id}'`)).length, 0);
+  await as('u-p01');
+  const [again] = await rows(`select * from carline_announce(array[${id('u-s01')}], ${AT})`);
+  await as('u-eng');
+  assert.equal((await one(`select * from carline_confirm('${again.id}')`)).status, 'picked_up');
+  await one(`select carline_reopen('${again.id}')`);
+  await as('u-p01');
+  await one(`select carline_cancel('${again.id}')`);
 
   await asSuper();
   await db.exec(`set role anon`);

@@ -127,10 +127,19 @@ function reconnect(method) {
   close();
   return reads;
 }
-test('Alert subscriptions refresh once on reconnect without waiting for another row', () => {
-  assert.equal(reconnect('subscribeAlerts'), 1);
+for (const [name, method] of [['Alerts refresh', 'subscribeAlerts'], ['[R8] The car line refreshes', 'subscribeCarline']]) {
+  test(name + ' once on reconnect without waiting for another row', () => {
+    assert.equal(reconnect(method), 1);
+  });
+}
+test('The car line is told when live updates stop and start, and nothing once it is closed', () => {
+  const p = pickup(), heard = [];
+  const close = p.subscribeCarline(() => {}, up => heard.push(up));
+  for (const status of ['SUBSCRIBED', 'CHANNEL_ERROR', 'TIMED_OUT', 'SUBSCRIBED']) p.status(status);
+  close();
+  p.status('CLOSED');
+  assert.deepEqual(heard, [true, false, false, true]);
 });
-regression('R8', 'Car line refreshes on reconnect without another arrival', 1, 0, () => reconnect('subscribeCarline'));
 
 const now = Date.parse('2026-12-14T20:30:00Z');
 const at = minutes => new Date(now + minutes * 60000).toISOString();

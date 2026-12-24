@@ -55,7 +55,7 @@ test('on the web, an alert also notifies, beeps and flashes the tab, and the liv
 });
 
 test('an alert sent, or answered on another device, while this one was offline shows as soon as it reconnects', () => {
-  assert.match(readFileSync('src/api/realtime.ts', 'utf8'), /ch\.subscribe\(\(status\) => \{ if \(opts\.onConnect && status === 'SUBSCRIBED'\) fire\(\); \}\)/);
+  assert.match(readFileSync('src/api/realtime.ts', 'utf8'), /ch\.subscribe\(\(status\) => \{ if \(opts\.onConnect && status === 'SUBSCRIBED'\) fire\(\);/);
   const api = readFileSync('src/api/alerts.ts', 'utf8');
   assert.match(api, /'subscribeAlerts', \[\{ event: '\*', table: 'critical_alerts' \}, \{ event: '\*', table: 'critical_alert_responses' \}\], onChange,\s*\{ onConnect: true \}/);
   // The full-screen alert hides once there's an answer, from whichever device.

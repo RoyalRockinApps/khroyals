@@ -1,23 +1,30 @@
 /**
  * Staff side of the car line: arrivals appear live with pickup numbers; tap when each child is in the car. Under them,
  * who's on the way ("I'm on my way"), soonest first with when they'll arrive. Big screen opens the board for a TV; the
- * traffic flow map is at the bottom.
+ * traffic flow map is at the bottom. "Live" shows only while changes are coming in (freshness in freshLine.ts); a confirmed
+ * pickup moves down at once, and one that's refused loads the line again.
  */
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { carlineConfirm, carlineReopen, type BoardRow, type ComingRow } from '../api/connect';
+import { carlineConfirm, carlineReopen, errorText, type BoardRow, type ComingRow, type Pickup } from '../api/connect';
 import { C, Card, P, s } from '../ui';
 import { clock, gradeLabel, minutesSince } from './format';
+import type { freshness } from './freshLine';
 import { distanceLabel } from './location';
 import { comingIn, comingOrder, minutesUntil } from './onTheWay';
 import { TrafficFlow } from './TrafficFlow';
 import { VehicleIcon } from './VehicleIcon';
 
 const GREEN = '#15803D';
+const AMBER = '#B45309';
 
-export function DutyView({ board, coming, onChange }: { board: BoardRow[]; coming: ComingRow[]; onChange: () => void }) {
+export function DutyView({ board, coming, fresh, onSaved, onFailed }: {
+  board: BoardRow[]; coming: ComingRow[]; fresh: ReturnType<typeof freshness>;
+  /** The pickup as the school has it now; `onFailed`: it was refused, or no answer came back, so what's shown may be wrong. */
+  onSaved: (p: Pickup) => void; onFailed: () => void;
+}) {
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState<string | null>(null);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
@@ -25,9 +32,9 @@ export function DutyView({ board, coming, onChange }: { board: BoardRow[]; comin
   const waiting = board.filter((p) => p.status === 'waiting');
   const done = board.filter((p) => p.status === 'picked_up').sort((a, b) => (b.pickedUpAt ?? '').localeCompare(a.pickedUpAt ?? ''));
   const onWay = comingOrder(coming, now);
-  const run = (id: string, fn: () => Promise<void>) => {
+  const run = (id: string, fn: () => Promise<Pickup>) => {
     setBusy(id);
-    fn().then(onChange).catch((e) => Alert.alert('Car line', e.message)).finally(() => setBusy(null));
+    fn().then(onSaved, (e) => { onFailed(); Alert.alert('Car line', errorText(e)); }).finally(() => setBusy(null));
   };
 
   return (
@@ -40,8 +47,8 @@ export function DutyView({ board, coming, onChange }: { board: BoardRow[]; comin
             <Text style={{ color: C.primary, fontWeight: '700' }}>Big screen</Text>
           </Pressable>
           <View style={s.row}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: GREEN }} />
-            <Text style={{ color: C.muted, fontSize: 13 }}>Live</Text>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: fresh.state === 'stale' ? AMBER : fresh.state === 'live' ? GREEN : C.muted }} />
+            <Text style={{ color: fresh.state === 'stale' ? AMBER : C.muted, fontSize: 13, fontWeight: fresh.state === 'stale' ? '700' : '400' }}>{fresh.label}</Text>
           </View>
         </View>
       </View>

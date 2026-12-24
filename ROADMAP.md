@@ -5,7 +5,7 @@
 **Hold the family rollout for both schools.** Move the onboarding records into restricted storage first.
 Keep the schools’ existing emergency and dismissal procedures in place. Pause bulk imports and paid ticket sales until the checks below pass.
 
-**December 23, 2026** · **6 critical** and **17 high** priorities · [The review items and how to close them](#production-readiness-review) (46 of 49 open) · [Roadmap phases](#phases)
+**December 23, 2026** · **5 critical** and **17 high** priorities · [The review items and how to close them](#production-readiness-review) (42 of 49 open) · [Roadmap phases](#phases)
 
 **Latest tests** · [90 new cases](PRODUCTION_PLAN.md#additional-local-tests) · 68 passed · **22 failed in strict mode across [12 additional findings](#additional-unit-and-integration-findings)**.
 The [earlier audit](#december-19-audit-evidence) reproduced 11 issues and flagged 4 database risks for verification. The [standard build](https://github.com/RoyalRockinApps/khroyals/actions/runs/50534243586) passed all 538 tests.
@@ -13,7 +13,6 @@ The [earlier audit](#december-19-audit-evidence) reproduced 11 issues and flagge
 | Priority | Finding | Potential impact |
 |---|---|---|
 | 🔴 **Critical** | [Onboarding records are public](#onboarding-records) | Personal contact details and role assignments are visible outside the school. |
-| 🔴 **Critical** | [A delayed update can reverse a pickup on screen](#pickup-order) or [leave the line stale after reconnecting](#pickup-status) | A confirmed pickup can appear to be waiting on a screen labeled “Live.” [Previous-day confirmations](#pickup-day) also need a database check. |
 | 🔴 **Critical** | A shared phone can retain [Folder records](#shared-phones), [message previews](#message-switch) or [local notices](#inbox-clear) | One family could see another family’s information after sign-out or an account change. |
 | 🔴 **Critical** | [On-duty substitutes can lose the option to respond](#substitute-response) | Opening details can leave a drill unanswered. Verify that [unresolved help stays visible across shift changes](#shift-help). |
 | 🔴 **Critical** | [An open sheet may keep the full-screen alert from showing on an iPhone](#alert-over-sheets) | Staff with a menu, photo or date picker open could miss the prompt. Found by reading the source; check it on a device first. |
@@ -25,7 +24,7 @@ The [earlier audit](#december-19-audit-evidence) reproduced 11 issues and flagge
 | 🟠 **High** | [A failed refresh can dismiss the approval screen](#offline-approval) | A pending account can see the app shell. Database access was not demonstrated. |
 | 🟠 **High** | [Bulk onboarding can assign the wrong role](#import-roles) | People could receive incorrect permissions. |
 | 🟠 **High** | [Schedule imports can match the wrong student](#schedule-grades) | A grade of `1.0` can select a student with the same name in grade 10. |
-| 🟠 **High** | [Linked children can disappear](#linked-children) or [check-in can stay closed](#check-in-hours) | Families may be unable to check in or report an absence. |
+| 🟠 **High** | [Linked children can disappear](#linked-children) | Families may be unable to check in or report an absence. |
 | 🟠 **High** | [Senders can see false assurances](#alert-reach) and [delivery receipts go unchecked](#push-receipts) | Staff may believe a phone alert reached everyone even when the recipient count is unknown. |
 | 🟠 **High** | [Interrupted emails can remain unsent](#email-recovery) | Families could miss pickup or authenticator reset notices. |
 | 🟠 **High** | [Backend changes can deploy without independent review](#deployment-controls) or [checks for every function](#edge-coverage) | Unreviewed changes could reach both schools. One school can also be skipped. |
@@ -178,7 +177,7 @@ Step 7 records 19 at setup, so the current live list still needs confirmation. U
 test project while these items are open. Keep the school's existing dismissal and emergency procedures in
 place. These are findings and proposed release conditions. No live settings or accounts changed in this review.
 
-Finished items leave these tables: 9, 23 and 25 (an emergency alert can't be hidden by newer notices, failed reads or late replies) were built Dec 23, 2026. Items 1–20 match the [production plan](PRODUCTION_PLAN.md#production-readiness-review). Items 21–35 carry the audit IDs for alerts (A), pickup (P), tickets and prices (T) and calendars (C). Item 36 tracks the dependency review. Items 37–48 cover the [additional local tests](#additional-unit-and-integration-findings). [See the evidence and test limits](#december-19-audit-evidence).
+Finished items leave these tables: 9, 23 and 25 (an emergency alert can't be hidden by newer notices, failed reads or late replies) and 8, 27, 28 and 29 (the car line stays current on every screen, its hours follow the clock, and only today's check-ins can be confirmed) were built Dec 23, 2026. The car line ones still need a look on two phones during a real pickup. Items 1–20 match the [production plan](PRODUCTION_PLAN.md#production-readiness-review). Items 21–35 carry the audit IDs for alerts (A), pickup (P), tickets and prices (T) and calendars (C). Item 36 tracks the dependency review. Items 37–48 cover the [additional local tests](#additional-unit-and-integration-findings). [See the evidence and test limits](#december-19-audit-evidence).
 
 #### Before adding more people or real records
 
@@ -196,7 +195,6 @@ Finished items leave these tables: 9, 23 and 25 (an emergency alert can't be hid
 | Item | Owner | Status | Finding and work needed | How to close it |
 |---|---|---|---|---|
 | **7. Show every linked child**<a name="linked-children"></a> | — | Not started | With one valid link and a delayed directory, [family](src/api/carline.ts) and [pickup](src/api/pickup.ts) both returned zero children. Both returned one once the profile arrived. [Excused Absence](app/forms/excused-absence.tsx) can send a linked parent back to the office. | Fetch missing authorized profiles directly or wait for them. Show loading or retry until resolved. Test cold start, siblings on different pages and a newly accepted transfer without reopening the screen. |
-| **8. Refresh the dismissal line**<a name="pickup-status"></a> | — | Not started | A simulated reconnect produced no [car line refresh](src/api/realtime.ts). The [phone screen](app/carline.tsx) silently keeps old rows after errors. The [big screen](app/carline-board.tsx) already reloads each minute. | Refresh on reconnect and resume. Show the last successful sync and flag stale rows. Disconnect one phone, confirm or cancel elsewhere, then reconnect. Both screens must agree without another arrival. Recheck current status before confirming. |
 | **10. Track emergency delivery**<a name="push-receipts"></a> | — | Not started | [Push delivery](supabase/functions/send-push/delivery.ts) counts accepted Expo tickets and discards receipt IDs. Later provider failures can go unnoticed. | Collect [push receipts](https://docs.expo.dev/push-notifications/sending-notifications/), handle failures and retire invalid tokens. Separate provider acceptance from staff acknowledgement. Drill a closed app, denied permission and a disconnected phone, with a documented fallback for missing replies. |
 | **11. Recover interrupted mail**<a name="email-recovery"></a> | — | Not started | In local Postgres, an interrupted claim stayed in `sending` and a transient error stayed in `failed`. Neither was claimed again. In a separate offline test, [the worker](supabase/functions/send-email/index.ts) counted a send as successful when saving completion failed. Pickup and authenticator-reset notices share this queue. | Time out abandoned claims, check completion, retry temporary failures with a stable message ID and surface exhausted attempts. Simulate a crash before and after provider acceptance. Verify one notice per event and suppress queued reminders for reversed pickups. |
 
@@ -233,9 +231,6 @@ Finished items leave these tables: 9, 23 and 25 (an emergency alert can't be hid
 
 | Item | Owner | Status | Finding and work needed | How to close it |
 |---|---|---|---|---|
-| **27. Refresh check-in hours (P1)**<a name="check-in-hours"></a> | — | Not started | A parent’s [Check In button](src/carline/checkInButton.ts) stayed disabled after opening time and a live update. [Routine refresh](app/carline.tsx) omitted hours. | Refresh hours and board data at opening and closing, on resume and after reconnecting. Leave the screen open over both boundaries and verify the button changes without a restart. |
-| **28. Keep confirmed pickups current (P2)**<a name="pickup-order"></a> | — | Not started | A late [phone refresh](app/carline.tsx) changed `picked_up` back to `waiting` while the [staff panel](src/carline/DutyView.tsx) still said “Live.” Only the display changed. | Ignore outdated replies, show the last successful sync and flag stale data. Reverse the reply order on two staff screens and compare both with the board. Recheck current state before confirming. |
-| **29. Enforce the school day on confirmation (P3)**<a name="pickup-day"></a> | — | Not started | **SQL review only.** The [board](supabase/migrations/20261030000048_substitutes.sql) lists today. [Confirmation](supabase/migrations/20261017000016_carline_location_numbers.sql) checks waiting status but lacks the school-date check used by undo. | Enforce the same school date when confirming. Leave a synthetic row waiting overnight and verify the old screen cannot record it today. Confirm today’s valid row still works. |
 
 #### Tickets, marketplace, calendar and dependencies
 
@@ -436,7 +431,7 @@ Working in the app and on the server today.
 | Royals Connect | Post stats and following | Who saw each post, opens, reactions; follow a post for reply notifications |
 | Car Line | Parent check-in | Check In with a location check, pickup numbers, saved vehicles (a button under Check In switches today's vehicle, even while in line), and the traffic flow map with each family’s line (blue for K2–K4, red for K–12th) |
 | Car Line | Automatic check-in | Geofence checks children in on arrival; skips no-school days |
-| Car Line | Duty board | Live board for staff, "Picked up" with Undo, daily pickup record |
+| Car Line | Duty board | Live board for staff, "Picked up" with Undo, daily pickup record; a late update never puts a picked-up child back in line, it catches up by itself after a lost connection and says "Not updating, as of 3:04 PM" until then |
 | Car Line | Big-screen board | Staff open it on a TV or monitor (Big screen): every car that checked in today, live, with pickup number, child, vehicle and minutes waiting; yellow ripples spread from the Kingdom Heights shield when a car checks in; on a child's birthday a crown hangs off their name and a fanfare (confetti, trumpets, Happy Birthday card) plays when they're announced; the week before Thanksgiving, leaf piles fill the bottom corners and a turkey pops out to gobble for each car, the week before Christmas break, snow piles, falling snow and a snowman saying Merry Christmas; the weeks before Fall Break (acorns and a squirrel) and Spring Break (sand, shells and a crab); and holiday scenes the school day before and the day of Labor Day, Veterans Day, MLK Day, Valentine's Day, Presidents' Day, St. Patrick's Day, Easter, Mother's Day and Memorial Day; car line leads and the office switch any of these (and birthdays) off for every screen in Car line settings; picked-up rows grey out and drop below the line |
 | Car Line | Pickup emails | Every parent is emailed who picked the child up, which staff member released them, and when (undo within a minute cancels it) |
 | Car Line | Approved pickup people | Parents (or the office) let another account holder pick a child up, for today, until a date, or until removed; at most one mother and one father per child |

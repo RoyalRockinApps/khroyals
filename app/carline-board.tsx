@@ -9,7 +9,8 @@
  * a character pops out for each car (src/carline/festive.ts). Car line leads and the office switch these
  * festive touches off, all or one by one, in Car line settings. Staff only
  * (carline_board, carline_coming). Dark, full width, no header, and it keeps the screen awake; the X goes back to
- * the car line.
+ * the car line. The line stays current through src/carline/useFreshLine.ts, like the phones', and is read again every minute
+ * in case a live update was missed.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Image, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
@@ -17,7 +18,7 @@ import { Stack, router, useFocusEffect } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useKeepAwake } from 'expo-keep-awake';
 import {
-  carlineBoard, carlineComing, carlineConfig, errorText, isSchoolStaff, isSubstitute, live, schoolBreaks, session, subscribeCarline,
+  carlineBoard, carlineComing, carlineConfig, errorText, isSchoolStaff, isSubstitute, live, schoolBreaks, session,
   type BoardRow, type CarlineConfig, type ComingRow, type Person,
 } from '../src/api/connect';
 import { LONG_WAIT_MINUTES, boardOrder, boardTextSize, isNew, newArrivals, splitInitial } from '../src/carline/board';
@@ -26,6 +27,7 @@ import { schoolToday } from '../src/calendar/past';
 import { Fanfare } from '../src/carline/Fanfare';
 import { SeasonScene, Snowfall } from '../src/carline/SeasonScene';
 import { clock, gradeLabel, hoursLabel, minutesSince } from '../src/carline/format';
+import { useFreshLine } from '../src/carline/useFreshLine';
 import { VehicleIcon } from '../src/carline/VehicleIcon';
 import { comingIn, comingOrder, minutesUntil } from '../src/carline/onTheWay';
 import { C } from '../src/ui';
@@ -47,6 +49,25 @@ type Cols = { grade: boolean; vehicle: boolean; arrived: boolean; driver: boolea
 /** Back to the car line it was opened from; opened straight from its web address, to the car line instead of the tabs. */
 const exit = () => router.dismissTo('/carline');
 
+type Board = {
+  person: Person | null; board: BoardRow[]; config: CarlineConfig | null;
+  /** On the way, from parents' phones. */
+  coming: ComingRow[];
+  /** No School days around today, for the festive scenes. */
+  breaks: SchoolBreak[];
+};
+const EMPTY: Board = { person: null, board: [], config: null, coming: [], breaks: [] };
+
+async function readBoard(): Promise<Partial<Board>> {
+  const person = await session();
+  if (!isSchoolStaff(person) && !isSubstitute(person)) return { ...EMPTY, person };   // a sub's board opens only while on duty (the server says)
+  // No School days from three weeks back to three weeks ahead: the breaks and holidays coming up, and the school days around them.
+  const day = (days: number) => schoolToday(new Date(Date.now() + days * 86_400_000));
+  const [board, config, breaks, coming] = await Promise.all([carlineBoard(), carlineConfig(),
+    schoolBreaks(day(-21), day(21)).catch(() => undefined), carlineComing().catch(() => undefined)]);
+  return { person, board, config, breaks, coming };
+}
+
 export default function CarLineBoard() {
   useKeepAwake();
   const { width, height } = useWindowDimensions();
@@ -54,62 +75,33 @@ export default function CarLineBoard() {
   // Narrower screens drop the less needed columns (a phone keeps number, name and minutes).
   const cols: Cols = { grade: width >= 700, vehicle: width >= 560, arrived: width >= 700, driver: width >= 1000 };
   const centered = width >= 700;  // room for the shield in the middle of the top bar
-  const [person, setPerson] = useState<Person | null | undefined>(undefined);
-  const [board, setBoard] = useState<BoardRow[]>([]);
-  const [coming, setComing] = useState<ComingRow[]>([]);  // on the way, from parents' phones
-  const [config, setConfig] = useState<CarlineConfig | null>(null);
-  const [breaks, setBreaks] = useState<SchoolBreak[]>([]);  // No School days around today, for the festive scenes
+  const line = useFreshLine(EMPTY, readBoard);
+  const { refresh, failed: stale } = line;
+  const { person, board, config, coming, breaks } = line.data ?? EMPTY;
   const [now, setNow] = useState(() => Date.now());
-  const [stale, setStale] = useState(false);  // the last reload failed; the board stays up and says so
-  const [error, setError] = useState<string | null>(null);
-  const loaded = useRef(false);
   const seen = useRef<Set<string> | null>(null);  // ids on the board so far (null until the first load)
   const [ripples, setRipples] = useState(0);       // goes up whenever a new car checks in
   const [party, setParty] = useState<BoardRow[]>([]);  // birthday children announced, each getting a fanfare in turn
   const nextParty = useCallback(() => setParty((q) => q.slice(1)), []);
   const festive = config?.festive ?? ALL_ON;
   const birthdays = festiveOn(festive, 'birthdays');
-  const birthdaysOn = useRef(true);  // for take(), which keeps no state of its own
-  useEffect(() => { birthdaysOn.current = birthdays; }, [birthdays]);
 
-  /** Show the latest board, rippling the shield when a car checked in since the last look (and celebrating birthdays). */
-  const take = useCallback((rows: BoardRow[]) => {
-    const arrived = newArrivals(seen.current, rows);
+  // Each new look at the line: ripple the shield when a car checked in since the last one (and celebrate birthdays).
+  const loaded = !!line.data;
+  useEffect(() => {
+    if (!loaded) { seen.current = null; return; }
+    const arrived = newArrivals(seen.current, board);
+    seen.current = new Set(board.map((r) => r.id));
     if (arrived.length) setRipples((n) => n + 1);
-    const born = birthdaysOn.current ? arrived.filter((r) => r.birthday) : [];
+    const born = birthdays ? arrived.filter((r) => r.birthday) : [];
     if (born.length) setParty((q) => [...q, ...born]);
-    seen.current = new Set(rows.map((r) => r.id));
-    setBoard(rows);
-  }, []);
-  const refresh = useCallback(async () => {
-    try {
-      const [b, c] = await Promise.all([carlineBoard(), carlineComing().catch(() => null)]);
-      take(b); if (c) setComing(c); setStale(false);
-    } catch { setStale(true); }
-  }, [take]);
-  const load = useCallback(async () => {
-    try {
-      const p = await session();
-      setPerson(p);
-      if (!isSchoolStaff(p) && !isSubstitute(p)) return;   // a sub's board opens only while on duty (the server says)
-      // No School days from three weeks back to three weeks ahead: the breaks and holidays coming up, and the school days around them.
-      const [b, c, off, way] = await Promise.all([carlineBoard(), carlineConfig(),
-        schoolBreaks(schoolToday(new Date(Date.now() - 21 * 86_400_000)), schoolToday(new Date(Date.now() + 21 * 86_400_000))).catch(() => []),
-        carlineComing().catch(() => null)]);
-      take(b); setConfig(c); setBreaks(off); if (way) setComing(way); setStale(false); setError(null);
-      loaded.current = true;
-    } catch (e) {
-      if (loaded.current) setStale(true); else setError(errorText(e));
-    }
-  }, [take]);
+  }, [loaded, board, birthdays]);
   useFocusEffect(useCallback(() => {
-    load();
-    const unsubscribe = subscribeCarline(refresh);
-    // Left on all day: reload every minute in case a live update was missed, and keep the clock and minutes current.
-    const reload = setInterval(load, 60_000);
+    // Left on all day: look every minute in case a live update was missed, and keep the clock and minutes current.
+    const reload = setInterval(refresh, 60_000);
     const tick = setInterval(() => setNow(Date.now()), 15_000);
-    return () => { unsubscribe(); clearInterval(reload); clearInterval(tick); };
-  }, [load, refresh]));
+    return () => { clearInterval(reload); clearInterval(tick); };
+  }, [refresh]));
 
   const screen = (body: React.ReactNode) => (
     <View style={{ flex: 1, backgroundColor: BG }}>
@@ -119,16 +111,16 @@ export default function CarLineBoard() {
   );
 
   if (!live) return screen(<Message title="Car line needs the school server" text={`This build is running on demo data without ${SCHOOL.connectName}.`} />);
-  if (error) return screen(<Message title="Couldn't load the car line" text={error} onRetry={() => { setError(null); load(); }} />);
-  if (person === undefined) return screen(<View style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator color="#fff" size="large" /></View>);
+  if (!line.data && stale) return screen(<Message title="Couldn't load the car line" text={errorText(line.error)} onRetry={refresh} />);
+  if (!line.data) return screen(<View style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator color="#fff" size="large" /></View>);
   if (!isSchoolStaff(person) && !isSubstitute(person)) return screen(<Message title="For school staff" text="Sign in with a teacher or staff account to show the car line on this screen." />);
 
   const { waiting, done } = boardOrder(board);
   const onWay = comingOrder(coming, now);
   const season = festiveScene(schoolToday(new Date(now)), breaks, festive);
-  const line = config?.line.state;
-  const status = line === 'open' ? (config?.line.openedNow ? 'Open now (opened by staff)' : 'Open now')
-    : line === 'early' ? `Opens at ${hoursLabel(config!.start, config!.end).split('–')[0]}` : 'Closed';
+  const hours = config?.line.state;
+  const status = hours === 'open' ? (config?.line.openedNow ? 'Open now (opened by staff)' : 'Open now')
+    : hours === 'early' ? `Opens at ${hoursLabel(config!.start, config!.end).split('–')[0]}` : 'Closed';
 
   return screen(
     <>
@@ -141,9 +133,9 @@ export default function CarLineBoard() {
           <View style={{ flex: centered ? 1 : undefined, flexGrow: 1, flexShrink: 1, gap: 4 }}>
             <Text style={{ color: '#fff', fontSize: u * 1.6, fontWeight: '900' }}>Car Line</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={{ width: u * 0.55, height: u * 0.55, borderRadius: u, backgroundColor: stale ? AMBER : line === 'open' ? GREEN : SOFT }} />
+              <View style={{ width: u * 0.55, height: u * 0.55, borderRadius: u, backgroundColor: stale ? AMBER : hours === 'open' ? GREEN : SOFT }} />
               <Text style={{ color: SOFT, fontSize: u * 0.8, fontWeight: '600', flexShrink: 1 }}>
-                {stale ? 'Reconnecting…' : status}{config ? `  ·  School days ${hoursLabel(config.start, config.end)}` : ''}
+                {stale ? `Not updating, as of ${clock(new Date(line.checkedAt ?? now).toISOString())}` : status}{config ? `  ·  School days ${hoursLabel(config.start, config.end)}` : ''}
               </Text>
             </View>
           </View>
