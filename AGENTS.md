@@ -294,7 +294,11 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   class tool stays closed to subs unless it checks `app.on_duty_for` on purpose.
 - **Critical alerts** (`critical_alerts`, `critical_alert_responses`) are for teachers, staff
   and admins only (`app.is_staff()`); only `alerts.send` holders send them and give the all
-  clear. Anything with `data.alertId` always pushes (`app.wants_push`), and `data.level` sets
+  clear. Substitutes on duty get them too (below), so every screen an alert opens lets in whoever it reaches: Alerts
+  (`getsAlerts`, `app/alerts/index.tsx`) and the Main Page's banner go by the watcher, not by staff, and off duty an empty
+  list says "No alerts for you", never that there's none. The senders' roll call (`critical_alert_status`) keeps everyone who
+  answered and the substitutes on duty when the alert went out (`app.subbing_at`; `offDuty` once their shift is over), so a
+  call for help never drops off it; off duty they still can't read or answer the alert. Anything with `data.alertId` always pushes (`app.wants_push`), and `data.level` sets
   how loud the push is (`app.alert_level()`, the `critical_alerts` setting). Alert kinds are
   in both `src/alerts/kinds.ts` and the database checks. Keep the full-screen alert
   (`src/alerts/AlertTakeover.tsx`) mounted in `app/_layout.tsx`. Only a push reaches a phone with the app closed, so

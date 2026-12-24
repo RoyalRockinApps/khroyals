@@ -134,7 +134,7 @@ export default function Apps() {
   const staff = isSchoolStaff(person);
   // Active alerts show in both views: staff on Standard still need to see them.
   const alerts = useAlerts();
-  const active = staff ? activeAlerts(alerts) : [];
+  const active = activeAlerts(alerts);  // empty for anyone who doesn't get alerts; substitutes on duty do
   const { admin, announce } = useHasAdmin(staff, snap);
   const [staffSetting, setStaffSetting] = useStaffViewSetting();
   const staffView = staff && staffSetting;
@@ -176,7 +176,7 @@ export default function Apps() {
           <Ionicons name="chevron-forward" size={22} color="#fff" />
         </Pressable>
       ))}
-      {staff && alerts.failed && (
+      {alerts.failed && (
         <Pressable onPress={() => router.push('/alerts')} accessibilityRole="button" accessibilityLabel="Unable to verify critical alerts. Open"
           style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14,
             backgroundColor: '#fff', borderWidth: 1, borderColor: C.danger }, pressed && { opacity: 0.85 }]}>

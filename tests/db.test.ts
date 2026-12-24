@@ -3443,7 +3443,36 @@ test('substitutes: closed by default; the class teacher or the office schedules 
   assert.equal((await rows(`select 1 from critical_alerts where id = '${alert}'`)).length, 1);
   await one(`select critical_alert_respond('${alert}', 'safe')`);
   await as('u-admin', true);
-  assert.ok((await one(`select critical_alert_status('${alert}') as s`)).s.some((p: any) => p.id === sub), 'on the roll call');
+  const onRoll = async () => { await as('u-admin', true); return (await one(`select critical_alert_status('${alert}') as s`)).s.find((p: any) => p.id === sub); };
+  assert.deepEqual([(await onRoll()).status, (await onRoll()).offDuty], ['safe', false], 'on the roll call');
+
+  // The shift ends with the alert still on: their call for help stays with the senders, and they still lose the alert itself.
+  await as('u-sub');
+  await one(`select critical_alert_respond('${alert}', 'help', 'Room 12, a student is hurt')`);
+  await asSuper();
+  const duty = await one(`select starts_on::text as d1, ends_on::text as d2 from sub_assignments where id = '${today}'`);
+  await db.exec(`update sub_assignments set starts_on = app.school_today() - 1, ends_on = app.school_today() - 1 where id = '${today}';
+    update critical_alerts set created_at = ((app.school_today() - 1) + time '12:00') at time zone 'America/Chicago' where id = '${alert}'`);
+  const waiting = await onRoll();
+  assert.deepEqual([waiting?.status, waiting?.note, waiting?.offDuty], ['help', 'Room 12, a student is hurt', true]);
+  await as('u-sub');
+  assert.equal((await rows(`select 1 from critical_alerts where id = '${alert}'`)).length, 0, 'off duty: the alert is out of reach');
+  await rejects(`select critical_alert_respond('${alert}', 'safe')`, /teachers and staff/);
+  await rejects(`select critical_alert_status('${alert}')`, /permission/);
+  // Someone on duty when it went out who never answered still has to be found.
+  await asSuper();
+  const answer = await one(`delete from critical_alert_responses where alert_id = '${alert}' and user_id = '${sub}' returning status, note`);
+  assert.deepEqual([(await onRoll())?.status, (await onRoll())?.offDuty], ['none', true]);
+  // Not on duty when it went out, and no answer: never asked, so not on the list. With an answer (their shift began later), they are.
+  await asSuper();
+  await db.exec(`update critical_alerts set created_at = created_at - interval '3 days' where id = '${alert}'`);
+  assert.equal(await onRoll(), undefined);
+  await asSuper();
+  await db.exec(`insert into critical_alert_responses (alert_id, user_id, status, note) values ('${alert}', '${sub}', '${answer.status}', '${answer.note}')`);
+  assert.equal((await onRoll())?.status, 'help');
+  await asSuper();
+  await db.exec(`update sub_assignments set starts_on = '${duty.d1}', ends_on = '${duty.d2}' where id = '${today}'; update critical_alerts set created_at = now() where id = '${alert}'`);
+  await as('u-admin', true);
   await one(`select critical_alert_end('${alert}')`);
 
   // Off duty again: nothing of the class.

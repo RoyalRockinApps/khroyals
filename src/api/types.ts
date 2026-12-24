@@ -277,6 +277,8 @@ export type AlertStatusRow = {
   locationError?: 'no_consent' | 'denied' | 'unavailable' | null;
   /** Whether they agreed to share their location with alert answers (null: not asked yet). */
   consent?: boolean | null;
+  /** A substitute whose shift has ended since the alert went out: the app no longer shows them the alert. */
+  offDuty?: boolean;
 };
 
 /** One of the school's Wi-Fi access points on the Alert map. */

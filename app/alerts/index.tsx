@@ -1,5 +1,5 @@
 /**
- * Critical alerts (Apps → Alerts; teachers, staff and admins only). Active alerts with
+ * Critical alerts (Apps → Alerts; teachers, staff and admins, and substitutes while on duty). Active alerts with
  * I'm safe / I need help; for admins who send them (alerts.send), the live roll call and
  * the all clear. Earlier alerts are listed below. The Alert map (alerts.map) is here too,
  * and admins verify with their authenticator app on this screen.
@@ -9,7 +9,7 @@ import { Alert, Platform, ScrollView, Text, View } from 'react-native';
 import { Stack, router, useFocusEffect } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import {
-  endAlert, getUser, isSchoolStaff, live, myAccess, session,
+  endAlert, getUser, isSchoolStaff, isSubstitute, live, myAccess, session,
   type Access, type AlertAnswer, type CriticalAlert, type Person,
 } from '../../src/api/connect';
 import { AnswerButtons, RollCall } from '../../src/alerts/AlertParts';
@@ -70,6 +70,9 @@ function ActiveAlert({ alert, answer, answerUnknown, canSend, tick }: {
   );
 }
 
+/** Who gets alerts. The full-screen alert and its notification open this screen, so it lets in everyone they reach. */
+const getsAlerts = (p: Person | null | undefined) => isSchoolStaff(p) || isSubstitute(p);
+
 export default function Alerts() {
   const [me, setMe] = useState<Person | null | undefined>(undefined);
   const [access, setAccess] = useState<Access | null>(null);
@@ -79,7 +82,7 @@ export default function Alerts() {
   const load = useCallback(async () => {
     const p = await session().catch(() => null);
     setMe(p);
-    if (!isSchoolStaff(p)) return;
+    if (!getsAlerts(p)) return;
     refreshAlerts();
     setAccess(await myAccess().catch(() => null));
   }, []);
@@ -90,7 +93,7 @@ export default function Alerts() {
   const box = (body: React.ReactNode) => <View style={[s.screen, s.pad]}>{header}{body}</View>;
   if (!live) return box(<Card><P muted>Critical alerts need the school server; this build is running on demo data.</P></Card>);
   if (me === undefined) return <>{header}<Loading /></>;
-  if (!isSchoolStaff(me)) return box(<Card><H>For teachers and staff</H><P muted>Critical alerts go to the school's teachers and staff.</P></Card>);
+  if (!getsAlerts(me)) return box(<Card><H>For teachers and staff</H><P muted>Critical alerts go to the school's teachers and staff.</P></Card>);
 
   const canSend = !!access?.permissions.includes('alerts.send');
   const needsCode = needsCodeFor(access, 'alerts.send');
@@ -118,7 +121,9 @@ export default function Alerts() {
       {!problem && known.checkedAt === null && <Card><P muted>Checking for active alerts…</P></Card>}
       {!problem && known.checkedAt !== null && active.length === 0 && (
         <Card style={{ gap: 6 }}>
-          <H>No active alerts</H>
+          {/* Off duty the database shows a substitute none, so an empty list never tells them the school is clear. */}
+          <H>{isSubstitute(me) ? 'No alerts for you' : 'No active alerts'}</H>
+          {isSubstitute(me) && <P>You get critical alerts only while on duty, so outside those hours there may be one the app doesn't show. If you're still at school, follow its directions.</P>}
           <P muted>When the administration sends one, your phone alerts you right away and it fills the screen until you answer I'm safe or I need help.</P>
         </Card>
       )}

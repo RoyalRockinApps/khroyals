@@ -236,4 +236,8 @@ test('every active alert is read however many newer ones have ended, and screens
   const files = ['app', 'src'].flatMap((dir) => readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f)).map((f) => `${dir}/${f}`));
   const direct = files.filter((f) => /\b(listAlerts|myAlertAnswers|subscribeAlerts)\b/.test(readFileSync(f, 'utf8'))).sort();
   assert.deepEqual(direct, ['src/alerts/liveAlerts.ts', 'src/api/alerts.ts', 'src/api/connect.ts']);
+  // The full-screen alert reaches substitutes on duty too, so the Main Page's way back to it isn't only for staff.
+  const home = readFileSync('app/(tabs)/apps.tsx', 'utf8');
+  assert.match(home, /const active = activeAlerts\(alerts\);/);
+  assert.match(home, /\{alerts\.failed && \(/);
 });

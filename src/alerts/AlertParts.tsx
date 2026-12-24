@@ -120,7 +120,7 @@ export function RollCall({ alertId, tick }: { alertId: string; tick: number }) {
     { key: 'safe', label: 'SAFE', color: GREEN, empty: 'Nobody has answered safe yet.' },
   ];
   const current = TABS.find((x) => x.key === tab)!;
-  const role = (r: AlertStatusRow) => ROLE_LABELS[r.role] ?? r.role;
+  const role = (r: AlertStatusRow) => [ROLE_LABELS[r.role] ?? r.role, r.offDuty && 'shift ended'].filter(Boolean).join(' · ');
   const where = (r: AlertStatusRow) => shortWhere(r);
   const helpCard = (r: AlertStatusRow) => (
     <Pressable key={r.id} onPress={() => setPerson(r.id)} accessibilityRole="button" accessibilityHint="Shows where they answered from"

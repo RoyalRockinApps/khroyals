@@ -112,12 +112,14 @@ const drill = (i, ended = false) => ({
   created_at: new Date(Date.UTC(2026, 10, 2, 15, i)).toISOString(),
   ended_at: ended ? new Date(Date.UTC(2026, 10, 2, 15, i, 30)).toISOString() : null,
 });
-function school({ rows = [], role = 'teacher', answers = [], down = [] } = {}) {
-  const s = { rows, answers, down: new Set(down), hold: null, reads: 0, person: { id: 'teacher', schoolRole: role }, started: [], cleared: [], splash: null };
+// A substitute off duty is shown no alerts (the database's rule).
+function school({ rows = [], role = 'teacher', answers = [], down = [], duty = true } = {}) {
+  const s = { rows, answers, down: new Set(down), hold: null, reads: 0, person: { id: 'teacher', schoolRole: role }, duty, started: [], cleared: [], splash: null, opened: [] };
   let changed, authChanged;
   const read = (table, find) => {
     if (table === 'critical_alerts') s.reads++;
-    const failed = s.down.has(table), data = failed ? null : find();
+    const failed = s.down.has(table), hidden = table === 'critical_alerts' && s.person.schoolRole === 'substitute' && !s.duty;
+    const data = failed ? null : hidden ? [] : find();
     const reply = () => { if (failed) throw Error('Network request failed'); return data; };
     return s.hold && table === 'critical_alerts' ? new Promise(go => s.hold.push(go)).then(reply) : Promise.resolve().then(reply);
   };
@@ -155,7 +157,7 @@ function school({ rows = [], role = 'teacher', answers = [], down = [] } = {}) {
   const ui = { Button: 'button', C: {}, s: {}, Card: 'card', Field: 'input', H: 'h1', P: 'p', Loading: 'loading' };
   const icons = { MaterialCommunityIcons: 'icon', Ionicons: 'icon' };
   const parts = { AnswerButtons: 'answers', RollCall: 'rollcall' };
-  const focus = { Stack: { Screen: 'header' }, router: { push() {} }, useFocusEffect: fn => React.useEffect(fn, [fn]) };
+  const focus = { Stack: { Screen: 'header' }, router: { push: to => s.opened.push(to) }, useFocusEffect: fn => React.useEffect(fn, [fn]) };
   const screens = {
     takeover: () => fixture('src/alerts/AlertTakeover.tsx', {
       ...base, 'expo-router': focus, '@expo/vector-icons': icons, '../api/connect': connect, '../carline/time': { clock: () => '12 PM' },
@@ -219,6 +221,34 @@ for (const closed of [5, 20, 60]) {
     assert.deepEqual(asking(await page.open(t, 'details')), ['alert-0']);
   });
 }
+const press = (root, label) => React.act(async () => root.findAll(el => el.props.onPress && words(el).includes(label)).at(-1).props.onPress());
+test('[R24] A substitute on duty can still answer after Read the details, or from the notification', async t => {
+  const page = school({ rows: [drill(0)], role: 'substitute' });
+  const takeover = await page.open(t, 'takeover');
+  assert.deepEqual(asking(takeover), ['alert-0']);
+  await press(takeover, 'Read the details');
+  assert.deepEqual([asking(takeover), page.s.opened], [[], [require('../src/comms/inbox.ts').notificationHref({ alertId: 'alert-0' })]]);
+  const details = await page.open(t, 'details');
+  assert.deepEqual(asking(details), ['alert-0']);
+  assert.equal(details.findAllByProps({ label: 'Send a critical alert' }).length, 0);
+  assert.equal(details.findAllByType('rollcall').length, 0, 'answering never brings the senders\' tools');
+});
+test('[R24] Off duty, a substitute is told the app can\'t say whether there is an alert', async t => {
+  const page = school({ rows: [drill(0)], role: 'substitute' });
+  const details = await page.open(t, 'details'), takeover = await page.open(t, 'takeover');
+  page.s.duty = false;
+  await page.update();
+  for (const root of [details, takeover]) assert.deepEqual(asking(root), []);
+  assert.match(words(details), /only while on duty/);
+  assert.doesNotMatch(words(details), /No active alerts|All clear/);
+  assert.doesNotMatch(words(takeover), /All clear/, 'the end of a shift is not the all clear');
+});
+test('[R24] Parents still can\'t open the staff\'s alerts', async t => {
+  const page = school({ rows: [drill(0)], role: 'parent' });
+  const details = await page.open(t, 'details');
+  assert.match(words(details), /For teachers and staff/);
+  assert.deepEqual([asking(details), page.s.reads], [[], 0]);
+});
 test('Overlapping alerts each ask in turn, past the history limit too', async t => {
   const page = school({ rows: Array.from({ length: 25 }, (_, i) => drill(i)) });
   const root = await page.open(t, 'takeover');
