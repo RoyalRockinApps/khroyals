@@ -2908,6 +2908,41 @@ test('people & access: a parent holds an admin role (IT), keeps it as a parent, 
   await one(`select allowed_email_remove('it.parent@example.com')`);
 });
 
+test('app admin: every director permission, an Admin account, counts as a director, given only from the database', async () => {
+  await asSuper();
+  const perms = async (r: string) => (await one(`select permissions from admin_roles where id = '${r}'`)).permissions.slice().sort();
+  assert.deepEqual(await perms('app_admin'), await perms('director'), 'a new permission goes to both');
+  // Never in the app, even by a director.
+  await as('u-admin', true);
+  await rejects(`select admin_set_access(${id('u-p01')}, 'app_admin', '{}')`, /from the database/);
+  await rejects(`select allowed_email_save('aa@example.com', 'A', 'A', 'admin', 'app_admin')`, /from the database/);
+
+  await asSuper();
+  await db.exec('begin');
+  try {
+    // A parent given it becomes an Admin account with everything, and keeps their children.
+    const kids = (await rows(`select 1 from guardians where guardian_id = ${id('u-p01')}`)).length;
+    await db.exec(`update profiles set admin_tier = 'app_admin' where id = ${id('u-p01')}`);
+    assert.equal((await one(`select school_role from profiles where id = ${id('u-p01')}`)).school_role, 'admin');
+    assert.equal((await rows(`select 1 from guardians where guardian_id = ${id('u-p01')}`)).length, kids);
+    await as('u-p01', true);
+    assert.ok((await one(`select app.is_director() and app.has_permission('admins.manage') and app.is_staff() as ok`)).ok);
+    assert.equal((await one(`select my_access() as a`)).a.roleName, 'App Admin');
+    await as('u-p01');
+    assert.ok(!(await one(`select app.has_permission('people.view') as ok`)).ok, 'still needs the authenticator');
+
+    // The only director may become App Admin; the last App Admin or director can't be removed.
+    await asSuper();
+    await db.exec(`update profiles set admin_tier = null where admin_tier = 'director' and id <> ${id('u-admin')};
+                   update profiles set admin_tier = 'app_admin' where id = ${id('u-admin')};
+                   update profiles set admin_tier = null where id = ${id('u-p01')}`);
+    await rejects(`update profiles set admin_tier = null where id = ${id('u-admin')}`, /at least one director/);
+  } finally {
+    await db.exec('rollback');
+    await asSuper();
+  }
+});
+
 test('critical alerts: the roll call leaves out staff without a login', async () => {
   await asSuper();
   await db.exec(`insert into profiles (id, first_name, last_name, school_role, managed)

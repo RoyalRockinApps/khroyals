@@ -44,7 +44,7 @@ async function sql(query) {
 }
 
 const KINDS = { admin: 'admin', staff: 'staff', teacher: 'teacher', parent: 'parent', family: 'family', substitute: 'substitute' };
-const TIERS = { director: 'director', administrator: 'administrator', office: 'office', it: 'it', 'college counselor': 'counselor' };
+const TIERS = { director: 'director', administrator: 'administrator', office: 'office', it: 'it', 'college counselor': 'counselor', 'app admin': 'app_admin' };
 
 /**
  * People from ROADMAP.md's Beta testers table: the kind is the last one the Kind cell names ("Admin (kept), then

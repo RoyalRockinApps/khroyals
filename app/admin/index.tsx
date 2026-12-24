@@ -135,7 +135,7 @@ function Dashboard({ access }: { access: Access }) {
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.pad} refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}>
-      <P muted>{[access.isDirector ? 'Director' : access.roleName ?? 'Custom permissions', me()?.email].filter(Boolean).join(' · ')}</P>
+      <P muted>{[access.roleName ?? (access.isDirector ? 'Director' : 'Custom permissions'), me()?.email].filter(Boolean).join(' · ')}</P>
       {!d ? <Loading /> : (<>
         {d.onsite && (<>
           <Heading right={<Text onPress={() => router.push('/onsite')} accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }}>See who ›</Text>}>
