@@ -7950,6 +7950,23 @@ test('passwordless: a real address never keeps a password, and a sign-in made wi
   }
 });
 
+test('uploads: every bucket caps size and type, and only approved accounts add a profile photo', async () => {
+  await asSuper();
+  const open = await rows(`select id from storage.buckets where file_size_limit is null or allowed_mime_types is null`);
+  assert.deepEqual(open, [], 'a bucket takes anything');
+  await db.exec('begin');
+  try {
+    const pending = (await one(`insert into auth.users (email, raw_user_meta_data) values ('new@demo.khroyals.test', '{}') returning id`)).id;
+    await db.query(`update profiles set school_role = null where id = $1`, [pending]);
+    await db.query(`select set_config('request.jwt.claim.sub', $1, false), set_config('request.jwt.claims', $2, false)`, [pending, JSON.stringify({ sub: pending })]);
+    await db.exec('set role authenticated');
+    await rejects(`insert into storage.objects (bucket_id, name) values ('avatars', '${pending}/a.jpg')`, /row-level security/);
+  } finally {
+    await db.exec('rollback');
+    await asSuper();
+  }
+});
+
 test('input limits: what the app never sends is refused, so one person can\'t break a chat for everyone', async () => {
   await asSuper();
   await db.exec('begin');
