@@ -4,16 +4,21 @@ import { carlineConfigSchema } from './schemas';
 import type { VehicleColor, VehicleKind } from '../carline/vehicles';
 import type { Arrival, BoardRow, CarlineConfig, ComingRow, OnTheWay, Person, Pickup, Spot, Vehicle } from './types';
 import { live, rpc, run, sb } from './client';
-import { current, directory } from './session';
+import { current, peopleById, session } from './session';
 import { toPickup, toVehicle } from './mappers';
 
-/** Students linked to the signed-in parent (or the children a Family account picks up), from the directory loaded by session(). */
+/**
+ * Students linked to the signed-in parent (or the children a Family account picks up): all of them, or it fails
+ * (peopleById). Asked before the app knows who's signed in (a page drawn from the phone's copy), it waits for that.
+ */
 export async function myChildren(): Promise<Person[]> {
-  if (!live || !current) return [];
-  const links = current.schoolRole === 'family'
-    ? await run(sb().from('family_pickups').select('student_id').eq('family_id', current.id))
-    : await run(sb().from('guardians').select('student_id').eq('guardian_id', current.id));
-  return links.map((l) => directory.get(l.student_id)).filter(Boolean) as Person[];
+  if (!live) return [];
+  const who = current ?? await session();
+  if (!who) return [];
+  const links = who.schoolRole === 'family'
+    ? await run(sb().from('family_pickups').select('student_id').eq('family_id', who.id))
+    : await run(sb().from('guardians').select('student_id').eq('guardian_id', who.id));
+  return peopleById(links.map((l) => l.student_id));
 }
 
 /** Today's car line: your children's check-ins, or everyone's for staff on duty. */

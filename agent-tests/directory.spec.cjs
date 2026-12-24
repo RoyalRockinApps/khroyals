@@ -11,17 +11,27 @@ const HOUR = 3600000;
 const profile = (id, role = 'parent') => ({ id, school_role: role, avatar_url: null });
 const signed = paths => ok(paths.map(path => ({ path, signedUrl: 'image-' + path })));
 
-function device({ store = memoryStore(), page, one, sign } = {}) {
+function device({ store = memoryStore(), page, one, sign, some, links = [] } = {}) {
   let uid = 'a', now = Date.parse('2026-12-01T12:00:00Z');
-  const reads = [], pages = [], signs = [];
+  const reads = [], pages = [], signs = [], asked = [];
   const supabase = {
     auth: {
       getSession: async () => ok({ session: uid ? { user: { id: uid, email: 'synthetic@example.invalid' } } : null }),
       signOut: async () => { uid = null; return ok(null); },
     },
+    rpc: async name => ok(name === 'my_access' ? { tier: 'director' } : name === 'my_children' ? links.map(id => ({ id })) : links),
     from(table) {
+      if (table === 'guardians') return { select: () => ({ eq: async (col, id) => {
+        assert.deepEqual([col, id], ['guardian_id', uid]);
+        return ok(links.map(student_id => ({ student_id })));
+      } }) };
       assert.equal(table, 'profiles');
       return { select: () => ({
+        in: async (col, ids) => {
+          assert.equal(col, 'id');
+          asked.push(ids);
+          return some ? some(ids) : ok(ids.map(id => profile(id, 'student')));
+        },
         order: () => ({ range: async (start, end) => {
           pages.push([uid, start, end]);
           return page ? page(uid, start, end) : ok([profile(uid)]);
@@ -40,14 +50,20 @@ function device({ store = memoryStore(), page, one, sign } = {}) {
   };
   const client = fixture('src/api/client.ts', { './supabase': { supabase } });
   const clock = { Date: class extends Date { static now() { return now; } } };
-  const media = fixture('src/api/storage.ts', { './client': client }, clock);
+  const media = fixture('src/api/storage.ts', { './client': client, './errors': {} }, clock);
   const api = fixture('src/api/session.ts', {
     './client': client, './storage': media, '@react-native-async-storage/async-storage': store,
     './mappers': { toPerson: (p, avatar) => ({ id: p.id, schoolRole: p.school_role, avatar }) },
-    './oneSession': { claimSession: async () => {} }, './mockApi': {},
+    './oneSession': { claimSession: async () => {}, deviceChoice: () => null }, './offline': require('../src/api/offline.ts'), './mockApi': {},
     '../homeSnapshot': { clearHomeSnapshot() {} },
   }, clock);
-  return { api, media, reads, pages, signs, store, switchTo(id) { uid = id; }, advance(ms) { now += ms; } };
+  const family = () => {
+    const imports = { './client': client, './session': api, './realtime': {}, './mappers': {}, './schemas': {} };
+    const asIs = { parse: x => x };
+    const more = { ...imports, './schemas': { accessSchema: asIs, childrenSchema: asIs }, './storage': media };
+    return { ...fixture('src/api/carline.ts', imports), ...fixture('src/api/pickup.ts', imports), ...fixture('src/api/access.ts', more), ...fixture('src/api/children.ts', more) };
+  };
+  return { api, media, reads, pages, signs, asked, family, store, switchTo(id) { uid = id; }, advance(ms) { now += ms; } };
 }
 
 test('Concurrent screens share a profile read within one account', async () => {
@@ -196,3 +212,58 @@ for (const kind of ['avatars', 'boards']) {
       return after;
     });
 }
+
+// A parent's children on a phone whose directory hasn't come yet: the real session, car line and pickup modules together.
+const never = () => new Promise(() => {});
+for (const [suffix, fn] of [['a', 'myChildren'], ['b', 'myPickupChildren']]) {
+  test('[R7' + suffix + '] ' + fn + ' resolves a valid link on cold start', async () => {
+    const d = device({ page: never, links: ['linked'] });
+    const family = d.family();
+    // Asked before anyone knows who's signed in (a Main Page drawn from the phone's copy): it waits for that too.
+    assert.equal(d.api.me(), null);
+    assert.deepEqual((await family[fn]()).map(c => c.id), ['linked']);
+    assert.deepEqual((await family[fn]()).map(c => c.id), ['linked']);
+    assert.deepEqual(d.asked, [['linked']], 'only read once');
+  });
+  test(fn + ' fails when a linked child cannot be read, and is right the next time', async () => {
+    let offline = true;
+    const d = device({ page: never, links: ['linked'], some: ids => offline ? { error: { message: 'Offline' } } : ok(ids.map(id => profile(id, 'student'))) });
+    const family = d.family();
+    await d.api.session();
+    await assert.rejects(family[fn](), /Offline/);
+    offline = false;
+    assert.deepEqual((await family[fn]()).map(c => c.id), ['linked']);
+  });
+}
+test('A screen opened straight from a notification waits to know who is signed in', async () => {
+  const cold = () => device({ page: never, links: ['linked'] }).family();
+  assert.deepEqual(await cold().myAccess(), { tier: 'director' });
+  assert.deepEqual((await cold().myChildProfiles()).map(c => c.id), ['linked']);
+  const out = device({ page: never, links: ['linked'] });
+  out.switchTo(null);
+  assert.deepEqual([await out.family().myAccess(), await out.family().myChildProfiles()], [null, []]);
+});
+test('[R7c] A partial directory does not silently omit a linked sibling', async () => {
+  const rows = [profile('a'), profile('first', 'student'), ...Array.from({ length: 498 }, (_, i) => profile('other-' + i, 'student'))];
+  const second = deferred();
+  const d = device({ page: (_, start) => (start ? second.promise : ok(rows)), links: ['first', 'second'] });
+  const family = d.family();
+  await d.api.session();
+  await turn(); await turn();
+  assert.equal((await d.api.listUsers()).length, 500, 'only the first page is in');
+  assert.deepEqual((await family.myPickupChildren()).map(c => c.id), ['first', 'second']);
+  assert.deepEqual(d.asked, [['second']]);
+});
+test('Nobody signed in has no children, and a child read for the last account is not kept for the next', async () => {
+  const prior = deferred(), started = deferred();
+  const d = device({ page: never, links: ['linked'], some: () => { started.resolve(); return prior.promise; } });
+  const family = d.family();
+  await d.api.session();
+  const mine = family.myChildren();
+  await started.promise;
+  await d.api.signOut();
+  prior.resolve(ok([profile('linked', 'student')]));
+  assert.deepEqual(await mine, []);
+  assert.deepEqual(await d.api.listUsers(), []);
+  assert.deepEqual([await family.myChildren(), await family.myPickupChildren()], [[], []]);
+});

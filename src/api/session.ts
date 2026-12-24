@@ -2,12 +2,13 @@
 import * as mock from './mockApi';
 import type { Person } from './types';
 import { clearHomeSnapshot } from '../homeSnapshot';
-import { live, run, sb } from './client';
+import { live, renewSignIn, run, sb, signInKey } from './client';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { avatarSigned, avatarUrl, signAvatars } from './storage';
 import { toPerson } from './mappers';
 import { clearSignedUrls } from './storage';
-import { claimSession } from './oneSession';
+import { claimSession, deviceChoice } from './oneSession';
+import { RENEW_PATIENCE, signedInAs, stillApproved, within } from './offline';
 
 export const directory = new Map<string, Person>();
 
@@ -44,6 +45,7 @@ const ME_MAX_AGE = 60_000;
 const PAGE = 500;
 let directoryAt = 0;     // when the server's directory last finished loading (0: not this run)
 let meAt = 0;
+let confirmedAt = 0;     // when the server last gave this account's own profile, this run or an earlier one (offline.ts)
 let restored: Promise<void> | null = null;
 let directoryLoad: Promise<void> | null = null;
 let generation = 0;
@@ -54,10 +56,10 @@ const changed = () => watchers.forEach((w) => { try { w(); } catch { /* a screen
 export function onPeopleChange(cb: () => void) { watchers.add(cb); return () => { watchers.delete(cb); }; }
 
 type Row = Parameters<typeof toPerson>[0] & { avatar_url?: string | null };
-type Stored = { uid: string; rows: Row[]; signed: [string, { url: string; until: number }][] };
+type Stored = { uid: string; rows: Row[]; signed: [string, { url: string; until: number }][]; confirmedAt?: number };
 
 function clearSession() {
-  generation++; directory.clear(); clearSignedUrls(); current = null; directoryAt = 0; meAt = 0;
+  generation++; directory.clear(); clearSignedUrls(); current = null; directoryAt = 0; meAt = 0; confirmedAt = 0;
   directoryLoad = null; meLoad = null; restored = null; rowsById = new Map();
 }
 
@@ -74,6 +76,7 @@ function restoreDirectory(uid: string): Promise<void> {
       const kept = JSON.parse(raw) as Stored;
       if (kept.uid !== uid) return;
       const now = Date.now();
+      confirmedAt ||= kept.confirmedAt ?? 0;
       for (const [path, s] of kept.signed) if (s.until > now && !avatarSigned.has(path)) avatarSigned.set(path, s);
       rowsById = new Map(kept.rows.map((r) => [r.id, r]));
       for (const r of kept.rows) if (!directory.has(r.id)) directory.set(r.id, personOf(r));
@@ -83,9 +86,10 @@ function restoreDirectory(uid: string): Promise<void> {
 }
 
 function keepDirectory(uid: string) {
+  if (deviceChoice()) return;   // a computer that hasn't linked or taken over yet keeps nothing
   const rows = [...rowsById.values()];
   const signed = rows.map((r) => r.avatar_url).filter((p): p is string => !!p && avatarSigned.has(p)).map((p) => [p, avatarSigned.get(p)!] as [string, { url: string; until: number }]);
-  AsyncStorage.setItem(DIRECTORY_KEY, JSON.stringify({ uid, rows, signed } satisfies Stored)).catch(() => {});
+  AsyncStorage.setItem(DIRECTORY_KEY, JSON.stringify({ uid, rows, signed, confirmedAt } satisfies Stored)).catch(() => {});
 }
 
 /** The server's directory in the background, a page at a time; people no longer there drop off at the end. */
@@ -108,7 +112,7 @@ function loadDirectory(uid: string): Promise<void> {
       if (page.length < PAGE) break;
     }
     for (const id of [...directory.keys()]) if (!seen.has(id)) { directory.delete(id); rowsById.delete(id); }
-    directoryAt = meAt = Date.now();
+    directoryAt = meAt = confirmedAt = Date.now();
     keepDirectory(uid);
     changed();
   })().finally(() => { if (directoryLoad === p) directoryLoad = null; });
@@ -129,12 +133,15 @@ async function readMe(uid: string): Promise<void> {
   const row = await run(sb().from('profiles').select('*').eq('id', uid).single());
   await signAvatars([row.avatar_url]).catch(() => {});
   if (gen !== generation || accountId !== uid) return;
+  const before = rowsById.get(uid);
   rowsById.set(uid, row);
   const person = personOf(row);
   person.email = current?.email;
   directory.set(uid, person);
   current = person;
-  meAt = Date.now();
+  meAt = confirmedAt = Date.now();
+  // New here, approved, or approval taken away: kept at once, since the phone's copy says who gets in without a connection.
+  if (!before || before.school_role !== row.school_role) keepDirectory(uid);
   changed();
 }
 
@@ -144,10 +151,21 @@ async function readMe(uid: string): Promise<void> {
  * (the first sign-in here), and with `refresh` (after you change your profile). `refresh: 'all'` also waits for the
  * whole directory (after changing someone else's profile). The person and directory stay there until the new ones
  * arrive, so screens never see nobody signed in meanwhile.
+ *
+ * Without a connection to renew the sign-in (or a slow one), an approved account goes on with this phone's copy
+ * (offlineAccount); `refresh` always asks the server.
  */
 export async function session(opts: { refresh?: boolean | 'all' } = {}): Promise<Person | null> {
   if (!live) return mock.me();
-  const { data, error } = await sb().auth.getSession();
+  const asked = sb().auth.getSession();
+  if (!opts.refresh) {
+    const soon = await within(asked, RENEW_PATIENCE);
+    const kept = !soon || soon.error ? (await offlineAccount()).person : null;
+    if (kept) return kept;
+  }
+  let { data, error } = await asked;
+  // It ran out without a connection: Supabase says so for another minute, so with the server back, ask again now.
+  if (error && await renewSignIn()) ({ data, error } = await sb().auth.getSession());
   if (error) throw error;
   const uid = data.session?.user.id;
   if (!uid) { become(null); clearSession(); return null; }
@@ -156,7 +174,7 @@ export async function session(opts: { refresh?: boolean | 'all' } = {}): Promise
   await claimSession().catch(() => {});
   await restoreDirectory(uid);
   if (opts.refresh === 'all') await loadDirectory(uid);
-  else if (opts.refresh || !directory.has(uid)) await loadMe(uid);
+  else if (opts.refresh || !directory.has(uid) || !stillApproved(confirmedAt, Date.now())) await loadMe(uid);
   else if (Date.now() - meAt > ME_MAX_AGE) loadMe(uid).catch(() => { /* keep what's shown */ });
   if (!directoryAt || Date.now() - directoryAt > DIRECTORY_MAX_AGE) loadDirectory(uid).catch(() => { /* try again next time */ });
   if (accountId !== uid) return null;
@@ -167,11 +185,31 @@ export async function session(opts: { refresh?: boolean | 'all' } = {}): Promise
 }
 
 /** Signing out: the phone's copy of the directory goes too. */
-function forgetDirectory() { rowsById = new Map(); AsyncStorage.removeItem(DIRECTORY_KEY).catch(() => {}); }
+function forgetDirectory() { rowsById = new Map(); dropKeptDirectory().catch(() => {}); }
+/** Just the copy on the phone: of someone whose sign-in ended while the app was closed (src/accountCleanup.ts). */
+export const dropKeptDirectory = () => AsyncStorage.removeItem(DIRECTORY_KEY);
 
 export const me = (): Person | null => (live ? current : mock.me());
 
 export const getUser = (id: string): Person | undefined => (live ? directory.get(id) : mock.getUser(id));
+
+/**
+ * These people, in this order. The ones this phone doesn't have yet (the directory is still loading, or they're new) are
+ * read from the server right here: a parent's children must never be missing because a page of the directory hasn't come.
+ * Fails when they can't be read, so nobody takes "not loaded" for "none"; someone the server doesn't show is left out.
+ */
+export async function peopleById(ids: string[]): Promise<Person[]> {
+  const missing = [...new Set(ids)].filter((id) => !directory.has(id));
+  if (missing.length) {
+    const gen = generation;
+    const rows = await run(sb().from('profiles').select('*').in('id', missing));
+    await signAvatars(rows.map((r) => r.avatar_url)).catch(() => {});
+    if (gen !== generation) return [];   // that account has left this phone
+    for (const r of rows) { rowsById.set(r.id, r); directory.set(r.id, personOf(r)); }
+    if (rows.length) changed();
+  }
+  return ids.flatMap((id) => directory.get(id) ?? []);
+}
 
 export const listUsers = async (): Promise<Person[]> => (live ? [...directory.values()] : mock.listUsers());
 
@@ -185,11 +223,25 @@ export async function storedAccount(): Promise<string | null | undefined> {
   return data.session?.user.id ?? (error ? undefined : null);
 }
 
-/** Whether this device has a saved sign-in (no network needed): keeps someone in when their profile can't load offline. */
-export async function hasSignIn(): Promise<boolean> {
-  if (!live) return true;
-  const { data } = await sb().auth.getSession();
-  return !!data.session;
+/**
+ * What this phone knows without the server: whether someone is signed in (true when that can't be read), and who, if the
+ * server said so before: a person still waiting for approval, or an approved one within OFFLINE_DAYS (offline.ts).
+ * Null: signed in, but nothing here says they may come in.
+ */
+export async function offlineAccount(): Promise<{ signedIn: boolean; person: Person | null }> {
+  if (!live) return { signedIn: true, person: mock.me() };
+  let kept: ReturnType<typeof signedInAs>;
+  try { kept = signedInAs(await AsyncStorage.getItem(signInKey)); } catch { return { signedIn: true, person: null }; }
+  if (!kept) return { signedIn: false, person: null };
+  if (accountId && accountId !== kept.id) return { signedIn: true, person: null };   // changing accounts right now
+  become(kept.id);
+  await restoreDirectory(kept.id);
+  if (accountId !== kept.id) return { signedIn: !!accountId, person: null };
+  const person = current ?? directory.get(kept.id) ?? null;
+  if (!person || (!person.pending && !stillApproved(confirmedAt, Date.now()))) return { signedIn: true, person: null };
+  person.email ??= kept.email;
+  current = person;
+  return { signedIn: true, person };
 }
 
 function leave() { become(null); clearSession(); clearHomeSnapshot(); forgetDirectory(); }

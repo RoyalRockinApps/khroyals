@@ -1,7 +1,7 @@
 /** src/schedule/scheduleFile.ts: student schedules read from a spreadsheet file. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDays, parseGrade, parseTime, parseTimeRange, readScheduleFile, rowsToLoad } from '../src/schedule/scheduleFile';
+import { matchedRows, parseDays, parseGrade, parseTime, parseTimeRange, previewOrder, readScheduleFile, rowsToLoad } from '../src/schedule/scheduleFile';
 
 test('days read the ways schools write them', () => {
   const cases: [string, number[] | null][] = [
@@ -29,7 +29,9 @@ test('times: 12- or 24-hour; without AM/PM, 1:00 to 6:59 is the afternoon', () =
 
 test('grades: numbers, ordinals and the kindergarten years', () => {
   const cases: [string, number | null][] = [['10', 10], ['10th', 10], ['Grade 3', 3], ['1st', 1], ['K', 0], ['Kindergarten', 0],
-    ['K2', -3], ['K4', -1], ['', null], ['13', null], ['senior', null]];
+    ['K2', -3], ['K4', -1], ['K-4', -1], ['K 3', -2], ['K5', 0], ['', null], ['13', null], ['senior', null],
+    // A spreadsheet writes the number 1 as 1.0; a range or a list of grades isn't one.
+    ['1.0', 1], ['10.00', 10], ['Gr. 7', 7], ['10th grade', 10], ['1-2', null], ['10/11', null], ['1.5', null], ['0', null], ['-1', null], ['K-12', null]];
   for (const [text, want] of cases) assert.equal(parseGrade(text), want, text);
 });
 
@@ -64,4 +66,25 @@ test('First and Last columns, a Time column with a range, tabs; a file without t
   assert.deepEqual(f.rows.map((r) => [r.student, r.weekdays.length, r.start, r.end, r.activity]), [['Ava Reyes', 5, '08:00', '08:50', 'Homeroom']]);
   assert.deepEqual(readScheduleFile('s.csv', 'Name,Start\nAva Reyes,9:00\n').missing, ['Days', 'End', 'What']);
   assert.deepEqual(readScheduleFile('s.csv', '').missing, ['Student', 'Days', 'Start', 'End', 'What']);
+});
+
+test('a grade or birthday that cannot be read stops the row; blank ones do not', () => {
+  const f = readScheduleFile('s.csv', ['Student,Student ID,DOB,Grade,Days,Time,What',
+    'Ava Reyes,A-17,3/4/2012,1.0,MWF,9:00-10:00,Lab', 'Ava Reyes,,,13,MWF,9:00-10:00,Lab', 'Ava Reyes,,,1-2,MWF,9:00-10:00,Lab',
+    'Ava Reyes,,3/4,,MWF,9:00-10:00,Lab', 'Ava Reyes,,2099-01-01,,MWF,9:00-10:00,Lab', 'Ava Reyes,,,,MWF,9:00-10:00,Lab'].join('\n'), '2026-12-23');
+  assert.deepEqual(f.rows.map((r) => [r.id, r.birthday, r.grade, r.problem]), [
+    ['A-17', '2012-03-04', 1, null], ['', null, null, 'Grade not understood: “13”'], ['', null, null, 'Grade not understood: “1-2”'],
+    ['', null, null, 'Birthday not understood: “3/4”'], ['', null, null, 'Birthday not understood: “2099-01-01”'], ['', null, null, null],
+  ]);
+  assert.deepEqual(rowsToLoad(f).rows.map((r) => r.line), [2, 7]);
+});
+
+test('only rows the preview matched are loaded, by the student it showed; shared names are read first', () => {
+  const { rows } = rowsToLoad(readScheduleFile('s.csv', 'Student,Days,Time,What\nA B,M,9:00-10:00,Lab\nC D,M,9:00-10:00,Lab\nA B,T,9:00-10:00,Art'));
+  const student = (id: string, lines: number[], sameName = false, before: { title: string; weekdays: number[]; start: string; end: string }[] = []) =>
+    ({ id, name: id, grade: 1, lines, sameName, before });
+  assert.deepEqual(matchedRows(rows, { students: [student('one', [2, 4])] }).map((r) => [r.line, r.id]), [[2, 'one'], [4, 'one']]);
+  assert.deepEqual(matchedRows(rows, { students: [] }), []);
+  const had = [{ title: 'Lunch', weekdays: [1], start: '11:30', end: '12:00' }];
+  assert.deepEqual(previewOrder([student('new', [1]), student('replaced', [2], false, had), student('twin', [3], true)]).map((s) => s.id), ['twin', 'replaced', 'new']);
 });

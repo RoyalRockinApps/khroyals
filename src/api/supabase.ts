@@ -14,6 +14,8 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
 import { retryingFetch } from './retryFetch';
 import { attachClient, withDeviceProof } from './oneSession';
+import { signedInAs, signInKeyFor, within } from './offline';
+import { signInRenewer } from './renew';
 // Read straight from app.json so web, Android and iOS builds all get it.
 import appJson from '@school/app.json';
 
@@ -25,13 +27,24 @@ const key = demo ? null : process.env.EXPO_PUBLIC_SUPABASE_KEY || extra.supabase
 /** For native code that calls the database itself (the Android Auto car line screen). */
 export const supabaseUrl = url ?? null;
 export const supabaseKey = key ?? null;
+/** Where the sign-in is kept on the device, so it can be read without the network (offlineAccount in session.ts). */
+export const signInKey = url ? signInKeyFor(url) : '';
+
+// A sign-in that ran out without a connection is renewed before anything is asked with it (renew.ts).
+const { renew, asMe } = signInRenewer({
+  auth: () => supabase!.auth,
+  // Storage that can't be read may well hold one.
+  holds: () => AsyncStorage.getItem(signInKey).then((kept) => !!signedInAs(kept), () => true),
+  reachable: async () => !!(await within(fetch(`${url}/auth/v1/settings`, { headers: { apikey: key! } }), 5_000).catch(() => null))?.ok,
+});
+export const renewSignIn = renew;
 
 export const supabase = url && key
   ? createClient<Database>(url, key, {
       // PKCE: a sign-in link or a Google sign-in comes back with a code only the device that asked can redeem.
-      auth: { storage: AsyncStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: 'pkce' },
+      auth: { storage: AsyncStorage, storageKey: signInKey, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: 'pkce' },
       // Each request carries this device's proof of its sign-in (oneSession.ts).
-      global: { fetch: withDeviceProof(retryingFetch((input, init) => fetch(input, init))) },
+      global: { fetch: asMe(withDeviceProof(retryingFetch((input, init) => fetch(input, init)))) },
       // A background browser tab slows its timers, and a late heartbeat drops the live connection (a critical alert
       // arrives over it): on the web the heartbeat runs in a worker, which isn't slowed.
       ...(Platform.OS === 'web' ? { realtime: { worker: true } } : {}),

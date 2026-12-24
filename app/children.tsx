@@ -10,6 +10,7 @@ import {
   cancelFamilyRequest, live, myChildProfiles, myFamilyRequests, removeChildPhoto, requestChild, requestChildEdit, session,
   updateChildDetails, uploadChildPhoto, type Child, type FamilyRequest, type Person,
 } from '../src/api/connect';
+import { CouldntLoad } from '../src/CouldntLoad';
 import { GradePicker } from '../src/comms/GradePicker';
 import { pickSquarePhoto } from '../src/photos';
 import { gradeLabel } from '../src/comms/grades';
@@ -154,6 +155,7 @@ function AddChild({ onDone }: { onDone: () => void }) {
 export default function Children() {
   const [person, setPerson] = useState<Person | null | undefined>(undefined);
   const [kids, setKids] = useState<Child[] | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
   const [requests, setRequests] = useState<FamilyRequest[]>([]);
   const [adding, setAdding] = useState(false);
   const load = useCallback(async () => {
@@ -163,13 +165,15 @@ export default function Children() {
       if (!p || p.pending) return setKids([]);
       const [k, r] = await Promise.all([myChildProfiles(), myFamilyRequests()]);
       setKids(k); setRequests(r);
-    } catch (e) { fail(e); setKids([]); }
+      setFailed(null);
+    } catch (e) { setFailed(e); }   // said on the screen, which tries again: not the same as having no children here
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const header = <Stack.Screen options={{ title: 'My children' }} />;
   if (!live) return <View style={[s.screen, s.pad]}>{header}<P muted>Needs the school's {SCHOOL.connectName} account.</P></View>;
-  if (person === undefined || !kids) return <>{header}<Loading /></>;
+  const trouble = !!failed && <CouldntLoad what="your children" error={failed} onRetry={load} />;
+  if (person === undefined || !kids) return trouble ? <View style={[s.screen, s.pad]}>{header}{trouble}</View> : <>{header}<Loading /></>;
   if (person?.schoolRole === 'family') {
     return <View style={[s.screen, s.pad]}>{header}<Card><P>Family accounts don't manage children. The school office links the children you pick up; ask them to add or remove one.</P></Card></View>;
   }
@@ -181,6 +185,7 @@ export default function Children() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
       {header}
+      {trouble}
       {kids.length === 0 && newKids.length === 0 && <P muted>No children are linked to your account yet. Add yours below, or ask the school office to link them.</P>}
       {kids.map((c) => <ChildCard key={c.id} c={c} pending={requests.find((r) => r.kind === 'edit_child' && r.studentId === c.id)} onChange={load} />)}
       {newKids.map((r) => (

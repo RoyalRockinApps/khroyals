@@ -10,9 +10,8 @@ const { money, parseDollars } = require('../src/schoolForms/payments.ts');
 const email = 'sample@example.test';
 test('Roster header, CRLF, tabs, capitalization and sub alias survive one paste', () => {
   const data = 'Email\tFirst\tLast\tRole\r\nSAMPLE@example.test\tRobin\tExample\tSub\r\n';
-  assert.deepEqual(parseWhitelist(data), {
-    rows: [{ email, firstName: 'Robin', lastName: 'Example', role: 'substitute' }], problems: [],
-  });
+  const { rows, problems } = parseWhitelist(data);
+  assert.deepEqual([rows, problems], [[{ email, firstName: 'Robin', lastName: 'Example', role: 'substitute' }], []]);
 });
 
 test('A missing roster role uses the selected default while a bad address gets a line number', () => {
@@ -27,16 +26,18 @@ test('Identical roster entries with case differences import only once', () => {
   assert.equal(parseWhitelist(line + '\n' + line.toUpperCase()).rows.length, 1);
 });
 
-regression('R6a', 'An explicit role takes precedence over a surname that matches a role',
-  ['Parent', 'teacher'], ['Teacher', 'parent'], () => {
-    const result = parseWhitelist(email + ',Robin,Parent,Teacher');
-    assert.deepEqual(result.problems, []);
-    return [result.rows[0].lastName, result.rows[0].role];
-  });
-regression('R6b', 'Flag a misspelled role before applying the paste default', true, false, () =>
-  parseWhitelist(email + ',Robin,Example,Teachre').problems.length > 0);
-regression('R6c', 'Flag conflicting roles for the same normalized email', true, false, () =>
-  parseWhitelist(email + ',Robin,Example,Staff\n' + email.toUpperCase() + ',Robin,Example,Parent').problems.length > 0);
+test('[R6a] An explicit role takes precedence over a surname that matches a role', () => {
+  for (const line of [email + ',Robin,Parent,Teacher', email + '\tRobin\tParent\tTeacher', 'Role,Last,First,Email\nTeacher,Parent,Robin,' + email]) {
+    const { rows, problems } = parseWhitelist(line);
+    assert.deepEqual([problems, rows[0].lastName, rows[0].role], [[], 'Parent', 'teacher']);
+  }
+});
+test('[R6b] Flag a misspelled role before applying the paste default', () => {
+  assert.match(parseWhitelist(email + ',Robin,Example,Teachre').problems[0], /Line 1: “Teachre” isn't a role/);
+});
+test('[R6c] Flag conflicting roles for the same normalized email', () => {
+  assert.match(parseWhitelist(email + ',Robin,Example,Staff\n' + email.toUpperCase() + ',Robin,Example,Parent').problems[0], /both Staff and Parent/);
+});
 
 test('Fee display round-trips penny amounts, grouping and upper limit exactly', () => {
   for (const cents of [1, 9, 10, 29, 99, 100, 101, 123456, 9999999, 10000000]) {
@@ -83,13 +84,11 @@ test('Grade is optional and K2, K3, K4, K and 12th stay distinct', () => {
   assert.deepEqual(rows.map(r => r.grade), [null, -3, -2, -1, 0, 12]);
   assert.equal(students, grades.length);
 });
-for (const [suffix, grade, observed] of [['a', '1.0', 10], ['b', '1-2', 12], ['c', '13', null]]) {
-  regression('R16' + suffix, 'Schedule preview must resolve or flag grade ' + grade,
-    true, [observed], () => {
-      const { rows } = timetable(['Casey Example,' + grade + ',MWF,9:00-10:00,Lab']);
-      if (!rows.length || (grade === '1.0' && rows.length === 1 && rows[0].grade === 1)) return true;
-      return rows.map(r => r.grade);
-    });
+for (const [suffix, grade, expected] of [['a', '1.0', [1]], ['b', '1-2', []], ['c', '13', []]]) {
+  test('[R16' + suffix + '] Schedule preview resolves or flags grade ' + grade, () => {
+    const { rows } = timetable(['Casey Example,' + grade + ',MWF,9:00-10:00,Lab']);
+    assert.deepEqual(rows.map(r => r.grade), expected);
+  });
 }
 test('Missing schedule columns block the entire import', () => {
   const file = schedule.readScheduleFile('fixture.csv', 'Student,Grade\nExample,2');

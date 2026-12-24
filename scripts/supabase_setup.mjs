@@ -134,6 +134,8 @@ async function deployPush() {
   await deployFunction('calendar-feed', { verifyJwt: false });
   // Student records, read live from the school's system (no caller for the hourly sweep; the rest check the caller).
   await deployFunction('student-records', { verifyJwt: false });
+  // Stored files no record uses any more (it only deletes what the database listed).
+  await deployFunction('remove-files', { verifyJwt: false });
   await sql(`create extension if not exists pg_net with schema extensions;
              update app.settings set value = '${URL}/functions/v1' where key = 'functions_url';`);
 }

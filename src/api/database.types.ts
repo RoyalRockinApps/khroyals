@@ -10,6 +10,12 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      absence_reports: {
+        Row: { at_time: string | null; created_at: string; doctor_note: string | null; doctor_note_at: string | null; ends_on: string; id: string; kind: string; note: string; reason: string; reported_by: string | null; seen_at: string | null; seen_by: string | null; starts_on: string; status: string; student_id: string }
+        Insert: { at_time?: string | null; created_at?: string; doctor_note?: string | null; doctor_note_at?: string | null; ends_on: string; id?: string; kind: string; note?: string; reason: string; reported_by?: string | null; seen_at?: string | null; seen_by?: string | null; starts_on: string; status?: string; student_id: string }
+        Update: { at_time?: string | null; created_at?: string; doctor_note?: string | null; doctor_note_at?: string | null; ends_on?: string; id?: string; kind?: string; note?: string; reason?: string; reported_by?: string | null; seen_at?: string | null; seen_by?: string | null; starts_on?: string; status?: string; student_id?: string }
+        Relationships: []
+      }
       announcement_views: {
         Row: { announcement_id: string; closed_at: string | null; seen_at: string; tapped_at: string | null; user_id: string }
         Insert: { announcement_id: string; closed_at?: string | null; seen_at?: string; tapped_at?: string | null; user_id: string }
@@ -4338,6 +4344,7 @@ export type Database = {
       }
       student_schedule_block_delete: { Args: { p_id: string }; Returns: undefined }
       student_schedule_import: { Args: { p_rows: Json }; Returns: Json }
+      student_schedule_preview: { Args: { p_rows: Json }; Returns: Json }
       student_schedule: { Args: { p_student: string }; Returns: Json }
       student_schedules_list: { Args: never; Returns: Json }
       class_schedule: {
@@ -5788,6 +5795,8 @@ export type Database = {
       }
       transfer_director: { Args: { p_user: string }; Returns: undefined }
       unregister_push_token: { Args: { p_token: string }; Returns: undefined }
+      unused_files_claim: { Args: { p_limit?: number }; Returns: { bucket: string; path: string }[] }
+      unused_files_failed: { Args: { p_bucket: string; p_error: string; p_paths: string[] }; Returns: undefined }
       update_child_details: {
         Args: {
           p_allergies: string

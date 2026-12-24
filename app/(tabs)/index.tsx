@@ -258,18 +258,25 @@ function useInfoData(person: Person | null, today: string) {
   const id = person && !person.pending ? person.id : null;
   const student = person?.schoolRole === 'student';
   const staff = isSchoolStaff(person);
+  const family = useRef<{ of: string | null; kids: Person[]; pickup: Person[] }>({ of: null, kids: [], pickup: [] });
+  const [missed, setMissed] = useState(0);   // times the children couldn't be read: asked again soon after each
   const load = useCallback(async () => {
     if (!live || !person || !id) { setInfo(NO_DATA); return; }
     const quiet = <T,>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
-    const [assignments, schedule, sports, volunteer, kids, pickup] = await Promise.all([
+    const [assignments, schedule, sports, volunteer, readKids, readPickup] = await Promise.all([
       student || staff ? quiet(listAssignments(), []) : [],
       quiet(mySportSchedule(15), []),
       quiet(listSports(), { sports: [], seasons: [] }),
       canVolunteer(person) ? quiet(listVolunteer(), { opportunities: [], signups: [], events: [], attendance: [], invites: [] }) : { opportunities: [], signups: [], events: [], attendance: [], invites: [] },
       // Parents (staff too, when they're parents); Family accounts aren't.
-      !student && !isFamily(person) ? quiet(myChildren(), [] as Person[]) : [],
-      student ? [] : quiet(myPickupChildren(), [] as Person[]),
+      !student && !isFamily(person) ? quiet<Person[] | null>(myChildren(), null) : [],
+      student ? [] : quiet<Person[] | null>(myPickupChildren(), null),
     ]);
+    // Not read (no connection): the ones shown before stay, instead of a Planner without children, and it asks again.
+    const had = family.current.of === id ? family.current : { kids: [], pickup: [] };
+    const kids = readKids ?? had.kids, pickup = readPickup ?? had.pickup;
+    family.current = { of: id, kids, pickup };
+    if (!readKids || !readPickup) setMissed((n) => n + 1);
     const seasons = [...new Set(schedule.map((e) => e.seasonId))];
     const [kidAssignments, forms, registrations, config, mine] = await Promise.all([
       kids.length ? quiet(childAssignments(today, addDays(today, 13)), []) : [],
@@ -294,6 +301,11 @@ function useInfoData(person: Person | null, today: string) {
   }, [person, id, student, staff, today]);
   const tracks = !!id && (student || staff);
   useFocusEffect(useCallback(() => { load(); return tracks ? subscribeAssignments(load) : undefined; }, [load, tracks]));
+  useFocusEffect(useCallback(() => {
+    if (!missed) return;
+    const t = setTimeout(load, 15_000);
+    return () => clearTimeout(t);
+  }, [missed, load]));
 
   /** A student checks one off (or back on): show it at once, then save. */
   const toggle = useCallback((a: Assignment) => {

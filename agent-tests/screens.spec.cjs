@@ -34,7 +34,7 @@ async function gate(t, overrides) {
     './api/connect': {
       live: true, onAuthChange: cb => { authChanged = cb; return () => {}; },
       onPeopleChange: subscribe, onSignedOutNotice: subscribe, deviceChoice: () => null,
-      hasSignIn: async () => true, ...overrides,
+      me: () => null, offlineAccount: async () => ({ signedIn: true, person: null }), ...overrides,
     },
     './comms/DeviceChoice': {}, './carline/autoCheckIn': {}, './carline/carPass': {},
     './comms/DeleteAccount': {}, './comms/SignIn': {}, './comms/push': {}, './homeShield': {}, './Shield': {},
@@ -55,20 +55,42 @@ for (const [expected, person, choice] of [
 }
 const offline = async () => { throw Error('Profile unavailable'); };
 test('A failed profile lookup with no session returns to sign-in', async t => {
-  const page = await gate(t, { session: offline, hasSignIn: async () => false });
+  const page = await gate(t, { session: offline, offlineAccount: async () => ({ signedIn: false, person: null }) });
   assert.equal(page.state(), 'out');
 });
-regression('R4a', 'First launch stays covered if approval cannot be checked', true, false, async t => {
-  const page = await gate(t, { session: offline });
-  return page.state() !== 'in';
+test('[R4a] First launch stays covered if approval cannot be checked', async t => {
+  assert.equal((await gate(t, { session: offline })).state(), 'unknown');
+  assert.equal((await gate(t, { session: offline, offlineAccount: offline })).state(), 'unknown');
 });
-regression('R4b', 'A failed refresh keeps a pending account covered', 'waiting', 'in', async t => {
-  let online = true;
-  const page = await gate(t, { session: async () => online ? { pending: true } : offline() });
-  assert.equal(page.state(), 'waiting');
-  online = false;
-  await React.act(async () => page.authChanged());
-  return page.state();
+for (const [state, person, choosing] of [['waiting', { pending: true }, false], ['device', { pending: false }, true], ['in', { pending: false }, false]]) {
+  test('[R4b] A failed refresh leaves the account where it was (' + state + ')', async t => {
+    let online = true;
+    const page = await gate(t, {
+      session: async () => online ? person : offline(), deviceChoice: () => choosing ? {} : null,
+      offlineAccount: async () => ({ signedIn: true, person }),
+    });
+    assert.equal(page.state(), state);
+    online = false;
+    await React.act(async () => page.authChanged());
+    assert.equal(page.state(), state);
+  });
+}
+test('An answer about an account that has left is not taken for the one that is here now', async t => {
+  const page = await gate(t, { session: async () => null, me: () => ({ pending: false }) });
+  assert.equal(page.state(), 'in');
+});
+test('Couldn’t check asks again by itself until the server answers', async t => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  let online = false, asked = 0;
+  const page = await gate(t, { session: async () => { asked++; return online ? { pending: false } : offline(); } });
+  assert.equal(page.state(), 'unknown');
+  await React.act(async () => t.mock.timers.tick(15000));
+  assert.deepEqual([page.state(), asked], ['unknown', 2]);
+  online = true;
+  await React.act(async () => t.mock.timers.tick(15000));
+  assert.deepEqual([page.state(), asked], ['in', 3]);
+  await React.act(async () => t.mock.timers.tick(60000));
+  assert.equal(asked, 3);
 });
 test('A successful approval refresh opens the app without a restart', async t => {
   let pending = true;

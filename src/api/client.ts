@@ -1,6 +1,7 @@
 /** client: internal API implementation. Screens import the connect facade. */
 import { supabase } from './supabase';
 import type { Database } from './database.types';
+export { renewSignIn, signInKey } from './supabase';
 
 export const live = supabase !== null;
 

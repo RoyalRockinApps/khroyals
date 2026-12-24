@@ -11,7 +11,7 @@ import { asChatFiles } from '../chat/files';
 import { current, me } from './session';
 import { getAlbum } from './gallery';
 import { subscribeChanges } from './realtime';
-import { removeStoredPhoto, signedPhotoUrls, uploadJpeg } from './storage';
+import { dropUnsavedPhoto, removeStoredPhoto, signedPhotoUrls, uploadJpeg } from './storage';
 import * as demo from '../boards/sample';
 
 const strings = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
@@ -75,7 +75,7 @@ export async function pinBoardNote(board: string, body: string, color: string): 
   await rpc('board_pin', { p_board: board, p_kind: 'note', p_body: body, p_color: color, p_image: null });
 }
 
-/** Uploads a photo of student work (a JPEG) and pins it with its caption; the upload goes again if pinning fails. */
+/** Uploads a photo of student work (a JPEG) and pins it with its caption; the upload goes again if pinning is refused. */
 export async function pinBoardPhoto(board: string, base64: string, caption: string): Promise<void> {
   if (!live) return demo.samplePin(board, 'photo', caption, 'white', `data:image/jpeg;base64,${base64}`);
   if (!current) throw new Error('Sign in first.');
@@ -84,7 +84,7 @@ export async function pinBoardPhoto(board: string, base64: string, caption: stri
   try {
     await rpc('board_pin', { p_board: board, p_kind: 'photo', p_body: caption, p_color: 'white', p_image: path });
   } catch (error) {
-    await removeStoredPhoto('boards', path).catch(() => {});
+    await dropUnsavedPhoto('boards', path, error);
     throw error;
   }
 }

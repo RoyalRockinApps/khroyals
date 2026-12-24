@@ -1,7 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { fixture } = require('./support/fixture.cjs');
-const { regression } = require('./support/check.cjs');
 const board = require('../src/carline/board.ts');
 const trip = require('../src/carline/onTheWay.ts');
 
@@ -41,7 +40,7 @@ function pickup(role = 'parent', ids = ['linked']) {
     clearTimeout(id) { pending.delete(id); },
   });
   const imports = {
-    './client': client, './session': { current: role ? { id: 'adult', schoolRole: role } : null, directory },
+    './client': client, './session': { current: role ? { id: 'adult', schoolRole: role } : null, peopleById: async ids => ids.flatMap(id => directory.get(id) ?? []), session: async () => null },
     './realtime': realtime, './mappers': {}, './schemas': {}, './validation': {},
   };
   return {
@@ -70,25 +69,6 @@ test('A signed-out screen ignores a warm directory and makes no pickup call', as
   assert.deepEqual(await p.myPickupChildren(), []);
   assert.deepEqual(p.calls, []);
 });
-
-for (const [suffix, fn] of [['a', 'myChildren'], ['b', 'myPickupChildren']]) {
-  regression('R7' + suffix, fn + ' resolves a valid link on cold start', ['linked'], [], async () => {
-    const p = pickup();
-    const initial = await p[fn]();
-    p.load('linked');
-    assert.deepEqual((await p[fn]()).map(c => c.id), ['linked']);
-    return initial.map(c => c.id);
-  });
-}
-regression('R7c', 'A partial directory must not silently omit a linked sibling',
-  ['first', 'second'], ['first'], async () => {
-    const p = pickup('parent', ['first', 'second']);
-    p.load('first');
-    const initial = await p.myPickupChildren();
-    p.load('second');
-    assert.equal((await p.myPickupChildren()).length, 2);
-    return initial.map(c => c.id).sort();
-  });
 
 test('Arrival time shares an ETA and transport source without sending route or coordinates', async () => {
   const p = pickup();

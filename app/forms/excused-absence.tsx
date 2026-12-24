@@ -11,11 +11,12 @@ import { Alert, Linking, Platform, Pressable, ScrollView, Text, View } from 'rea
 import { Stack, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  attachDoctorNote, cancelAbsence, doctorNoteUrl, errorText, isFamily, isSchoolStaff, listAbsences, live, markAbsenceSeen, myAccess, myChildren,
+  FILE_LEFT, attachDoctorNote, cancelAbsence, doctorNoteUrl, errorText, isFamily, isSchoolStaff, listAbsences, live, markAbsenceSeen, myAccess, myChildren,
   removeDoctorNote, reportAbsence, session, type AbsenceReport, type DoctorNoteFile, type Person,
 } from '../../src/api/connect';
 import { pickDoctorNote, type NoteSource } from '../../src/absences/doctorNote';
 import { KINDS, REASONS, describe, reasonLabel, type AbsenceKind, type AbsenceReason } from '../../src/absences/labels';
+import { CouldntLoad } from '../../src/CouldntLoad';
 import { PAST_STYLE, PastToggle, usePastToggle } from '../../src/calendar/PastToggle';
 import { schoolToday } from '../../src/calendar/past';
 import { DateField, TimeField } from '../../src/forms/DateTimeField';
@@ -31,7 +32,8 @@ const openNote = (path: string) => doctorNoteUrl(path).then((url) => Linking.ope
 
 export default function ExcusedAbsence() {
   const [me, setMe] = useState<Person | null | undefined>(undefined);
-  const [kids, setKids] = useState<Person[]>([]);
+  const [kids, setKids] = useState<Person[] | null>(null);   // null: not read yet
+  const [failed, setFailed] = useState<unknown>(null);
   const [office, setOffice] = useState(false);
   const [mine, setMine] = useState<AbsenceReport[]>([]);
   const [day, setDay] = useState(schoolToday());
@@ -45,12 +47,12 @@ export default function ExcusedAbsence() {
     try {
       const parent = !isFamily(p) && p.schoolRole !== 'student';
       const [children, access] = await Promise.all([parent ? myChildren() : [], myAccess().catch(() => null)]);
-      setKids(children);
+      setKids(children); setFailed(null);
       setOffice(!!access?.permissions.includes('checkin.manage'));
       const ids = new Set(children.map((k) => k.id));
       // A parent's own: the last 30 days (for adding a doctor's note afterwards) and two months out.
       setMine(children.length ? (await listAbsences(addDays(schoolToday(), -NOTE_DAYS), NOTE_DAYS + 60)).filter((r) => ids.has(r.studentId)) : []);
-    } catch (e) { Alert.alert('Excused Absence', errorText(e)); }
+    } catch (e) { setFailed(e); }   // said on the screen, which tries again
   }, []);
   const loadDay = useCallback((d: string) => { listAbsences(d, 1).then(setList).catch(() => setList([])); }, []);
   useFocusEffect(useCallback(() => { load(); loadDay(day); }, [load, loadDay, day]));
@@ -67,7 +69,9 @@ export default function ExcusedAbsence() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
       {header}
-      {kids.length > 0 && <ReportForm kids={kids} onSent={() => { load(); loadDay(day); }} />}
+      {!!failed && <CouldntLoad what={kids ? 'your reports' : 'your children'} error={failed} onRetry={load} />}
+      {!kids && !failed && !staff && <Loading />}
+      {!!kids?.length && <ReportForm kids={kids} onSent={() => { load(); loadDay(day); }} />}
       {mine.length > 0 && (
         <View style={{ gap: 8 }}>
           <H>What you’ve reported</H>
@@ -76,7 +80,7 @@ export default function ExcusedAbsence() {
           <PastToggle count={past.length} shown={earlier.shown} onToggle={earlier.toggle} noun={`${past.length === 1 ? 'report' : 'reports'} from the last 30 days`} />
         </View>
       )}
-      {!staff && kids.length === 0 && <Card><P muted>Only a child’s parents report their absences. Ask the school office to link your children.</P></Card>}
+      {!staff && kids?.length === 0 && <Card><P muted>Only a child’s parents report their absences. Ask the school office to link your children.</P></Card>}
 
       {staff && (
         <View style={{ gap: 8, marginTop: 8 }}>
@@ -213,7 +217,10 @@ function MyReport({ r, today, onChange }: { r: AbsenceReport; today: string; onC
   };
   const remove = () => ask('Remove the doctor’s note?', `${first} · ${describe(r)}`, 'Remove', () => {
     setBusy(true);
-    removeDoctorNote(r.id).then(onChange).catch((e) => Alert.alert('Not changed', errorText(e))).finally(() => setBusy(false));
+    removeDoctorNote(r.id).then((deleted) => {
+      onChange();
+      if (!deleted) Alert.alert('Removed', `The doctor’s note is off the report, and the office can’t open it. ${FILE_LEFT}`);
+    }).catch((e) => Alert.alert('Not changed', errorText(e))).finally(() => setBusy(false));
   });
   return (
     <Card style={{ gap: 6, ...(r.endsOn < today ? PAST_STYLE : {}), ...(r.status === 'cancelled' ? { opacity: 0.5 } : {}) }}>

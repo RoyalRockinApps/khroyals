@@ -572,9 +572,10 @@ the reasons on the pass. The reasons are health information, read like the pass 
 
 **Student schedules** (Classes → *Student schedules*). Where each student should be, when and with whom: their classes'
 meeting times (with the teacher and room) and times of their own the office keeps (speech, lunch, reading help). The
-office loads them from a spreadsheet saved as CSV (Student, Grade, Days, Start, End, What, Where, With; the app reads it
-on the phone and shows the rows it can't read first), and each student in the file gets exactly its rows; or adds and
-changes them one by one. Hall Pass shows where a student should be now and next, and suggests the person their schedule
+office loads them from a spreadsheet saved as CSV (Student, Grade, Days, Start, End, What, Where, With; a Birthday or Student ID
+column tells students with the same name apart). The app reads it on the phone, and before anything changes shows which
+student each row is, the times it replaces and the rows it can't use; then each student shown gets exactly the file's
+rows. Or the office adds and changes them one by one. Hall Pass shows where a student should be now and next, and suggests the person their schedule
 names. Staff, a substitute on duty for one of their classes, the student and their parents may read a schedule (the app
 shows it to staff so far).
 

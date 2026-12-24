@@ -6,6 +6,7 @@
 import { live, rpc, run, sb } from './client';
 import type { Json } from './database.types';
 import { current } from './session';
+import { removeFiles, saveWithFiles } from './uploads';
 import { ATTACH_TYPES, type AttachMime, type FolderAttachment } from '../schoolForms/attachments';
 
 export type { FolderAttachment } from '../schoolForms/attachments';
@@ -44,30 +45,28 @@ export async function sentFolderNotes(): Promise<SentFolderNote[]> {
   return (await rpc('sent_folder_notes')) as unknown as SentFolderNote[];
 }
 
-/**
- * Uploads the picked pictures and PDFs into the teacher's own folder, then sends with them (and the links); a send that
- * fails leaves no files behind.
- */
+/** Uploads the picked pictures and PDFs into the teacher's own folder, then sends with them (and the links). Returns the note's id. */
 async function withAttachments(attachments: AttachmentUpload[], send: (att: Json[] | null) => Promise<string>): Promise<string> {
   if (!attachments.length) return send(null);
   const me = current?.id;
   if (!me) throw new Error('Sign in first.');
   const batch = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const uploaded: string[] = [];
-  try {
+  let firstFile: string | null = null;
+  return saveWithFiles(FILES, async (put) => {
     const att: Json[] = [];
     for (const [i, a] of attachments.entries()) {
       if (a.kind === 'link') { att.push({ kind: 'link', url: a.url, name: a.name }); continue; }
       const path = `${me}/${batch}/${i + 1}.${ATTACH_TYPES[a.mimeType]}`;
-      await run(sb().storage.from(FILES).upload(path, a.body, { contentType: a.mimeType }));
-      uploaded.push(path);
+      await put(path, a.body, a.mimeType);
+      firstFile ??= path;
       att.push({ kind: a.kind, path, name: a.name, width: a.width ?? null, height: a.height ?? null, size: a.size });
     }
-    return await send(att);
-  } catch (e) {
-    if (uploaded.length) await sb().storage.from(FILES).remove(uploaded).catch(() => {});
-    throw e;
-  }
+    return att;
+  }, send, async () => {
+    if (!firstFile) return null;   // links only: nothing to know it by
+    const [row] = await run(sb().from('folder_note_attachments').select('note_id').eq('path', firstFile));
+    return row ? { answer: row.note_id } : null;
+  });
 }
 
 /** A teacher posts a bulletin to class sections they lead, with any pictures, PDFs and links. Returns its id. */
@@ -90,7 +89,7 @@ export async function deleteFolderNote(id: string) {
   const files = await run(sb().from('folder_note_attachments').select('path').eq('note_id', id)).catch(() => [] as { path: string | null }[]);
   await rpc('folder_note_delete', { p_id: id });
   const paths = files.map((f) => f.path).filter((p): p is string => !!p);
-  if (paths.length) await sb().storage.from(FILES).remove(paths).catch(() => {});
+  await removeFiles(FILES, paths);
 }
 
 /** Links to a note's pictures and PDFs for an hour (whoever reads the note), by path. */

@@ -8,8 +8,9 @@ import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { Stack, router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  errorText, isFamily, live, me, myChildren, pickupTransferPeople, pickupTransfers, transferPickup, type Person, type PickupTransfer,
+  errorText, isFamily, live, myChildren, pickupTransferPeople, pickupTransfers, session, transferPickup, type Person, type PickupTransfer,
 } from '../src/api/connect';
+import { CouldntLoad } from '../src/CouldntLoad';
 import { schoolToday } from '../src/calendar/past';
 import { addDays, dayWords } from '../src/carline/Transfers';
 import { DateField } from '../src/forms/DateTimeField';
@@ -45,6 +46,7 @@ function usePeople(query: string) {
 export default function TransferPickup() {
   const today = schoolToday();
   const [kids, setKids] = useState<Person[] | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
   const [handed, setHanded] = useState<PickupTransfer[]>([]);
   const [skip, setSkip] = useState<Set<string>>(new Set());
   const [when, setWhen] = useState<When>('today');
@@ -54,13 +56,15 @@ export default function TransferPickup() {
   const [busy, setBusy] = useState(false);
   const { found, searching } = usePeople(to ? '' : query);
 
-  useFocusEffect(useCallback(() => {
-    const p = me();
-    if (!live || !p || isFamily(p)) { setKids([]); return; }
-    Promise.all([myChildren(), pickupTransfers()])
-      .then(([k, t]) => { setKids(k); setHanded(t.children); })
-      .catch((e) => { setKids([]); Alert.alert('Transfer pickup', errorText(e)); });
-  }, []));
+  const load = useCallback(async () => {
+    try {
+      const p = live ? await session() : null;
+      if (!p || isFamily(p)) { setKids([]); return; }
+      const [k, t] = await Promise.all([myChildren(), pickupTransfers()]);
+      setKids(k); setHanded(t.children); setFailed(null);
+    } catch (e) { setFailed(e); }   // said on the screen, which tries again: not the same as having no children here
+  }, []);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const day = when === 'today' ? today : when === 'tomorrow' ? addDays(today, 1) : other;
   // A child already handed to someone for that day (waiting for an answer or accepted) can't be asked again.
@@ -84,6 +88,7 @@ export default function TransferPickup() {
   };
 
   const header = <Stack.Screen options={{ title: 'Transfer pickup' }} />;
+  if (failed) return <View style={[s.screen, s.pad]}>{header}<CouldntLoad what="your children" error={failed} onRetry={load} /></View>;
   if (!kids) return <>{header}<Loading /></>;
   if (!kids.length) return (
     <View style={[s.screen, s.pad]}>{header}

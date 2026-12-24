@@ -19,7 +19,7 @@ export const READ_ONLY_RPCS = new Set([
   'my_pickup_children', 'my_pickup_transfers', 'pickup_transfer_people', 'my_sections', 'my_sub_days', 'my_tickets', 'my_sport_schedule', 'my_sports', 'my_teachers', 'my_unread_count', 'notification_open_counts',
   'permission_catalog', 'post_stats', 'sent_forms', 'sport_event_attendance', 'sport_roster', 'student_events', 'sub_options', 'sub_schedule_list', 'teacher_conversations', 'ticket_event', 'ticket_for_wallet', 'ticket_order_status', 'ticket_sales', 'tickets_on_sale', 'teacher_thread', 'teacher_thread_for', 'family_conversations', 'family_contacts', 'family_thread', 'family_thread_for',
   'volunteer_busy_limits', 'volunteer_history', 'volunteer_invite_people', 'volunteer_stats',
-  'staff_today',
+  'staff_today', 'student_schedule_preview',
   'my_experiments', 'experiments_list', 'experiment_results', 'usage_summary',
   'my_campus_status', 'on_site_today', 'on_site_list', 'visitors_today', 'extended_care_roster', 'extended_care_search', 'extended_care_staff_list',
 ]);

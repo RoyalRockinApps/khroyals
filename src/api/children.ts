@@ -3,13 +3,13 @@ import { replacePhoto, removeStoredPhoto } from './storage';
 import { childrenSchema } from './schemas';
 import type { Child, FamilyRequest, ParentRelation } from './types';
 import { live, run, sb, rpc } from './client';
-import { current } from './session';
+import { current, session } from './session';
 import { avatarUrl, signAvatars } from './storage';
 import { toRequest } from './mappers';
 
 /** The signed-in person's children with their details (photo URLs signed for display). */
 export async function myChildProfiles(): Promise<Child[]> {
-  if (!live || !current) return [];
+  if (!live || !(current ?? await session())) return [];
   const rows = childrenSchema.parse(await rpc('my_children'));
   await signAvatars(rows.map((c) => c.photoPath)).catch(() => {});
   return rows.map((c) => ({ ...c, photo: avatarUrl(c.photoPath) }));
@@ -47,8 +47,9 @@ export async function cancelFamilyRequest(id: string) { await rpc('cancel_family
 
 /** This person's requests that the office hasn't answered yet. */
 export async function myFamilyRequests(): Promise<FamilyRequest[]> {
-  if (!live || !current) return [];
-  return (await run(sb().from('family_requests').select('*').eq('requested_by', current.id).eq('status', 'pending')
+  const who = live ? current ?? await session() : null;
+  if (!who) return [];
+  return (await run(sb().from('family_requests').select('*').eq('requested_by', who.id).eq('status', 'pending')
     .order('created_at'))).map(toRequest);
 }
 

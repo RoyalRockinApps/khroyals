@@ -6,12 +6,15 @@
  *   Ava Reyes, 10, Tue/Thu, 10:00 AM, 10:30 AM, Speech, Room 110, Mrs. Allen
  *
  * Columns may be in any order and go by other names (First + Last for Student, Room for Where, Teacher for With, a
- * Time column holding "10:00–10:30"); Grade and Where and With may be left out. Days read like "Mon, Wed, Fri", "MWF",
+ * Time column holding "10:00–10:30"); Grade and Where and With may be left out. Two students can share a name, so a
+ * Birthday or Student ID column says which one (the grade often does too): a grade or birthday that can't be read is a
+ * problem, never taken as blank. Days read like "Mon, Wed, Fri", "MWF",
  * "TTh", "Mon–Thu" or "Every day"; times like "1:00 PM", "13:00" or "1pm" (one without AM or PM from 1:00 to 6:59 is
  * the afternoon, as in a school day). Each row keeps its row number in the spreadsheet (the header is row 1), so
  * problems point at it. No app imports, so tests run it.
  */
-import type { ScheduleImportRow } from '../api/studentSchedules';
+import type { ScheduleImportRow, SchedulePreview } from '../api/studentSchedules';
+import { parseDay } from '../devotion/verseFile';
 import { csvRows, extOf } from '../study/cardFile';
 
 /** The most text read from a file: a whole school's year of rows. */
@@ -31,6 +34,8 @@ const HEADS: Record<string, string[]> = {
   first: ['first', 'firstname', 'studentfirstname', 'givenname'],
   last: ['last', 'lastname', 'studentlastname', 'surname', 'familyname'],
   grade: ['grade', 'gr', 'gradelevel', 'grd'],
+  id: ['studentid', 'id', 'studentnumber', 'studentno', 'sisid'],
+  birthday: ['birthday', 'birthdate', 'dob', 'dateofbirth'],
   days: ['days', 'day', 'weekdays', 'weekday', 'when', 'meets'],
   start: ['start', 'starttime', 'starts', 'begin', 'begins', 'from', 'timein'],
   end: ['end', 'endtime', 'ends', 'finish', 'until', 'to', 'timeout'],
@@ -124,15 +129,16 @@ export function parseTimeRange(text: string): [string, string] | null {
 
 /** "10", "10th", "Grade 10", "K", "K4", "Kindergarten" → the grade number the school uses (K2 -3 … K 0), or null. */
 export function parseGrade(text: string): number | null {
-  const s = text.toLowerCase().replace(/grade|[\s.-]/g, '');
-  const k: Record<string, number> = { k: 0, kg: 0, k5: 0, kindergarten: 0, k2: -3, k3: -2, k4: -1 };
-  if (s in k) return k[s];
-  const n = /^(\d{1,2})(st|nd|rd|th)?$/.exec(s);
+  const s = text.toLowerCase().trim().replace(/^gr(ade)?\b\.?\s*/, '').replace(/\s*grade$/, '').trim();
+  const kinder = /^k(?:g|indergarten|[\s-]?([2-5]))?$/.exec(s);
+  if (kinder) return kinder[1] ? Number(kinder[1]) - 5 : 0;
+  // "1.0" is how a spreadsheet writes the number 1; anything else around the number ("1-2", "10/11") isn't a grade.
+  const n = /^(\d{1,2})(?:\.0+|\s?(?:st|nd|rd|th))?$/.exec(s);
   return n && Number(n[1]) >= 1 && Number(n[1]) <= 12 ? Number(n[1]) : null;
 }
 
-/** A schedule file's rows, each with what's wrong with it (or null), and the columns it's missing. */
-export function readScheduleFile(name: string, content: string): ScheduleFile {
+/** A schedule file's rows, each with what's wrong with it (or null), and the columns it's missing. `today`: YYYY-MM-DD. */
+export function readScheduleFile(name: string, content: string, today = new Date().toISOString().slice(0, 10)): ScheduleFile {
   const text = content.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
   const table = csvRows(text, separatorOf(text, extOf(name))).map((r) => r.map(flat));
   const headAt = table.findIndex((r) => r.some(Boolean));
@@ -162,7 +168,13 @@ export function readScheduleFile(name: string, content: string): ScheduleFile {
     const start = range?.[0] ?? parseTime(cell(r, 'start'));
     const end = range?.[1] ?? parseTime(cell(r, 'end'));
     const activity = cell(r, 'activity');
+    const grade = parseGrade(cell(r, 'grade'));
+    // Without a year the date reads as the next one, so a birthday that isn't behind us wasn't understood.
+    const day = parseDay(cell(r, 'birthday'), today);
+    const birthday = day && day < today ? day : null;
     const problem = !student ? 'No student named'
+      : grade === null && cell(r, 'grade') ? `Grade not understood: “${cell(r, 'grade')}”`
+      : birthday === null && cell(r, 'birthday') ? `Birthday not understood: “${cell(r, 'birthday')}”`
       : !days ? `Days not understood: “${cell(r, 'days')}”`
       : !start || !end ? 'Times not understood'
       : end <= start ? 'It ends before it starts'
@@ -171,7 +183,7 @@ export function readScheduleFile(name: string, content: string): ScheduleFile {
       : cell(r, 'place').length > 40 ? 'The place runs over 40 characters'
       : cell(r, 'with').length > 60 ? 'Who it’s with runs over 60 characters'
       : null;
-    rows.push({ line: i + 1, student, grade: parseGrade(cell(r, 'grade')), weekdays: days ?? [], start: start ?? '', end: end ?? '',
+    rows.push({ line: i + 1, student, id: cell(r, 'id'), grade, birthday, weekdays: days ?? [], start: start ?? '', end: end ?? '',
       activity, place: cell(r, 'place'), with: cell(r, 'with'), problem });
   });
   return { rows, missing };
@@ -181,4 +193,16 @@ export function readScheduleFile(name: string, content: string): ScheduleFile {
 export function rowsToLoad(file: ScheduleFile): { rows: ScheduleImportRow[]; students: number } {
   const rows = file.rows.filter((r) => !r.problem).map(({ problem: _, ...r }) => r);
   return { rows, students: new Set(rows.map((r) => `${r.student.toLowerCase().replace(/[^a-z]/g, '')}|${r.grade ?? ''}`)).size };
+}
+
+/** The rows to load after the preview: the ones it matched, each with its student's id, so nobody else can be touched. */
+export function matchedRows(rows: ScheduleImportRow[], preview: Pick<SchedulePreview, 'students'>): ScheduleImportRow[] {
+  const at = new Map(preview.students.flatMap((s) => s.lines.map((line) => [line, s.id] as const)));
+  return rows.flatMap((r) => (at.has(r.line) ? [{ ...r, id: at.get(r.line)! }] : []));
+}
+
+/** The order the preview is read in: students who share a name, then those whose times are replaced, then the rest. */
+export function previewOrder(students: SchedulePreview['students']): SchedulePreview['students'] {
+  const rank = (s: SchedulePreview['students'][number]) => (s.sameName ? 0 : s.before.length ? 1 : 2);
+  return [...students].sort((a, b) => rank(a) - rank(b));
 }

@@ -19,7 +19,18 @@ export type ScheduleBlockInput = {
 };
 /** A row of a loaded file, as src/schedule/scheduleFile.ts reads it. */
 export type ScheduleImportRow = {
-  line: number; student: string; grade: number | null; weekdays: number[]; start: string; end: string; activity: string; place: string; with: string;
+  line: number; student: string;
+  /** Which student, when the file or the preview says: the app's id or the student system's; '' when it doesn't. */
+  id: string; birthday: string | null;
+  grade: number | null; weekdays: number[]; start: string; end: string; activity: string; place: string; with: string;
+};
+/** What loading a file would do: who each row is, and the times of theirs it replaces. */
+export type SchedulePreview = {
+  students: {
+    id: string; name: string; grade: number | null; lines: number[]; sameName: boolean;
+    before: { title: string; weekdays: number[]; start: string; end: string }[];
+  }[];
+  missed: { line: number; student: string; reason: string }[];
 };
 export type ScheduleImportResult = { students: number; blocks: number; missed: { line: number; student: string; reason: string }[] };
 
@@ -82,6 +93,12 @@ export async function saveScheduleBlock(b: ScheduleBlockInput): Promise<string> 
 export async function deleteScheduleBlock(id: string) {
   if (!live) { blocks = blocks.filter((b) => b.id !== id); return; }
   await rpc('student_schedule_block_delete', { p_id: id });
+}
+
+/** Which student each row is and what it would replace, before anything changes. */
+export async function previewSchedules(rows: ScheduleImportRow[]): Promise<SchedulePreview> {
+  if (!live) noServer();
+  return (await rpc('student_schedule_preview', { p_rows: rows })) as unknown as SchedulePreview;
 }
 
 /** The office loads a file's rows: each student in it gets exactly its rows. Rows that didn't match come back. */

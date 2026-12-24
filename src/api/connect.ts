@@ -2,7 +2,7 @@
 export { live } from './client';
 export { errorText, isNetworkError, wasRefused } from './errors';
 export { Abilities, GroupView, Person, GroupEvent, NewEvent, DressDay, Member, Pickup, PickupVehicle, CarlineConfig, Spot, BoardRow, OnTheWay, ComingRow, Arrival, Vehicle, Sport, SportSeason, SportEventKind, SportEvent, SportRegistration, MySport, SportRsvp, SportAttendance, SportBulletin, SportChatMessage, TeamMember, Condition, Listing, MarketLine, MarketTerms, Opportunity, Signup, VolunteerEvent, VolunteerMessage, VolunteerAttendance, VolunteerInvite, InvitePerson, StaffToday, VolunteerScan, VolunteerStat, VolunteerDay, BusyLimits, ROLE_LABELS, QUESTION_TOPICS, QuestionTopic, SchoolQuestion, QuestionMessage, ParentRelation, FamilyLink, CriticalAlert, AlertAnswer, AlertStatusRow, AccessPoint, Access, CheckinStudent, SchoolCheck, CheckoutPerson, CheckoutListSummary, CheckoutList, AttendanceMark, ClassRollSummary, RollCheck, RollStudent, ClassRoll, DismissalHow, GoneHome, Staying, SubDay, SubOptions, TicketKind, TicketEvent, MyTicket, TicketSale, TicketSetup, AdmitResult, PermissionInfo, AdminPerson, AdminPersonDetail, AdminRole, PeopleFilter, Notice, MySettings, GroupPref, PostStats, GroupPostStat, Child, FamilyRequest, AdminStudent, AdminFamilyRequest, SimilarStudent, PickupRelationship, ApprovedPickup, ChildPickupPeople, PickupTransfer, PickupAsk, PickupTransfers, TeacherContact, TeacherConversation, ClassStudent, TeacherMessage, TeacherThread, FamilyConversation, FamilyContact, FamilyMessage, FamilyThread, Assignment, AssignmentFile, StudentWork, ChildAssignment, Section, MyCalendarItem, StudentEvent, Feedback, FeedbackWorkshop, FormQuestion, FormSignature, FormAudience, FormPayment, PaymentMethod, SchoolForm, MyForm, SentForm, FormStatus, NewForm, AdminSection, SectionStudent , RecordStudent, GradeScale, SchoolTerm, AttendanceKind, AttendanceEntry, CourseSummary, StudentRecord, StudentDashboard, StudentSystem, CourseCategory, AssignmentStatus, CourseAssignment, CourseDetail, StudyNoteSummary, StudyNote, StudyDeck, StudyCard, CardText, Board, BoardItem, BoardPost, BoardChatMessage, Audience, Announcement, Academy } from './types';
-export { session, me, getUser, listUsers, signOut, hasSignIn, onAccountLeft, onAuthChange, onPeopleChange, setMockUser, storedAccount } from './session';
+export { session, me, getUser, listUsers, signOut, offlineAccount, dropKeptDirectory, onAccountLeft, onAuthChange, onPeopleChange, setMockUser, storedAccount } from './session';
 export { signedOutNotice, dismissSignedOutNotice, onSignedOutNotice, deviceChoice, takeOverHere, linkThisDevice, deviceStatus, makeLinkCode, unlinkComputer } from './oneSession';
 export type { DeviceStatus } from './oneSession';
 export { signedOutText } from './deviceProof';
@@ -61,6 +61,7 @@ export { listAssignments, childAssignments, addAssignment, deleteAssignment, che
 export { removeForm, myForms, sentForms, formStatus, sendForm, signForm, remindForm, closeForm, recordPayment, clearPayment } from './forms';
 export { adminListSections, adminSectionStudents, adminSaveSection, adminSectionMember, adminDeleteSection } from './classes';
 export { listAbsences, reportAbsence, cancelAbsence, markAbsenceSeen, attachDoctorNote, removeDoctorNote, doctorNoteUrl, type AbsenceReport, type DoctorNoteFile } from './absences';
+export { FILE_LEFT } from './uploads';
 export {
   myFolderNotes, sentFolderNotes, sendBulletin, sendFolderNote, deleteFolderNote, readFolderNote, removeFolderNote, parentNoteTeachers, sendParentNote, folderFileUrls,
   readParentNote, parentNotes, type FolderNote, type FolderNoteKind, type SentFolderNote, type ParentNote, type ChildTeachers,
@@ -74,8 +75,8 @@ export {
   type HallPass, type HallPassInput, type HallPassList, type HallPassPerson, type HallPassStudent, type NurseChoice, type ScheduleSpot,
 } from './hallPass';
 export {
-  studentSchedulesList, studentSchedule, saveScheduleBlock, deleteScheduleBlock, importSchedules,
-  type ScheduleBlockInput, type ScheduleImportResult, type ScheduleImportRow, type ScheduleItem, type ScheduleStudent, type StudentSchedule,
+  studentSchedulesList, studentSchedule, saveScheduleBlock, deleteScheduleBlock, previewSchedules, importSchedules,
+  type ScheduleBlockInput, type ScheduleImportResult, type ScheduleImportRow, type ScheduleItem, type SchedulePreview, type ScheduleStudent, type StudentSchedule,
 } from './studentSchedules';
 export { classSchedule, myNextClasses, classTimes, saveClassTime, deleteClassTime, type ClassMeeting, type NextClass } from './schedule';
 export { studentAlerts, type StudentAlerts } from './studentAlerts';
