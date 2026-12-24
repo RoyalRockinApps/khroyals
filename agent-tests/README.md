@@ -30,6 +30,7 @@ reports that its baseline should be retired.
 | [directory](directory.spec.cjs) | Profile changes, paging, account ownership, image cache invalidation and renewal |
 | [file-lifecycle](file-lifecycle.spec.cjs) | Absence notes, assignments and gallery uploads, lost confirmations, withdrawals and cleanup |
 | [role-boundaries](role-boundaries.spec.cjs) | Pending accounts, staff duties, volunteering, team chat, authenticator prompts and quiet hours |
+| [alert-reach](alert-reach.spec.cjs) | What the sender of a critical alert is told: the count of phones, one that couldn't be checked, and a send that failed, on a phone and in a browser |
 | [push-registration](push-registration.spec.cjs) | Whether the phone is really registered for pushes, the ring for an alert and the Emergency alerts card: slow, failed and repeated registrations, notifications turned off, the next account |
 | [shared-phone](shared-phone.spec.cjs) | The app's account modules together on one phone: every way an account leaves, the next family, restarts, a lost connection and late answers |
 | [shared-device](shared-device.spec.cjs) | Conversation previews, notification counts and Android Auto pass changes during account switches |

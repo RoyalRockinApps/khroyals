@@ -23,13 +23,12 @@ export async function listAlerts(limit = 20): Promise<CriticalAlert[]> {
 }
 
 /**
- * For senders (alerts.send): how many people an alert goes to now, and how many of them have a phone set up for the
- * school's pushes, the only way an alert reaches a phone with the app in the background or closed. Null signed out or offline.
+ * For senders (alerts.send): how many other people an alert goes to now, and how many of them have a phone set up for the
+ * school's pushes, the only way an alert reaches a phone with the app in the background or closed. Read it with `toReach`
+ * (src/alerts/reach.ts), which never takes a missing answer for a count. Null signed out.
  */
-export async function alertReach(): Promise<{ people: number; phones: number } | null> {
-  if (!live || !current) return null;
-  const r = (await rpc('alert_reach')) as { people?: unknown; phones?: unknown } | null;
-  return { people: Number(r?.people ?? 0), phones: Number(r?.phones ?? 0) };
+export async function alertReach(): Promise<unknown> {
+  return live && current ? rpc('alert_reach') : null;
 }
 
 const toAnswer = (r: Pick<Tables<'critical_alert_responses'>, 'alert_id' | 'user_id' | 'status' | 'note' | 'updated_at'>): AlertAnswer => ({

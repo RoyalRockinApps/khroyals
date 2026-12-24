@@ -9,9 +9,10 @@ export const sb = () => {
   return supabase;
 };
 
-export async function run<T>(p: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<NonNullable<T>> {
+/** Fails with the server's message. `code` comes only with a refusal from the school's database (`wasRefused`). */
+export async function run<T>(p: PromiseLike<{ data: T; error: { message: string; code?: string } | null }>): Promise<NonNullable<T>> {
   const { data, error } = await p;
-  if (error) throw new Error(error.message);
+  if (error) throw Object.assign(new Error(error.message), error.code ? { code: error.code } : null);
   return data as NonNullable<T>;
 }
 

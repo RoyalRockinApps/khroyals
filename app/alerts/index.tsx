@@ -124,7 +124,7 @@ export default function Alerts() {
           {/* Off duty the database shows a substitute none, so an empty list never tells them the school is clear. */}
           <H>{isSubstitute(me) ? 'No alerts for you' : 'No active alerts'}</H>
           {isSubstitute(me) && <P>You get critical alerts only while on duty, so outside those hours there may be one the app doesn't show. If you're still at school, follow its directions.</P>}
-          <P muted>When the administration sends one, your phone alerts you right away and it fills the screen until you answer I'm safe or I need help.</P>
+          <P muted>When the administration sends one, it fills the screen until you answer I'm safe or I need help. My profile → Emergency alerts shows whether this phone gets them with the app closed.</P>
         </Card>
       )}
       {active.map((a) => (

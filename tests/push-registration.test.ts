@@ -11,7 +11,7 @@ const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(
 
 /** A made-up phone. Each registration waits in `asks` for the school's answer. */
 function device() {
-  const d = { blocked: null as PushResult | null, token: 'phone', quiet: [] as boolean[], gone: [] as string[], clock: 0, told: 0 };
+  const d = { blocked: null as PushResult | null, token: 'phone', quiet: [] as boolean[], gone: [] as string[], clock: 0, drops: 0, drop: async () => {}, told: 0 };
   const asks: { token: string; ok: () => Promise<void>; fail: () => Promise<void> }[] = [];
   let timers: { fn: () => void; ms: number }[] = [];
   const reg = pushRegistration({
@@ -21,6 +21,7 @@ function device() {
       asks.push({ token, ok: () => { yes(); return settle(); }, fail: () => { no(new Error('no connection')); return settle(); } });
     }),
     unregister: async (token) => { d.gone.push(token); },
+    drop: () => { d.drops++; return d.drop(); },
     why: (e) => (e as Error).message,
     now: () => d.clock,
     later: (fn, ms) => { const t = { fn, ms }; timers.push(t); return () => { timers = timers.filter((x) => x !== t); }; },
@@ -96,6 +97,57 @@ test('notifications turned off in the settings end it', async () => {
   x.d.blocked = null;
   x.reg.refresh(); await settle(); await x.asks[1].ok();
   assert.equal(x.reg.ready(), true);
+});
+
+test('the school is told once when notifications are turned off, and again only after registering again', async () => {
+  const x = device();
+  x.d.blocked = { state: 'denied' };   // off since before the app started: the token isn't known here
+  await x.enable(); await settle(); await x.reg.refresh(); await settle();
+  assert.deepEqual([x.d.drops, x.asks.length, x.due()], [1, 0, []]);
+  x.d.blocked = null;
+  x.reg.refresh(); await settle(); await x.asks[0].ok();
+  x.d.blocked = { state: 'denied' };
+  await x.reg.refresh(); await settle();
+  assert.deepEqual([x.d.drops, x.reg.ready()], [2, false]);
+  // Phones that can't get pushes for another reason have nothing to take back.
+  const y = device();
+  y.d.blocked = { state: 'unsupported' };
+  await y.enable(); await settle();
+  assert.equal(y.d.drops, 0);
+});
+
+test('telling the school they are off is tried again until it answers', async () => {
+  const x = device();
+  x.d.blocked = { state: 'denied' };
+  x.d.drop = async () => { throw new Error('no connection'); };
+  await x.enable(); await settle();
+  assert.deepEqual([x.d.drops, x.due()], [1, [RETRY_SECONDS[0]]]);
+  x.d.drop = async () => {};
+  await x.tick();
+  assert.deepEqual([x.d.drops, x.due()], [2, []]);
+});
+
+test('turned on again before the school heard they were off: registered again, in case the late word undid it', async () => {
+  const x = device();
+  let answer = () => {};
+  x.d.drop = () => new Promise<void>((yes) => { answer = yes; });
+  x.d.blocked = { state: 'denied' };
+  await x.enable();
+  x.d.blocked = null;
+  await x.start(); await x.asks[0].ok();
+  assert.equal(x.reg.ready(), true);
+  answer(); await settle();
+  assert.deepEqual([x.asks.length, x.reg.ready()], [2, false], 'not sure any more');
+  await x.asks[1].ok();
+  assert.equal(x.reg.ready(), true);
+  // The account left meanwhile: the late answer is nobody's.
+  const y = device();
+  y.d.drop = () => new Promise<void>((yes) => { answer = yes; });
+  y.d.blocked = { state: 'denied' };
+  await y.enable(); y.reg.leave(); answer(); await settle();
+  assert.deepEqual([y.asks.length, y.due()], [0, []]);
+  await y.enable();
+  assert.equal(y.d.drops, 2, 'the next one is told for themselves');
 });
 
 test("when the account leaves, its answers don't count and nothing more is tried for it", async () => {

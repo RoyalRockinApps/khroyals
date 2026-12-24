@@ -303,11 +303,15 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   in both `src/alerts/kinds.ts` and the database checks. Keep the full-screen alert
   (`src/alerts/AlertTakeover.tsx`) mounted in `app/_layout.tsx`. Only a push reaches a phone with the app closed, so
   never tell staff or senders an alert reaches their phone unless it's registered: the send screen shows the count
-  (`alert_reach`, counts only, `src/alerts/reach.ts`) and the Emergency alerts card checks `pushRegistered()`.
+  (`alert_reach`, counts only and never the sender, whose own phone gets no push; `src/alerts/reach.ts`) and the Emergency
+  alerts card checks `pushRegistered()`. **A count that couldn't be read is said to be unknown** (`toReach`), never zero or
+  everyone, and never holds up sending; set up isn't received, so no wording promises that phones ring. A send the database
+  didn't refuse (`wasRefused`) may be out: say so (`sendTrouble`), on the screen, since `Alert.alert` shows nothing in a browser.
   **Registered means the school confirmed it** (`src/comms/registration.ts`, run by `src/comms/push.ts`;
   `tests/push-registration.test.ts`), for the account signed in now: a registered phone leaves an alert's ringing to the push
   (`ping.ts`), so one still asking, or that failed, isn't, and rings by itself. It tries again by itself and on every return to
-  the app (`keepPushCurrent`, never asking the person anything), and notifications turned off in the phone's settings end it.
+  the app (`keepPushCurrent`, never asking the person anything), and notifications turned off in the phone's settings end it
+  and tell the school (`push_tokens_drop`, by the sign-in, since a restart forgets the token).
   Register the phone only through `enablePush`. The web
   app gets no pushes: while it's open, an alert also shows as the browser's notification (when allowed), beeps and
   flashes the tab (`src/alerts/webAlert.ts`), and its realtime heartbeat runs in a worker so a background tab stays

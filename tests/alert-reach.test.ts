@@ -2,31 +2,49 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { confirmText, reachLine } from '../src/alerts/reach';
+import { wasRefused } from '../src/api/errors';
+import { confirmText, reachLine, sendTrouble, toReach } from '../src/alerts/reach';
 
 test("the send screen says how many staff phones get it with the app closed, and warns when not all do", () => {
-  assert.equal(reachLine(null), null, 'nothing until it loads');
-  assert.equal(reachLine({ people: 0, phones: 0 }), null);
-  const none = reachLine({ people: 40, phones: 0 })!;
+  const none = reachLine({ people: 40, phones: 0 });
   assert.ok(none.warn);
   assert.match(none.text, /None of the 40 people/);
-  assert.match(none.text, /only pops up for people with the app open/);
-  const some = reachLine({ people: 40, phones: 12 })!;
+  assert.match(none.text, /only shows for people with the app open/);
+  const some = reachLine({ people: 40, phones: 12 });
   assert.ok(some.warn);
   assert.match(some.text, /^12 of the 40 people/);
-  const all = reachLine({ people: 1, phones: 1 })!;
+  const all = reachLine({ people: 40, phones: 40 });
   assert.equal(all.warn, false);
-  assert.match(all.text, /All 1 person/);
+  assert.match(all.text, /^All 40 people/);
+  assert.match(reachLine({ people: 1, phones: 1 }).text, /^The 1 person it goes to has/);
 });
 
-test("the confirm question never promises a phone alert to people whose phone can't get one", () => {
-  assert.match(confirmText({ people: 40, phones: 12 }), /12 of 40 have a phone set up/);
-  assert.match(confirmText({ people: 40, phones: 40 }), /with an alert on their phone/);
-  assert.doesNotMatch(confirmText({ people: 40, phones: 0 }), /with an alert on their phone/);
-  assert.doesNotMatch(confirmText(null), /loud/);
-  const screen = readFileSync('app/alerts/new.tsx', 'utf8');
-  assert.match(screen, /const ask = confirmText\(reach\)/);
-  assert.match(screen, /alertReach\(\)/);
+test('a count still on its way, or that could not be read, is said to be so: never nobody, never everybody', () => {
+  assert.deepEqual([reachLine('checking').warn, reachLine('unknown').warn, reachLine({ people: 0, phones: 0 }).warn], [false, true, true]);
+  assert.match(reachLine('unknown').text, /Couldn't check how many.*You can still send it/);
+  assert.match(reachLine({ people: 0, phones: 0 }).text, /^Nobody else gets it/);
+  for (const odd of [null, undefined, {}, [], 'x', { people: 3 }, { people: '3', phones: '3' }, { people: NaN, phones: 0 }, { people: -1, phones: 0 }]) {
+    assert.equal(toReach(odd), 'unknown', JSON.stringify(odd));
+  }
+  assert.deepEqual(toReach({ people: 3, phones: 5 }), { people: 3, phones: 3 });
+});
+
+test('the question before sending says the same as the line, and never promises that phones ring', () => {
+  for (const r of ['checking', 'unknown', { people: 0, phones: 0 }, { people: 40, phones: 0 }, { people: 40, phones: 12 }, { people: 40, phones: 40 }] as const) {
+    const text = confirmText(r);
+    assert.ok(text.startsWith(reachLine(r).text));
+    assert.match(text, /won't ring\. The roll call shows who has answered/);
+    assert.doesNotMatch(text, /right away|on their phone|every teacher/i);
+  }
+  assert.match(readFileSync('app/alerts/new.tsx', 'utf8'), /const ask = confirmText\(reach\)/);
+  assert.doesNotMatch(readFileSync('app/alerts/index.tsx', 'utf8'), /your phone alerts you right away/);
+});
+
+test('a send with no answer back may be out; one the school refused is not', () => {
+  assert.match(sendTrouble('x', false), /may not have gone out.*look in Alerts before you send it again/);
+  assert.equal(sendTrouble('Add a short title.', true), "This alert didn't go out. Add a short title.");
+  // Only the database's own refusals carry a code: not a dropped connection, nor a gateway that gave up waiting.
+  assert.deepEqual([{ code: 'P0001' }, { code: '' }, {}, null].map(wasRefused), [true, false, false, false]);
 });
 
 test('the Emergency alerts card only says alerts arrive with the app closed once this phone is registered', () => {
@@ -38,7 +56,7 @@ test('the Emergency alerts card only says alerts arrive with the app closed once
   assert.match(push, /pushConfigured = \(\): boolean => Platform\.OS !== 'web' && !!projectId\(\) && firebaseReady\(\)/);
   assert.match(push, /Platform\.OS !== 'android' \|\| !!\(Constants\.expoConfig[^;]*googleServicesFile/);
   // The database's counts are the sender's only: never names.
-  const sql = readFileSync('supabase/migrations/20261203000101_alert_reach.sql', 'utf8');
+  const sql = readFileSync('supabase/migrations/20261223000121_alert_reach_others.sql', 'utf8');
   assert.match(sql, /app\.require_permission\('alerts\.send'\)/);
   assert.match(sql, /jsonb_build_object\('people', count\(\*\)/);
 });

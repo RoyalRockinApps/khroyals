@@ -50,6 +50,11 @@ export async function unregisterPushToken(token: string) {
   await rpc('unregister_push_token', { p_token: token });
 }
 
+/** Notifications are turned off on this phone: the school stops counting on it (`alert_reach`) and sending to it. */
+export async function dropPushTokens() {
+  await rpc('push_tokens_drop');
+}
+
 export async function markNotificationsOpened(ids: string[]) {
   if (!live || !current || !ids.length) return;
   await sb().rpc('mark_notifications_opened', { p_ids: ids });

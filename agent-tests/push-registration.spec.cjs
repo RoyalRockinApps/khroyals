@@ -12,7 +12,7 @@ const alert = { id: 'x', kind: 'threat', title: 'Drill', body: '' };
 
 /** `reply(token, n)`: the school's answer to the nth registration. */
 function phone({ reply = async () => {}, permission = 'granted' } = {}) {
-  const s = { permission, prompts: 0, registered: [], unregistered: [], rings: [], timers: [], front: new Set(), token: 'this-phone' };
+  const s = { permission, prompts: 0, registered: [], unregistered: [], rings: [], timers: [], dropped: 0, front: new Set(), token: 'this-phone' };
   const expo = {
     setNotificationHandler() {}, addNotificationResponseReceivedListener: () => ({ remove() {} }),
     getPermissionsAsync: async () => ({ status: s.permission, canAskAgain: s.permission === 'undetermined', ios: {} }),
@@ -32,7 +32,7 @@ function phone({ reply = async () => {}, permission = 'granted' } = {}) {
     './inbox': {}, './localInbox': { clearLocalNotifications: async () => {} }, './openChat': {},
     './registration': fixture('src/comms/registration.ts', {}, later), '@school/app.json': {}, '../school': school,
     '../api/connect': {
-      registerPushToken: async t => { s.registered.push(t); await reply(t, s.registered.length); }, unregisterPushToken: async t => { s.unregistered.push(t); },
+      registerPushToken: async t => { s.registered.push(t); await reply(t, s.registered.length); }, unregisterPushToken: async t => { s.unregistered.push(t); }, dropPushTokens: async () => { s.dropped++; },
       errorText: e => e.message,
     },
   }, later);
@@ -98,7 +98,7 @@ test('[R21] Notifications turned off in Settings end it; turned on again, the ph
   await p.push.enablePush();
   p.s.permission = 'denied';
   await p.resume();
-  assert.equal(p.push.pushRegistered(), false);
+  assert.deepEqual([p.push.pushRegistered(), p.s.dropped], [false, 1], 'and the school no longer counts on this phone');
   p.s.permission = 'granted';
   await p.resume();
   assert.deepEqual([p.push.pushRegistered(), p.s.prompts], [true, 0]);

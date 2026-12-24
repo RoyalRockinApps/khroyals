@@ -5178,6 +5178,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      push_tokens_drop: { Args: never; Returns: undefined }
       question_assign: {
         Args: { p_assignee: string; p_question: string }
         Returns: {

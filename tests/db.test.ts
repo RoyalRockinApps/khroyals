@@ -2066,13 +2066,33 @@ test('critical alerts: senders see how many staff phones are set up to get one w
   const people = Number((await one(`select count(*) as n from app.alert_staff()`)).n);
   const reach = async () => { await as('u-admin', true); const r = (await one(`select alert_reach() as r`)).r; await asSuper(); return r; };
   const before = await reach();
-  assert.equal(before.people, people, 'everyone an alert goes to');
+  assert.equal(before.people, people - 1, 'everyone else an alert goes to');
   // A teacher with two phones counts once; a parent's phone doesn't count (alerts aren't theirs).
   await db.exec(`delete from push_tokens where user_id = ${id('u-sci')}`);
   const without = await reach();
   await db.exec(`insert into push_tokens (token, user_id, platform) values ('ExponentPushToken[reach-1]', ${id('u-sci')}, 'ios'),
     ('ExponentPushToken[reach-2]', ${id('u-sci')}, 'android'), ('ExponentPushToken[reach-p]', ${id('u-p01')}, 'ios')`);
-  assert.deepEqual(await reach(), { people, phones: without.phones + 1 });
+  assert.deepEqual(await reach(), { people: people - 1, phones: without.phones + 1 });
+  // The sender's own phone never gets the push, so it never counts.
+  await db.exec(`insert into push_tokens (token, user_id, platform) values ('ExponentPushToken[reach-me]', ${id('u-admin')}, 'ios')`);
+  assert.deepEqual(await reach(), { people: people - 1, phones: without.phones + 1 });
+  // Notifications turned off on a phone: it stops counting, by its sign-in. Another sign-in's phone stays.
+  await db.exec(`update push_tokens set session_id = case token when 'ExponentPushToken[reach-1]' then 'here' else 'there' end where user_id = ${id('u-sci')}`);
+  const left = async () => (await db.query(`select token from push_tokens where token like 'ExponentPushToken[reach-%' order by 1`)).rows.map((r: any) => r.token.slice(18, -1));
+  const drop = async (session: string | null) => {
+    await as('u-sci');
+    await db.exec(`select set_config('request.jwt.claims', (current_setting('request.jwt.claims')::jsonb || jsonb_build_object('session_id', ${session ? `'${session}'` : 'null'}))::text, false)`);
+    await db.exec(`select push_tokens_drop()`);
+    await asSuper();
+  };
+  await drop(null);
+  assert.deepEqual(await left(), ['reach-1', 'reach-2', 'reach-me', 'reach-p']);
+  await drop('here');
+  assert.deepEqual(await left(), ['reach-2', 'reach-me', 'reach-p']);
+  assert.equal((await reach()).phones, without.phones + 1);
+  await drop('there');
+  assert.deepEqual(await left(), ['reach-me', 'reach-p']);
+  assert.equal((await reach()).phones, without.phones);
   assert.ok(without.phones <= people);
   await db.exec(`delete from push_tokens where token like 'ExponentPushToken[reach-%'`);
 });

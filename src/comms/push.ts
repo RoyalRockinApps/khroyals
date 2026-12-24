@@ -16,7 +16,7 @@ import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
-import { errorText, markNotificationsOpened, registerPushToken, session, unregisterPushToken } from '../api/connect';
+import { dropPushTokens, errorText, markNotificationsOpened, registerPushToken, session, unregisterPushToken } from '../api/connect';
 import { handleCarlineResponse } from '../carline/autoCheckIn';
 import { setUpChannels } from '../alerts/loudness';
 import { notificationHref } from './inbox';
@@ -38,7 +38,7 @@ const STOP_WAIT_MS = 8000;
 let stopping: Promise<unknown> = Promise.resolve();    // the last account's pushes being turned off
 
 const phone = pushRegistration({
-  blocked, issue, register: (token) => registerPushToken(token, Platform.OS), unregister: unregisterPushToken, why: errorText,
+  blocked, issue, register: (token) => registerPushToken(token, Platform.OS), unregister: unregisterPushToken, drop: dropPushTokens, why: errorText,
 });
 
 /** True once the school has confirmed this phone for the account signed in (its pushes ring for alerts, so the app needn't). */
