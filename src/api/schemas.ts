@@ -27,7 +27,12 @@ export const groupSettingsSchema = z.object({
   contentFilter: z.enum(['off', 'standard', 'strict']), retainDeletedContent: boolean, membersCanLeave: boolean,
   notificationDefault: z.enum(['all', 'mentions', 'digest', 'none']),
 }) satisfies z.ZodType<GroupSettings>;
-export const attachmentsSchema = z.object({ type: z.enum(['image', 'file', 'link']), url: text, name: text.optional() }).array();
+const attachment = z.object({ type: z.enum(['image', 'file', 'link']), url: text, name: text.optional() });
+/** A post's attachments (the old shape): anything unreadable is left out, so one post never stops a whole feed. */
+export const asAttachments = (v: unknown) => (Array.isArray(v) ? v : []).flatMap((a) => {
+  const r = attachment.safeParse(a);
+  return r.success ? [r.data] : [];
+});
 export const pickupVehicleSchema = z.object({ id: text, make: text, kind: text, color: text, label: text }).nullable();
 export const familyDetailsSchema = z.object({ firstName: text, lastName: text, grade: number,
   birthday: nullableText.optional(), note: nullableText.optional(), relation: z.enum(['mother', 'father']).nullish(),

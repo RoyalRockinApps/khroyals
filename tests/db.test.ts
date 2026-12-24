@@ -3570,6 +3570,7 @@ test('event tickets: leaders sell them, parents and staff buy through Stripe, an
   assert.ok((await one(`select tickets_on_sale() as t`)).t.some((t: any) => t.eventId === show && t.fromCents === 500));
   await rejects(start(4, 0), /Only 3 Adult tickets left/);
   await rejects(start(0, 0), /Choose how many/);
+  await rejects(start(1000000, 0), /tickets at a time/);   // refused before a million rows are made
   const order = (await one(start(2, 1))).o;
   assert.deepEqual([order.totalCents, order.free, order.title, order.email], [2500, false, 'Fall Play: Opening night', 'u-p01@demo.khroyals.test']);
   await as('u-p02');
@@ -7943,6 +7944,44 @@ test('passwordless: a real address never keeps a password, and a sign-in made wi
     await db.exec('savepoint refused');
     await assert.rejects(request('someone@example.org', 'password'), (e: any) => e.code === 'PT401' && /password_sign_in/.test(e.message));
     await db.exec('rollback to savepoint refused');
+  } finally {
+    await db.exec('rollback');
+    await asSuper();
+  }
+});
+
+test('input limits: what the app never sends is refused, so one person can\'t break a chat for everyone', async () => {
+  await asSuper();
+  await db.exec('begin');
+  try {
+    const group = id('g-vb');   // a chat: players post in it
+    const post = async (args: string) => (await one(`select id, attachments from create_post(${group}, ${args})`));
+    const refused = async (q: string, re: RegExp) => {
+      await db.exec('savepoint s');
+      await rejects(q, re);
+      await db.exec('rollback to savepoint s');
+    };
+    await as('u-s05');
+    for (const bad of [`'{"boom": true}'`, `'[{"type": "nope"}]'`, `'[{"type": "image", "url": "https://tracker.invalid/x.gif"}]'`]) {
+      const p = await post(`'message', 'hello', null, false, ${bad}::jsonb`);
+      assert.deepEqual(p.attachments, [], bad);
+    }
+    await refused(`select create_post(${group}, 'announcement', 'not the school')`, /Only the people who run this group/);
+    await refused(`select create_post(${group}, 'message', repeat('a', 10001))`, /10,000/);
+    const p = await post(`'message', 'fine'`);
+    await refused(`select toggle_reaction('${p.id}', repeat('x', 17))`, /emoji/);
+    await one(`select toggle_reaction('${p.id}', '👍')`);
+    await asSuper();
+    const owner = (await one(`select user_id from memberships where group_id = ${group} and role = 'owner' limit 1`)).user_id;
+    await db.query(`select set_config('request.jwt.claim.sub', $1, false), set_config('request.jwt.claims', $2, false)`,
+      [owner, JSON.stringify({ sub: owner, aal: 'aal1' })]);
+    await db.exec('set role authenticated');
+    await refused(`select add_comment('${p.id}', repeat('a', 5001))`, /5,000/);
+    await refused(`select create_post(${group}, 'message', '', 'Poll', false, '[]', array['a', repeat('b', 201)])`, /1–200/);
+    for (const bad of [`{"mode": "boom"}`, `{"slowModeSeconds": "1"}`, `{"permissions": {"post": "everyone"}}`, `{"quietHours": {"start": "1"}}`]) {
+      await refused(`select update_group_settings(${group}, '${bad}'::jsonb)`, /settings isn't valid/);
+    }
+    await one(`select update_group_settings(${group}, '{"slowModeSeconds": 0, "lockReason": "Break"}'::jsonb)`);
   } finally {
     await db.exec('rollback');
     await asSuper();

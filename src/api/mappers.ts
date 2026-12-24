@@ -5,7 +5,7 @@ import type { Tables } from './database.types';
 import { enumValue, jsonObject } from './validation';
 import { KIND_LABELS } from '../sports/categories';
 import { ALERT_KINDS } from '../alerts/kinds';
-import { attachmentsSchema, familyDetailsSchema, groupSettingsSchema, pickupVehicleSchema, postStatus, schoolRole } from './schemas';
+import { asAttachments, familyDetailsSchema, groupSettingsSchema, pickupVehicleSchema, postStatus, schoolRole } from './schemas';
 import { QUESTION_TOPICS } from './types';
 import { VEHICLE_COLORS, VEHICLE_KINDS } from '../carline/vehicles';
 import { asChatFiles } from '../chat/files';
@@ -36,7 +36,7 @@ export const toPost = (p: PostRow): Post & { anonymous?: boolean } => {
   const options = [...(p.poll_options ?? [])].sort((a, b) => a.position - b.position);
   return {
     id: p.id, groupId: p.group_id, authorId: p.author_id, kind: enumValue(p.kind, ['message', 'thread', 'announcement', 'question', 'poll']), title: p.title ?? undefined, body: p.body,
-    attachments: attachmentsSchema.parse(p.attachments ?? []), status: postStatus.parse(p.status), pinned: p.pinned, commentsLocked: p.comments_locked,
+    attachments: asAttachments(p.attachments), status: postStatus.parse(p.status), pinned: p.pinned, commentsLocked: p.comments_locked,
     score: p.score, reactions, createdAt: p.created_at, editedAt: p.edited_at, files: asChatFiles(p.files),
     poll: options.length ? { question: p.title ?? '', options: options.map((o) => ({ id: o.id, label: o.label, votes: (o.poll_votes ?? []).map((v) => v.user_id) })) } : undefined,
     anonymous: p.author_id == null && p.kind === 'question',
