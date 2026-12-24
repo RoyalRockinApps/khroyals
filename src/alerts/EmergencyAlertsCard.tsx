@@ -1,12 +1,13 @@
 /**
  * Profile → Emergency alerts (staff): can critical alerts ring on this phone, and the settings that make them. Only a push
- * reaches a phone with the app in the background or closed, so it says so plainly until this phone is registered for
- * the school's pushes (`pushRegistered`), and why (`pushConfigured`: this build has no Expo project id yet). In a web
+ * reaches a phone with the app in the background or closed, so it says so plainly until the school has confirmed this
+ * phone for its pushes (`pushRegistered`), and why (`pushTrouble`: the last try failed; `pushConfigured`: this build has no
+ * Expo project id yet). In a web
  * browser (no pushes) it asks to allow the browser's notifications instead (webAlert.ts).
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState, Linking, Platform, Text } from 'react-native';
-import { enablePush, pushConfigured, pushRegistered } from '../comms/push';
+import { enablePush, onPushChange, pushConfigured, pushRegistered, pushTrouble } from '../comms/push';
 import { C, Card, H, P } from '../ui';
 import { alertReadiness, openDndAccess, type AlertReadiness } from './loudness';
 import { askWebNotify, webNotifyPermission, type WebNotifyPermission } from './webAlert';
@@ -42,11 +43,9 @@ function BrowserAlertsCard() {
 
 function PhoneAlertsCard() {
   const [ready, setReady] = useState<AlertReadiness | null>(null);
-  const [registered, setRegistered] = useState(pushRegistered());
-  const check = useCallback(() => {
-    alertReadiness().then(setReady).catch(() => {});
-    setRegistered(pushRegistered());
-  }, []);
+  const confirmed = useSyncExternalStore(onPushChange, pushRegistered);
+  const trouble = useSyncExternalStore(onPushChange, pushTrouble);
+  const check = useCallback(() => { alertReadiness().then(setReady).catch(() => {}); }, []);
   const setUp = () => enablePush({ critical: true }).then(check, check);
   useEffect(() => {
     check();
@@ -56,6 +55,7 @@ function PhoneAlertsCard() {
   }, [check]);
   if (!ready) return null;
   const android = Platform.OS === 'android';
+  const registered = confirmed && ready.allowed;
 
   return (
     <Card>
@@ -67,8 +67,9 @@ function PhoneAlertsCard() {
       {!ready.allowed && <Action label="Turn on notifications" onPress={setUp} />}
       {!ready.allowed && <Action label="Open phone settings" onPress={() => Linking.openSettings()} />}
       <Line ok={registered}>{registered ? 'Gets alerts with the app closed'
-        : pushConfigured() ? 'Not getting alerts with the app closed yet' : 'This version of the app can\'t get alerts with the app closed yet'}</Line>
-      {!registered && ready.allowed && pushConfigured() && <Action label="Set up this phone for alerts" onPress={setUp} />}
+        : trouble ? 'Couldn\'t set up this phone for alerts' : pushConfigured() ? 'Not getting alerts with the app closed yet' : 'This version of the app can\'t get alerts with the app closed yet'}</Line>
+      {!registered && !!trouble && <P muted>{`${trouble} The app keeps trying. Until then, an alert rings here only while the app is open.`}</P>}
+      {!registered && ready.allowed && pushConfigured() && <Action label={trouble ? 'Try again now' : 'Set up this phone for alerts'} onPress={setUp} />}
       {!registered && !pushConfigured() && <P muted>The school is setting up its pushes; an app update will turn this on. Until then, alerts only pop up while the app is open.</P>}
       {android ? (
         <>

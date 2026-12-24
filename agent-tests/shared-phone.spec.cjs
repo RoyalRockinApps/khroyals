@@ -87,7 +87,7 @@ function start(phone, { net = { up: true }, rpc = () => undefined, unregister = 
   const moderation = fixture('src/api/moderation.ts', { ...none, react, '../comms/reportKinds': {} });
   const onboarding = fixture('src/api/onboarding.ts', none);
   const connect = {
-    live: true, ...fixture('src/api/notifications.ts', none), ...fixture('src/api/carline.ts', none), ...chats, ...gallery, ...moderation, ...onboarding,
+    live: true, errorText: e => e.message, ...fixture('src/api/notifications.ts', none), ...fixture('src/api/carline.ts', none), ...chats, ...gallery, ...moderation, ...onboarding,
     chatFileUrls: async paths => Object.fromEntries(paths.map(p => [p, 'link-' + p])),
   };
   // `session` and friends are live bindings, so they come straight from the module.
@@ -111,10 +111,12 @@ function start(phone, { net = { up: true }, rpc = () => undefined, unregister = 
   const unread = fixture('src/comms/unread.ts', { react, 'react-native': native, 'expo-notifications': expo, './messages': messages, '../api/connect': connect });
   const files = fixture('src/chat/fileUrls.ts', { react, '../api/connect': connect });
   const recent = fixture('src/sports/recent.ts', storage);
+  // A phone left offline keeps trying to register; that mustn't keep the tests running.
+  const registration = fixture('src/comms/registration.ts', {}, { setTimeout: (f, ms) => setTimeout(f, ms).unref() });
   const push = fixture('src/comms/push.ts', {
     'react-native': native, 'expo-constants': { default: { expoConfig: { extra: { eas: { projectId: 'test' } } } }, __esModule: true },
     'expo-device': { isDevice: true }, 'expo-notifications': expo, 'expo-router': {}, '../api/connect': connect, '../carline/autoCheckIn': auto,
-    '../alerts/loudness': { setUpChannels: async () => {} }, './inbox': {}, './localInbox': inbox, './openChat': {}, '@school/app.json': {}, '../school': { SCHOOL: {} },
+    '../alerts/loudness': { setUpChannels: async () => {} }, './inbox': {}, './localInbox': inbox, './openChat': {}, './registration': registration, '@school/app.json': {}, '../school': { SCHOOL: {} },
   }, { setTimeout: (f, ms) => setTimeout(f, ms > 1000 ? 20 : ms) });
   let toured = 0;
   const cleanup = fixture('src/accountCleanup.ts', {

@@ -14,7 +14,7 @@ import { useTourRunning } from '../src/tour/tour';
 import { LocationConsent } from '../src/alerts/LocationConsent';
 import { offerDndAccess } from '../src/alerts/loudness';
 import { syncCarPass } from '../src/carline/carPass';
-import { enablePush, handleNotificationTaps } from '../src/comms/push';
+import { enablePush, handleNotificationTaps, keepPushCurrent } from '../src/comms/push';
 import { edgeLayout } from '../src/ScreenEdge';
 import { UsageTracker } from '../src/usage/UsageTracker';
 import { useFonts } from 'expo-font';
@@ -28,6 +28,7 @@ export const unstable_settings = { initialRouteName: '(tabs)' };
 /** Open whatever a tapped notification is about; register this device for push (and the car screen) whenever an approved person is signed in. */
 function usePush() {
   useEffect(() => handleNotificationTaps(), []);
+  useEffect(() => keepPushCurrent(), []);
   useEffect(() => {
     if (!live) return;
     const register = () => session().then(async (p) => {

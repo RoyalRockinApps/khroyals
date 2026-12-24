@@ -303,7 +303,12 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   in both `src/alerts/kinds.ts` and the database checks. Keep the full-screen alert
   (`src/alerts/AlertTakeover.tsx`) mounted in `app/_layout.tsx`. Only a push reaches a phone with the app closed, so
   never tell staff or senders an alert reaches their phone unless it's registered: the send screen shows the count
-  (`alert_reach`, counts only, `src/alerts/reach.ts`) and the Emergency alerts card checks `pushRegistered()`. The web
+  (`alert_reach`, counts only, `src/alerts/reach.ts`) and the Emergency alerts card checks `pushRegistered()`.
+  **Registered means the school confirmed it** (`src/comms/registration.ts`, run by `src/comms/push.ts`;
+  `tests/push-registration.test.ts`), for the account signed in now: a registered phone leaves an alert's ringing to the push
+  (`ping.ts`), so one still asking, or that failed, isn't, and rings by itself. It tries again by itself and on every return to
+  the app (`keepPushCurrent`, never asking the person anything), and notifications turned off in the phone's settings end it.
+  Register the phone only through `enablePush`. The web
   app gets no pushes: while it's open, an alert also shows as the browser's notification (when allowed), beeps and
   flashes the tab (`src/alerts/webAlert.ts`), and its realtime heartbeat runs in a worker so a background tab stays
   connected. `subscribeAlerts` refreshes on every reconnect, so an alert or an answer from another device missed offline
