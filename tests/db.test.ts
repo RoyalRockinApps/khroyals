@@ -8151,6 +8151,8 @@ test('input limits: what the app never sends is refused, so one person can\'t br
   await db.exec('begin');
   try {
     const group = id('g-vb');   // a chat: players post in it
+    // Its students have quiet hours; lifted so the test passes at any time of day.
+    await db.query(`update groups set settings = settings - 'quietHours' where id = ${group}`);
     const post = async (args: string) => (await one(`select id, attachments from create_post(${group}, ${args})`));
     const refused = async (q: string, re: RegExp) => {
       await db.exec('savepoint s');
