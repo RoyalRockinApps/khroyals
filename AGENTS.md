@@ -104,6 +104,13 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   most, `app.link_ends`; the phone keeps its push tokens) or sign in here instead (`session_claim`, signing the phone out).
   One computer at a time; it ends with the phone's sign-in, when it runs out, or from either side (`session_unlink`, kept as
   ended so its token answers `link_ended` at once). `session_status` says which this device is.
+- **App Admin** (`admin_tier = 'app_admin'`; Pat, Dec 23, 2026; migration `…_app_admin.sql`): full access for the people who
+  build and test the app (Ben and Pat), kept apart from the school's Directors. It holds every Director permission
+  (a new permission goes to both roles; `tests/db.test.ts` compares), passes `app.is_director()`, counts for "at least one
+  director", and only a director or App Admin resets an App Admin's authenticator. Whoever holds it is an Admin account
+  (`app.app_admin_is_admin`), so the staff screens open; their children stay linked. Given only from the database
+  (`admin_set_access` and `allowed_email_save` refuse it; a school's file in `supabase/schools/<id>/` gives it); a
+  director can take it away on the person's page.
 - **Demo accounts (`--demo` only) must never get admin powers.** Admin roles
   (`admin_roles`; director is built in) and permissions are only for real accounts.
   There may be several directors but never zero (trigger `app.keep_a_director`);

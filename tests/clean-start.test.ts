@@ -48,9 +48,8 @@ test("step 7's whitelist comes from ROADMAP.md's Beta testers: everyone's kind, 
   assert.deepEqual([by('Rachel').role, by('Rachel').tier], ['admin', 'director']);
   assert.deepEqual([by('Brenton').role, by('Brenton').tier], ['staff', 'it']);
   assert.deepEqual([by('Kelly').role, by('Kelly').tier], ['admin', null]);
-  assert.deepEqual([by('Pat').role, by('Pat').support], ['parent', true]);
-  // Ben is the director the wipe keeps (step 6), so his account isn't made from the list; his entry says what he
-  // becomes once Rachel is Director: a parent with support mode, like Pat.
-  assert.deepEqual([by('Ben').role, by('Ben').tier, by('Ben').support], ['parent', null, true]);
+  assert.deepEqual([by('Pat').role, by('Pat').tier], ['admin', 'app_admin']);
+  // Ben and Pat build and test the app.
+  assert.deepEqual([by('Ben').role, by('Ben').tier], ['admin', 'app_admin']);
   assert.equal(people.filter((p) => p.tier === 'director').length, 1);
 });

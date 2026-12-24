@@ -213,6 +213,7 @@ export function PersonPage({ id, access }: { id: string; access: Access }) {
   const self = p.id === me()?.id;
   const kind = p.schoolRole;
   const director = p.adminTier === 'director';
+  const appAdmin = p.adminTier === 'app_admin';
   const adminAccount = !!p.adminTier || kind === 'admin';
   const kindChoices = KINDS.filter((r) => {
     if (r === 'admin' || adminAccount) return manages;
@@ -280,7 +281,7 @@ export function PersonPage({ id, access }: { id: string; access: Access }) {
     </Section>
   );
 
-  const account = kindChoices.length > 0 && !director && !self && (
+  const account = kindChoices.length > 0 && !director && !appAdmin && !self && (
     <Section title="Account" sub="What kind of account this is. It decides which apps and tools they see.">
       {kindChoices.map((r) => (
         <Choice key={r} label={ROLE_LABELS[r] ?? r} hint={KIND_HINT[r]} on={kind === r} disabled={busy} onPress={() => kind !== r && setKind(r)} />
@@ -303,6 +304,10 @@ export function PersonPage({ id, access }: { id: string; access: Access }) {
         {textLink(self ? 'Step down as director…' : 'Remove director…', () => confirm(self ? 'Step down?' : 'Remove director?',
           `${self ? 'You' : fullName(p)} will become an Administrator. There must always be at least one director.`,
           () => act(adminSetDirector(p.id, false))), C.danger)}
+      </>) : appAdmin ? (<>
+        <P>App Admin has every permission. It’s for the people who build and test the app, and is given from the database.</P>
+        {textLink('Remove App Admin…', () => confirm('Remove App Admin?', `${self ? 'You lose' : `${fullName(p)} loses`} every admin permission. It can only be given back from the database.`,
+          () => act(adminSetAccess(p.id, null, []))), C.danger)}
       </>) : !holdsAdmin ? (
         <P muted>Students, Family accounts and substitutes can’t hold admin powers.</P>
       ) : (<>
@@ -389,7 +394,7 @@ export function PersonPage({ id, access }: { id: string; access: Access }) {
   );
 
   const powers = canDo.length > 0 && (
-    <Section title="What they can do" sub={director ? 'Every permission.' : 'From their admin role and single permissions.'}>
+    <Section title="What they can do" sub={director || appAdmin ? 'Every permission.' : 'From their admin role and single permissions.'}>
       <View style={[s.row, { flexWrap: 'wrap', gap: 6 }]}>
         {(director ? catalog.map((c) => c.key) : canDo).map((k) => (
           <Text key={k} style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, overflow: 'hidden', backgroundColor: C.bg, color: C.ink, fontSize: 13 }}>

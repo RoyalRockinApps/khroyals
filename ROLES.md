@@ -39,33 +39,35 @@ Each is a set of the permissions below. Directors can make new roles or give one
 portal → People & access: a person's page for their role, the Admin roles tab for the roles). Admin roles go on
 Teacher, Staff, Admin and Parent accounts, never students, Family accounts or substitutes.
 
-| Permission | What it allows | Director | Administrator | Office | IT | College counselor |
-| --- | --- | :-: | :-: | :-: | :-: | :-: |
-| `admins.manage` | Give and take admin roles; make and change roles | ✓ | | | | |
-| `people.view` | See everyone's details, emails included | ✓ | ✓ | ✓ | | |
-| `people.approve` | The whitelist (each person with their role), and, with it off, approving, declining or changing the role people pick | ✓ | ✓ | ✓ | | |
-| `people.roles` | Change someone's kind of account (parent → teacher) | ✓ | ✓ | | | |
-| `people.family` | Add students, link children to parents, pickup people, student logins | ✓ | ✓ | ✓ | | |
-| `mfa.reset` | Reset a lost authenticator, after checking it's the person in person or by phone (a director's needs another director) | ✓ | ✓ | | ✓ | |
-| `checkin.manage` | Late arrivals and early check-outs, On-Site Attendance, every class's roll | ✓ | ✓ | ✓ | | |
-| `subs.manage` | Schedule substitutes for any class | ✓ | ✓ | ✓ | | |
-| `lunch.manage` | Lunch times, closed days, rules; cancel visits | ✓ | ✓ | ✓ | | |
-| `calendar.school` | The school calendar and dress-up days | ✓ | ✓ | ✓ | | |
-| `push.send` | Announcements, splash pages, Royal News, daily verse, A/B tests | ✓ | ✓ | ✓ | | |
-| `alerts.send` | Send critical alerts and give the all clear | ✓ | ✓ | ✓ | | |
-| `questions.manage` | Route Ask the School questions | ✓ | ✓ | ✓ | | |
-| `audit.view` | Activity log and App usage | ✓ | ✓ | ✓ | | |
-| `alerts.map` | The Alert map and Wi-Fi access points | ✓ | ✓ | | ✓ | |
-| `feedback.triage` | Every bug report and request, with status and replies | ✓ | ✓ | | ✓ | |
-| `groups.manage` | Run any Connect group; moderate grade chats; handle reported messages | ✓ | ✓ | | | |
-| `forms.send` | Forms to whole grades or the school | ✓ | ✓ | | | |
-| `gallery.manage` | Photo categories; remove any album | ✓ | ✓ | | | |
-| `sports.manage` | Add activities and their coaches | ✓ | ✓ | | | |
-| `messages.review` | Read Ask the Teacher conversations | ✓ | ✓ | | | |
-| `college.manage` | College & Career tools and every high schooler's plan | ✓ | | | | ✓ |
-| `safety.reports` | Read Tell Someone reports | ✓ | | | | |
+| Permission | What it allows | App Admin | Director | Administrator | Office | IT | College counselor |
+| --- | --- | :-: | :-: | :-: | :-: | :-: | :-: |
+| `admins.manage` | Give and take admin roles; make and change roles | ✓ | ✓ | | | | |
+| `people.view` | See everyone's details, emails included | ✓ | ✓ | ✓ | ✓ | | |
+| `people.approve` | The whitelist (each person with their role), and, with it off, approving, declining or changing the role people pick | ✓ | ✓ | ✓ | ✓ | | |
+| `people.roles` | Change someone's kind of account (parent → teacher) | ✓ | ✓ | ✓ | | | |
+| `people.family` | Add students, link children to parents, pickup people, student logins | ✓ | ✓ | ✓ | ✓ | | |
+| `mfa.reset` | Reset a lost authenticator, after checking it's the person in person or by phone (a director's needs another director) | ✓ | ✓ | ✓ | | ✓ | |
+| `checkin.manage` | Late arrivals and early check-outs, On-Site Attendance, every class's roll | ✓ | ✓ | ✓ | ✓ | | |
+| `subs.manage` | Schedule substitutes for any class | ✓ | ✓ | ✓ | ✓ | | |
+| `lunch.manage` | Lunch times, closed days, rules; cancel visits | ✓ | ✓ | ✓ | ✓ | | |
+| `calendar.school` | The school calendar and dress-up days | ✓ | ✓ | ✓ | ✓ | | |
+| `push.send` | Announcements, splash pages, Royal News, daily verse, A/B tests | ✓ | ✓ | ✓ | ✓ | | |
+| `alerts.send` | Send critical alerts and give the all clear | ✓ | ✓ | ✓ | ✓ | | |
+| `questions.manage` | Route Ask the School questions | ✓ | ✓ | ✓ | ✓ | | |
+| `audit.view` | Activity log and App usage | ✓ | ✓ | ✓ | ✓ | | |
+| `alerts.map` | The Alert map and Wi-Fi access points | ✓ | ✓ | ✓ | | ✓ | |
+| `feedback.triage` | Every bug report and request, with status and replies | ✓ | ✓ | ✓ | | ✓ | |
+| `groups.manage` | Run any Connect group; moderate grade chats; handle reported messages | ✓ | ✓ | ✓ | | | |
+| `forms.send` | Forms to whole grades or the school | ✓ | ✓ | ✓ | | | |
+| `gallery.manage` | Photo categories; remove any album | ✓ | ✓ | ✓ | | | |
+| `sports.manage` | Add activities and their coaches | ✓ | ✓ | ✓ | | | |
+| `messages.review` | Read Ask the Teacher conversations | ✓ | ✓ | ✓ | | | |
+| `college.manage` | College & Career tools and every high schooler's plan | ✓ | ✓ | | | | ✓ |
+| `safety.reports` | Read Tell Someone reports | ✓ | ✓ | | | | |
 
-There must always be at least one Director (`app.keep_a_director`).
+**App Admin** is for the people who build and test the app (Ben and Pat): every Director permission, and an Admin
+account, so the staff screens open too. It is given only from the database, never in the app; a director can take it
+away. There must always be at least one Director or App Admin (`app.keep_a_director`).
 
 ## Duties (no authenticator code)
 

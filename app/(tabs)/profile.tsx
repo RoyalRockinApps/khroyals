@@ -65,7 +65,7 @@ export default function Profile() {
   const quiet = settings?.quietStart && settings.quietEnd ? `Quiet hours ${timeLabel(settings.quietStart)} – ${timeLabel(settings.quietEnd)}` : null;
   // An admin role (Director, Office…) names the job better than the account type: an admin shows just the role, anyone
   // else with one (a teacher in the Office role) shows both.
-  const adminRole = access?.isDirector ? 'Director' : access?.roleName ?? null;
+  const adminRole = access?.roleName ?? (access?.isDirector ? 'Director' : null);
   const kind = ROLE_LABELS[me.schoolRole] ?? me.schoolRole;
   const role = `${adminRole && me.schoolRole === 'admin' ? adminRole : adminRole ? `${kind} · ${adminRole}` : kind}${me.grade != null ? ` · grade ${me.grade}` : ''}`;
   const leave = () => disablePush().then(disableAutoCheckIn).then(forgetCarPass).then(endSupportMode).then(signOut).then(() => router.replace('/connect'));
