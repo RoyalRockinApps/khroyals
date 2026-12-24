@@ -348,6 +348,11 @@ Ongoing after release; bugs reported in beta and after release go here too.
 
 ## Open decisions
 
+- [ ] Who should see the people directory? Today every approved account sees every name and grade, Family
+  accounts and off-duty substitutes included. Suggested: staff see everyone; others see staff and the
+  children they're connected to. Screens that list people need checking with the change.
+- [ ] Should people change their own name? Today anyone can, students included. Suggested: only the office
+  changes names.
 - [ ] How do Apple's reviewers get in? The app opens only for approved accounts, so App Review (and
   Beta App Review for a new version) needs a working sign-in. They can't read an emailed code; options
   are a reviewer account the team watches and approves on request, or Sign in with Apple (once

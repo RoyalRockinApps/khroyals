@@ -14,6 +14,8 @@ test('every deploy requires a new account to confirm its email', () => {
   assert.match(setup, /mailer_autoconfirm: false/);
   assert.doesNotMatch(setup, /mailer_autoconfirm: (?!false)/);
   assert.match(setup, /if \(deployOnly\) \{[^}]*await setSessionLimits\(\);/);
+  // A new account's code arrives in that email, so the deploy sets it first.
+  assert.match(setup, /if \(deployOnly\) \{[^}]*await setEmailTemplates\(\);[^}]*await setSessionLimits\(\);/);
 });
 
 test('sign-in links only return to addresses the school controls', () => {

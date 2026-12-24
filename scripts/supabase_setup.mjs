@@ -161,7 +161,8 @@ async function setRedirects() {
 /**
  * Short-lived access tokens and one-use refresh tokens. One sign-in per account (…_one_session.sql) refuses a replaced
  * sign-in's database requests at once, but Realtime and Storage only see that once its token runs out: 10 minutes.
- * Not fatal: a plan or API that refuses a field keeps Supabase's defaults (an hour).
+ * Email confirmation must take, or the deploy fails; the token lifetimes aren't fatal: a plan or API that refuses a
+ * field keeps Supabase's defaults (an hour).
  */
 async function setSessionLimits() {
   // Nobody is signed in before proving they get mail at the address: with this off, a password sign-up for any unused
@@ -183,7 +184,7 @@ async function setSessionLimits() {
 }
 
 /** Sign-in emails show the 6-digit code the app asks for (instead of only a magic link). */
-async function configureAuthEmail() {
+async function setEmailTemplates() {
   const [{ name }] = await sql(`select app.brand('connect_name') as name`);
   const r = await fetch(`https://api.supabase.com/v1/projects/${REF}/config/auth`, {
     method: 'PATCH',
@@ -203,6 +204,10 @@ async function configureAuthEmail() {
     // default email has a sign-in link, which the app also handles.
     console.log(`· sign-in email template unchanged (${r.status}): emails contain a sign-in link instead of a code`);
   } else console.log('✓ sign-in emails send a 6-digit code');
+}
+
+async function configureAuthEmail() {
+  await setEmailTemplates();
   const r2 = await fetch(`https://api.supabase.com/v1/projects/${REF}/config/auth`, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
@@ -226,6 +231,8 @@ if (seed) {
 if (deployOnly) {
   await deployPush();
   await setRedirects();
+  // A new account's code comes in the "Confirm signup" email, which confirmation (below) makes the one they get.
+  await setEmailTemplates();
   await setSessionLimits();
 } else if (TOKEN) {
   await configureAuthEmail();
