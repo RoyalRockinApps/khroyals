@@ -59,5 +59,6 @@ test('an alert sent, or answered on another device, while this one was offline s
   const api = readFileSync('src/api/alerts.ts', 'utf8');
   assert.match(api, /'subscribeAlerts', \[\{ event: '\*', table: 'critical_alerts' \}, \{ event: '\*', table: 'critical_alert_responses' \}\], onChange,\s*\{ onConnect: true \}/);
   // The full-screen alert hides once there's an answer, from whichever device.
-  assert.match(readFileSync('src/alerts/AlertTakeover.tsx', 'utf8'), /!answers\.some\(\(x\) => x\.alertId === a\.id\)/);
+  assert.match(readFileSync('src/alerts/AlertTakeover.tsx', 'utf8'), /unansweredAlerts\(known\)/);
+  assert.match(readFileSync('src/alerts/watch.ts', 'utf8'), /!st\.answers\.some\(\(x\) => x\.alertId === a\.id\)/);
 });

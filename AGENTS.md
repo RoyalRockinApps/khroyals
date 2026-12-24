@@ -283,6 +283,12 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   connected. `subscribeAlerts` refreshes on every reconnect, so an alert or an answer from another device missed offline
   shows at once. One answer per person and alert (`critical_alert_respond` upserts): answering on another device
   changes it, and the full-screen alert closes on every device once there's an answer.
+  **Screens read alerts only through `src/alerts/liveAlerts.ts`** (`useAlerts`, `refreshAlerts`; one shared watcher, its rules in
+  `src/alerts/watch.ts`; `tests/alert-watch.test.ts` checks nothing else calls `listAlerts`). It keeps every active alert however
+  many newer ones have ended, reads alerts and your answers side by side so one failing never hides the other, drops replies
+  older than what's shown and anything of another account, and tries again by itself (5 to 30 seconds). **"Couldn't check" is
+  never "no alerts"**: show `unverified(…)` ("Unable to verify", with the time last confirmed), and let anything that waits for
+  no alert (splash pages, the location question, the first app tour) go by `alertsClear(…)`.
   On Android they ring on the `emergency` channel (`src/alerts/loudness.ts`: alarm volume, so
   silent mode doesn't mute it; Do Not Disturb access lets it through DND); `send-push/delivery.ts`
   names the same channel. Channel sound settings can't change once made: change the id instead.

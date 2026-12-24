@@ -1,72 +1,56 @@
 /**
  * The full-screen critical alert. While an alert is active and a teacher or staff
  * member hasn't answered it, it covers the app (whatever screen they're on) until they
- * tap I'm safe or I need help, or open the details. Everyone else never sees it.
+ * tap I'm safe or I need help, or open the details. Everyone else never sees it. With
+ * several at once, each one asks in turn. If the school can't be reached it stays up,
+ * saying when it was last confirmed (watch.ts).
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import {
-  getUser, isSchoolStaff, isSubstitute, listAlerts, live, me, myAlertAnswers, onAuthChange, session, subscribeAlerts,
-  type AlertAnswer, type CriticalAlert,
-} from '../api/connect';
+import { getUser, type CriticalAlert } from '../api/connect';
 import { clock } from '../carline/time';
 import { AnswerButtons } from './AlertParts';
 import { alertKind } from './kinds';
-import { alertChanges } from './changes';
+import { followAlerts, useAlerts } from './liveAlerts';
 import { pingCleared, pingStarted } from './ping';
+import { unansweredAlerts, unverified } from './watch';
 
 export function AlertTakeover() {
   const insets = useSafeAreaInsets();
-  const [alerts, setAlerts] = useState<CriticalAlert[]>([]);
-  const [answers, setAnswers] = useState<AlertAnswer[]>([]);
+  const known = useAlerts();
   const [later, setLater] = useState<Set<string>>(new Set());  // "Read the details" puts one away for now
   const scroll = useRef<ScrollView>(null);
-  const known = useRef<Map<string, boolean> | null>(null);  // alert id → had ended; null until the first look
-  const [allClear, setAllClear] = useState<CriticalAlert | null>(null);
+  const [cleared, setCleared] = useState<CriticalAlert[]>([]);  // all clears not read yet
   // Typing where they are: bring "Send for help" up above the keyboard.
   useEffect(() => {
     const sub = Keyboard.addListener('keyboardDidShow', () => scroll.current?.scrollToEnd({ animated: true }));
     return () => sub.remove();
   }, []);
 
-  const refresh = useCallback(async () => {
-    // Substitutes see alerts only while on duty: the database shows them none otherwise.
-    if (!isSchoolStaff(me()) && !isSubstitute(me())) { setAlerts([]); return; }
-    try {
-      const [a, r] = await Promise.all([listAlerts(5), myAlertAnswers()]);
-      setAlerts(a.filter((x) => !x.endedAt)); setAnswers(r);
-      // Ping for what's new since the last look (not for what was already going on when the app opened).
-      if (known.current) {
-        const { started, cleared } = alertChanges(known.current, a);
-        started.forEach((x) => { pingStarted(x); });
-        cleared.forEach((x) => { pingCleared(x); setAllClear(x); });
-      }
-      known.current = new Map(a.map((x) => [x.id, !!x.endedAt]));
-    } catch { /* offline: keep what's showing */ }
-  }, []);
-  useEffect(() => {
-    if (!live) return;
-    const signedIn = () => session().then(refresh).catch(() => {});
-    signedIn();
-    const offAuth = onAuthChange(signedIn);
-    const offLive = subscribeAlerts(refresh);
-    const offApp = AppState.addEventListener('change', (st) => { if (st === 'active') refresh(); });
-    return () => { offAuth(); offLive(); offApp.remove(); };
-  }, [refresh]);
+  // Ping for what's new since the last look (not for what was already going on when the app opened).
+  useEffect(() => followAlerts((news) => {
+    news.started.forEach((x) => { pingStarted(x); });
+    news.cleared.forEach((x) => { pingCleared(x); });
+    if (news.cleared.length) setCleared((was) => [...was, ...news.cleared]);
+  }), []);
+  // Someone else signed in on this device: nothing of the last person's stays up.
+  useEffect(() => { setLater(new Set()); setCleared([]); }, [known.account]);
 
-  const alert = alerts.find((a) => !later.has(a.id) && !answers.some((x) => x.alertId === a.id)) ?? null;
+  const alert = unansweredAlerts(known).find((a) => !later.has(a.id)) ?? null;
+  const allClear = cleared[0] ?? null;
+  const closeAllClear = () => setCleared((was) => was.slice(1));
   if (!alert && allClear) {
     return (
-      <Modal visible animationType="fade" onRequestClose={() => setAllClear(null)} statusBarTranslucent>
+      <Modal visible animationType="fade" onRequestClose={closeAllClear} statusBarTranslucent>
         <View style={{ flex: 1, backgroundColor: '#1B7F3B', paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16, padding: 20, justifyContent: 'center', gap: 16 }}>
           <MaterialCommunityIcons name="check-circle" size={56} color="#fff" />
           <Text style={{ color: '#fff', fontSize: 32, fontWeight: '900' }} accessibilityRole="header">All clear</Text>
           <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700' }}>{allClear.title}</Text>
           <Text style={{ color: '#fff', fontSize: 19, lineHeight: 27 }}>{allClear.endNote || 'The alert is over.'}</Text>
-          <Pressable onPress={() => setAllClear(null)} accessibilityRole="button"
+          <Pressable onPress={closeAllClear} accessibilityRole="button"
             style={{ backgroundColor: '#fff', borderRadius: 12, padding: 16, alignItems: 'center', marginTop: 8 }}>
             <Text style={{ color: '#1B7F3B', fontWeight: '800', fontSize: 17 }}>OK</Text>
           </Pressable>
@@ -77,6 +61,7 @@ export function AlertTakeover() {
   if (!alert) return null;
   const kind = alertKind(alert.kind);
   const sender = alert.createdBy ? getUser(alert.createdBy) : null;
+  const offline = unverified(known);
 
   return (
     <Modal visible animationType="fade" onRequestClose={() => setLater(new Set([...later, alert.id]))} statusBarTranslucent>
@@ -96,9 +81,10 @@ export function AlertTakeover() {
           <Text style={{ color: 'rgba(255,255,255,0.85)' }}>
             Sent {clock(alert.createdAt)}{sender ? ` by ${sender.firstName} ${sender.lastName}`.trimEnd() : ''} to every teacher and staff member.
           </Text>
+          {!!offline && <Text style={{ color: '#fff', fontWeight: '700' }} accessibilityLiveRegion="polite">{offline}</Text>}
           <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.35)' }} />
           <Text style={{ color: '#fff', fontSize: 17, fontWeight: '700' }}>Let the office know you're OK:</Text>
-          <AnswerButtons alert={alert} dark onDone={refresh} />
+          <AnswerButtons alert={alert} dark />
           <Pressable onPress={() => { setLater(new Set([...later, alert.id])); router.push('/alerts'); }} accessibilityRole="button"
             style={{ alignSelf: 'center', padding: 12 }}>
             <Text style={{ color: '#fff', fontWeight: '700', textDecorationLine: 'underline' }}>Read the details</Text>

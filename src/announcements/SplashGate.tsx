@@ -2,26 +2,30 @@
  * Shows the splash page someone should see (`my_splash`) when they open the app, and again each time they come back
  * to it, until they close it (✕, Continue or its button, remembered on every device). Only for approved accounts
  * (`open`), one at a time, never on the car line's big screen, and never while a critical alert is up (the alert's
- * takeover is mounted after this one, and a splash page waits until the alert is over).
+ * takeover is mounted after this one, and a splash page waits until the alert is over), nor for staff while the app
+ * can't check with the school whether there's one (it shows once it can).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Modal } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { isSchoolStaff, listAlerts, markSplash, me, mySplash, subscribeAlerts, type Announcement } from '../api/connect';
+import { alertsNow, refreshAlerts, useAlerts } from '../alerts/liveAlerts';
+import { activeAlerts, alertsClear } from '../alerts/watch';
+import { markSplash, mySplash, type Announcement } from '../api/connect';
 import { SplashView } from './Splash';
 
 export function SplashGate({ open, skip }: { open: boolean; skip?: boolean }) {
   const [splash, setSplash] = useState<Announcement | null>(null);
-  const alerting = useRef(false);
+  const known = useAlerts();
+  const alerting = activeAlerts(known).length > 0, clear = alertsClear(known);
+  const heldBack = useRef(false);  // only because alerts couldn't be checked
   const showing = useRef<string | null>(null);
 
   const check = useCallback(async () => {
     if (!open || skip || showing.current) return;
-    const staff = isSchoolStaff(me());
-    if (staff) alerting.current = (await listAlerts(5).catch(() => [])).some((x) => !x.endedAt);
-    if (alerting.current) return;
+    await refreshAlerts();
+    if (!alertsClear(alertsNow())) { heldBack.current = activeAlerts(alertsNow()).length === 0; return; }
     const s = await mySplash().catch(() => null);
-    if (!s || showing.current) return;
+    if (!s || showing.current || activeAlerts(alertsNow()).length > 0) return;
     showing.current = s.id;
     setSplash(s);
     markSplash(s.id, 'seen').catch(() => {});
@@ -34,14 +38,11 @@ export function SplashGate({ open, skip }: { open: boolean; skip?: boolean }) {
   }, [check]);
   // A critical alert puts a splash page away (it comes back next time, as it wasn't closed).
   useEffect(() => {
-    if (!open || !isSchoolStaff(me())) return;
-    return subscribeAlerts(() => {
-      listAlerts(5).then((list) => {
-        alerting.current = list.some((x) => !x.endedAt);
-        if (alerting.current) { showing.current = null; setSplash(null); }
-      }).catch(() => {});
-    });
-  }, [open]);
+    if (alerting) { heldBack.current = false; showing.current = null; setSplash(null); }
+  }, [alerting]);
+  useEffect(() => {
+    if (clear && heldBack.current) { heldBack.current = false; check(); }
+  }, [clear, check]);
 
   const done = (action: 'closed' | 'tapped') => {
     const s = splash;

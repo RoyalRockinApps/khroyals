@@ -6,12 +6,15 @@
  * It starts by itself once per person on this phone, the first time an approved person is on one of the tabs (never
  * in demo builds, never over the car line's big screen), and again whenever they pick Take the tour in My profile.
  * It's a plain view, not a Modal, mounted before the splash page and the critical alert takeover in app/_layout.tsx,
- * so their Modals always cover it.
+ * so their Modals always cover it. It never starts by itself while a critical alert is active (or can't be ruled out),
+ * and one that starts puts it away, so it's never in front of the alert's details or the answer buttons there.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, BackHandler, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAlerts } from '../alerts/liveAlerts';
+import { activeAlerts, alertsClear } from '../alerts/watch';
 import { live, me, onAuthChange, session } from '../api/connect';
 import type { Frame } from '../homeShield';
 import { SCHOOL } from '../school';
@@ -48,7 +51,10 @@ function useFirstTour(canStart: boolean, path: string) {
 }
 
 export function TourOverlay({ canStart, path }: { canStart: boolean; path: string }) {
-  useFirstTour(canStart, path);
+  const alerts = useAlerts();
+  const alerting = activeAlerts(alerts).length > 0;
+  useFirstTour(canStart && alertsClear(alerts), path);
+  useEffect(() => { if (alerting) stopTour(); }, [alerting]);
   const running = useTourRunning();
   const win = useWindowDimensions();
   const insets = useSafeAreaInsets();

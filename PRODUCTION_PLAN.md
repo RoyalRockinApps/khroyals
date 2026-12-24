@@ -2,7 +2,7 @@
 
 ## Release priorities
 
-**Hold the family rollout.** Start with the [current release priorities and all 48 items](ROADMAP.md#release-priorities) for both schools.
+**Hold the family rollout.** Start with the [current release priorities and open items](ROADMAP.md#release-priorities) for both schools.
 
 **Latest local checks** · 90 new cases · 68 passed · **22 failed in strict mode across 12 findings**.
 [Run the tests](agent-tests/README.md) · [Results for items 37–48](#additional-local-tests) · [Earlier 161-case run](#local-agent-test-results)
@@ -12,7 +12,6 @@
 | Priority | Finding | Potential impact |
 |---|---|---|
 | 🔴 **Critical** | [Move onboarding records into private storage](#onboarding-records) | Personal information belongs in a restricted school record. |
-| 🔴 **Critical** | [Newer alerts can hide an active emergency](#active-alerts) | Staff could miss an ongoing emergency. |
 | 🔴 **Critical** | [The car line can show an outdated pickup status after reconnecting](#pickup-status) | Staff could act on an old dismissal list. |
 | 🔴 **Critical** | [A shared phone can keep the previous account’s cached data](#shared-phones) | One family could see another family’s information. |
 | 🟠 **High** | [A failed profile refresh can lift the approval screen](#offline-approval) | A pending account can see the app shell while offline. |
@@ -34,7 +33,7 @@ Keep using the school's existing dismissal and emergency procedures until the cr
 
 ## Production readiness review
 
-All items remain open. Claim an item by replacing the dash in Owner. Record the build,
+Finished items leave these tables: 9 (keep active alerts visible, with the audit's A3 and A5) was built Dec 23, 2026, and its R9 baseline is now a permanent check. The rest are open. Claim an item by replacing the dash in Owner. Record the build,
 school, reviewer, date and result privately. Close an item after its tests and release checks pass.
 Use only synthetic accounts and data in this repository.
 
@@ -55,7 +54,6 @@ Use only synthetic accounts and data in this repository.
 |---|---|---|---|---|
 | **7. Show linked children**<a name="linked-children"></a> | — | Not started | [Family](src/api/carline.ts) and [pickup](src/api/pickup.ts) returned empty or incomplete lists while directory entries were loading. | Resolve authorized profiles before showing a final list. Show loading and retry states. Test cold start, siblings on different pages and a new transfer in R7a–c and on a device. |
 | **8. Refresh the dismissal line**<a name="pickup-status"></a> | — | Not started | A simulated reconnect triggered a refresh for alerts but none for the [car line](src/api/carline.ts). | Refresh on reconnect and resume. Flag stale results and verify current status before confirming. R8 and two devices must agree after a correction without a new arrival. |
-| **9. Keep active alerts visible**<a name="active-alerts"></a> | — | Not started | Five newer closed alerts hid an unanswered emergency in [AlertTakeover](src/alerts/AlertTakeover.tsx). Four closed alerts did not. | Read active alerts independently of history. Recheck R9, overlapping emergencies, reconnect and late all-clear on the takeover, Home and announcement screens. |
 | **10. Track emergency delivery**<a name="push-receipts"></a> | — | Not started | The [push worker](supabase/functions/send-push/index.ts) recorded provider acceptance without passing the receipt ID to the database. | Persist ticket IDs, check final receipts, and surface failures separately from staff replies. Extend R10 through receipt processing and rehearse a fallback for missing replies. |
 | **11. Recover interrupted mail**<a name="email-recovery"></a> | — | Not started | Both databases left interrupted and temporarily failed messages unclaimed after aging them by two days. The [email worker](supabase/functions/send-email/index.ts) reported success after a failed completion write. | Recover abandoned claims, handle transient failures, check completion and prevent duplicates. Recheck R11a–c and verify a reversed pickup suppresses its reminder. |
 

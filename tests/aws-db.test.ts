@@ -283,6 +283,16 @@ test("table reads answer like PostgREST, embedded tables included, with RLS deci
   assert.deepEqual(byIn.body.map((g: any) => g.id), (await directly('u-admin', `select id from groups where id in ('${some.join("','")}') order by id`)).map((g) => g.id));
   const byOr = await api('GET', '/rest/v1/groups', { as: 'u-admin', query: `select=id&or=(id.eq.${some[0]},id.eq.${some[1]})` });
   assert.equal(byOr.status, 200);
+  // The app's read of critical alerts (listAlerts): active ones first however old, then the ones that ended last.
+  const drills = await rows(`insert into critical_alerts (kind, title, created_at, ended_at)
+    select 'weather', 'Drill ' || i, now() - interval '1 day' + i * interval '1 hour', case when i > 1 then now() - i * interval '1 minute' end
+    from generate_series(1, 7) i returning id, title`);
+  const alerts = await api('GET', '/rest/v1/critical_alerts', { as: 'u-admin', query: 'select=*&order=ended_at.desc.nullsfirst&limit=3' });
+  assert.deepEqual(alerts.body.map((a: any) => a.title), ['Drill 1', 'Drill 2', 'Drill 3'], 'six newer ones that ended never hide the active one');
+  const still = await api('GET', '/rest/v1/critical_alerts', { as: 'u-admin', query: 'select=*&ended_at=is.null' });
+  assert.deepEqual(still.body.map((a: any) => a.title), ['Drill 1']);
+  await rows(`delete from critical_alerts where id in ('${drills.map((d) => d.id).join("','")}') returning id`);
+
   assert.equal((await api('GET', '/rest/v1/groups', { as: 'u-admin', query: 'select=id&name=cs.{x}' })).status, 400, "filters the app doesn't use are refused");
   assert.equal((await api('GET', '/rest/v1/groups', { as: 'u-admin', query: 'select=nope' })).status, 400, 'an unknown column');
   assert.equal((await api('GET', '/rest/v1/no_table', { as: 'u-admin' })).status, 404);

@@ -9,9 +9,11 @@ import { Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
-import { isSchoolStaff, listAlerts, live, me, myLocationConsent, onAuthChange, session, setLocationConsent } from '../api/connect';
+import { isSchoolStaff, live, me, myLocationConsent, onAuthChange, session, setLocationConsent } from '../api/connect';
 import { C } from '../ui';
 import { SCHOOL } from '../school';
+import { alertsNow, refreshAlerts, useAlerts } from './liveAlerts';
+import { activeAlerts, alertsClear } from './watch';
 
 const NAVY = SCHOOL.theme.dark;
 
@@ -25,13 +27,14 @@ export function LocationConsent() {
   const insets = useSafeAreaInsets();
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
+  const alerting = activeAlerts(useAlerts()).length > 0;
 
   const check = useCallback(async () => {
     const p = me();
     if (!live || !isSchoolStaff(p)) { setAsk(false); return; }
-    // Never on top of an active alert (that screen comes first); asked again next time.
-    const [consent, alerts] = await Promise.all([myLocationConsent().catch(() => true), listAlerts(5).catch(() => [])]);
-    setAsk(consent === null && !alerts.some((a) => !a.endedAt));
+    // Never on top of an active alert (that screen comes first), or when the app can't tell; asked again next time.
+    const [consent] = await Promise.all([myLocationConsent().catch(() => true), refreshAlerts()]);
+    setAsk(consent === null && alertsClear(alertsNow()));
   }, []);
   useEffect(() => {
     if (!live) return;
@@ -40,7 +43,9 @@ export function LocationConsent() {
     return onAuthChange(signedIn);
   }, [check]);
 
-  if (!ask) return null;
+  useEffect(() => { if (alerting) setAsk(false); }, [alerting]);  // an alert started: the question makes way
+
+  if (!ask || alerting) return null;
   const answer = (yes: boolean) => {
     setBusy(true);
     (yes ? allowAlertLocation() : setLocationConsent(false)).catch(() => {}).finally(() => { setBusy(false); setAsk(false); });

@@ -7,11 +7,19 @@ import type { ApRow } from '../alerts/whereabouts';
 import { live, rpc, run, sb } from './client';
 import { current } from './session';
 import { toAlert } from './mappers';
+import type { Tables } from './database.types';
 
-/** The latest alerts, newest first (teachers and staff only; everyone else gets none). */
+/**
+ * Every active alert, however old, then the ones that ended last up to `limit` in all; newest first (teachers, staff and
+ * substitutes on duty; everyone else gets none). One read, so an alert that ends meanwhile is never missing from both.
+ * Screens use src/alerts/liveAlerts.ts, not this.
+ */
 export async function listAlerts(limit = 20): Promise<CriticalAlert[]> {
   if (!live || !current) return [];
-  return (await run(sb().from('critical_alerts').select('*').order('created_at', { ascending: false }).limit(limit))).map(toAlert);
+  let rows = await run(sb().from('critical_alerts').select('*').order('ended_at', { ascending: false, nullsFirst: true }).limit(limit));
+  // Nothing but active ones: there may be more of them.
+  if (rows.length === limit && rows.every((r) => !r.ended_at)) rows = await run(sb().from('critical_alerts').select('*').is('ended_at', null));
+  return rows.map(toAlert).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 }
 
 /**
@@ -24,19 +32,21 @@ export async function alertReach(): Promise<{ people: number; phones: number } |
   return { people: Number(r?.people ?? 0), phones: Number(r?.phones ?? 0) };
 }
 
+const toAnswer = (r: Pick<Tables<'critical_alert_responses'>, 'alert_id' | 'user_id' | 'status' | 'note' | 'updated_at'>): AlertAnswer => ({
+  alertId: r.alert_id, userId: r.user_id, status: enumValue(r.status, ['safe', 'help']), note: r.note, updatedAt: r.updated_at,
+});
+
 export async function myAlertAnswers(): Promise<AlertAnswer[]> {
   if (!live || !current) return [];
-  return (await run(sb().from('critical_alert_responses').select('*').eq('user_id', current.id))).map((r) => ({
-    alertId: r.alert_id, userId: r.user_id, status: enumValue(r.status, ['safe', 'help']), note: r.note, updatedAt: r.updated_at,
-  }));
+  return (await run(sb().from('critical_alert_responses').select('*').eq('user_id', current.id))).map(toAnswer);
 }
 
 export async function sendCriticalAlert(kind: AlertKind, title: string, body: string): Promise<CriticalAlert> {
   return toAlert(await rpc('critical_alert_send', { p_kind: kind, p_title: title, p_body: body }));
 }
 
-export async function answerAlert(alertId: string, status: 'safe' | 'help', note?: string | null) {
-  await rpc('critical_alert_respond', { p_alert: alertId, p_status: status, p_note: note?.trim() || null });
+export async function answerAlert(alertId: string, status: 'safe' | 'help', note?: string | null): Promise<AlertAnswer> {
+  return toAnswer(await rpc('critical_alert_respond', { p_alert: alertId, p_status: status, p_note: note?.trim() || null }));
 }
 
 export async function endAlert(alertId: string, note?: string | null) {

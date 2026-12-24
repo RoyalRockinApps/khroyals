@@ -196,6 +196,8 @@ test('loads, shows up for the parent, their class and the student, loads again, 
   assert.deepEqual([await n('college_opportunities'), await n('college_opportunity_students'), await n('college_opportunity_marks')], [5, 2, 5]);
   assert.ok((await n('class_attendance')) > 50, 'five days of roll');
   assert.equal(await count(`select 1 from board_items i join boards b on b.id = i.board_id join profiles p on p.id = b.teacher_id where p.last_name = 'Taylor'`), 3);
+  // The sample day here is fixed, and the Folder shows the last 60 days from today: bring the notes up to now.
+  await db.exec(`update folder_notes set created_at = created_at + (now() - '${DAY}'::date)`);
   await as(ME);
   const notes = (await one(`select my_folder_notes() as n`)).n;
   assert.deepEqual(notes.map((x: any) => x.title || x.kind).sort(), ['Book Fair next week', 'Pumpkin patch reminders', 'note']);

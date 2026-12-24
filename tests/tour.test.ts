@@ -106,4 +106,7 @@ test('the tour never covers a critical alert or a splash page', () => {
     'mounted before the splash page and the alert takeover, whose Modals cover it');
   assert.doesNotMatch(readFileSync('src/tour/TourOverlay.tsx', 'utf8'), /<Modal\b/, 'a plain view, not a Modal');
   assert.match(readFileSync('src/tour/TourOverlay.tsx', 'utf8'), /if \(!live \|\|/, 'never by itself in demo builds (the web smoke test)');
+  // The alert's details are a plain screen, which the tour would cover, answer buttons and all.
+  assert.match(readFileSync('src/tour/TourOverlay.tsx', 'utf8'), /useFirstTour\(canStart && alertsClear\(alerts\), path\);\s*useEffect\(\(\) => \{ if \(alerting\) stopTour\(\); \}, \[alerting\]\);/,
+    'never by itself during a critical alert, and one that starts puts it away');
 });

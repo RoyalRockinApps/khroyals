@@ -3,7 +3,7 @@
  * for people who agreed), and the senders' live roll call, where tapping someone shows where
  * they answered from.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -12,8 +12,10 @@ import {
 } from '../api/connect';
 import { clock } from '../carline/time';
 import { C, P, PLACEHOLDER, s } from '../ui';
+import { alertAnswered } from './liveAlerts';
 import { locate, type Fix } from './locate';
 import { rollCall, type RollCallTab } from './rollCall';
+import { asOf } from './watch';
 import { accuracyLine, mapsUrl, noLocationReason, placeLine, shortWhere } from './whereabouts';
 
 const GREEN = '#15803D';
@@ -23,9 +25,7 @@ const RED = '#B42318';
  * Two big buttons. `dark`: on the full-screen alert's colored background.
  * Choosing I need help asks where you are first; the senders are told right away.
  */
-export function AnswerButtons({ alert, answer, dark, onDone }: {
-  alert: CriticalAlert; answer?: AlertAnswer; dark?: boolean; onDone?: () => void;
-}) {
+export function AnswerButtons({ alert, answer, dark }: { alert: CriticalAlert; answer?: AlertAnswer; dark?: boolean }) {
   const [helping, setHelping] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -34,9 +34,9 @@ export function AnswerButtons({ alert, answer, dark, onDone }: {
     // Find the phone while the answer goes out, so the answer itself is never held up.
     const where: Promise<Fix | null> = myLocationConsent().then((ok) => (ok ? locate() : null)).catch(() => null);
     answerAlert(alert.id, status, status === 'help' ? note : null)
-      .then(() => {
+      .then((sent) => {
         where.then((fix) => fix && shareAlertLocation(alert.id, fix)).catch(() => {});
-        setHelping(false); setNote(''); onDone?.();
+        setHelping(false); setNote(''); alertAnswered(sent);
       })
       .catch((e) => Alert.alert('Critical alert', e.message))
       .finally(() => setBusy(false));
@@ -96,13 +96,21 @@ export function AnswerButtons({ alert, answer, dark, onDone }: {
  * where they are, whichever tab is open.
  */
 export function RollCall({ alertId, tick }: { alertId: string; tick: number }) {
-  const [rows, setRows] = useState<AlertStatusRow[] | null>(null);
+  const [seen, setSeen] = useState<{ rows: AlertStatusRow[]; at: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const reads = useRef({ started: 0, shown: 0 });
   const [picked, setPicked] = useState<RollCallTab | null>(null);
   const [person, setPerson] = useState<string | null>(null);
-  useEffect(() => { alertStatus(alertId).then((r) => { setRows(r); setError(null); }).catch((e) => setError(errorText(e))); }, [alertId, tick]);
-  if (error) return <P muted>{error}</P>;
-  if (!rows) return <P muted>Loading who’s answered…</P>;
+  // The last answers stay up when a read fails, and one that comes back late never replaces a newer one.
+  useEffect(() => {
+    const read = ++reads.current.started, at = Date.now();
+    alertStatus(alertId).then((r) => {
+      if (read <= reads.current.shown) return;
+      reads.current.shown = read; setSeen({ rows: r, at }); setError(null);
+    }).catch((e) => { if (read > reads.current.shown) setError(errorText(e)); });
+  }, [alertId, tick]);
+  if (!seen) return <P muted>{error ?? 'Loading who’s answered…'}</P>;
+  const rows = seen.rows;
 
   const { groups, first } = rollCall(rows);
   const tab = picked ?? first;
@@ -127,6 +135,7 @@ export function RollCall({ alertId, tick }: { alertId: string; tick: number }) {
 
   return (
     <View style={{ gap: 10 }}>
+      {!!error && <Text style={{ color: RED, fontWeight: '700' }} accessibilityLiveRegion="polite">Couldn't update. Answers as of {asOf(seen.at)}.</Text>}
       <View style={[s.row, { gap: 8 }]} accessibilityRole="tablist">
         {TABS.map((x) => {
           const on = x.key === tab;

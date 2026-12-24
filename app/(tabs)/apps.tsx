@@ -12,11 +12,13 @@ import { Image, Pressable, ScrollView, Text, View, type ImageSourcePropType } fr
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  isFamily, isSchoolStaff, isSubstitute, listAlerts, live, me, myAccess, myChildren, onAuthChange, onPeopleChange, session, subscribeAlerts, type CriticalAlert, type Person,
+  isFamily, isSchoolStaff, isSubstitute, live, me, myAccess, myChildren, onAuthChange, onPeopleChange, session, type Person,
 } from '../../src/api/connect';
 import { TILES } from '@school/tiles';
 import { AdminButton } from '../../src/admin/AdminButton';
 import { alertKind } from '../../src/alerts/kinds';
+import { useAlerts } from '../../src/alerts/liveAlerts';
+import { activeAlerts, asOf } from '../../src/alerts/watch';
 import { mayHave } from '../../src/comms/mfa';
 import { PAGES } from '../../src/handbook/handbook';
 import { inStudentOrder, visibleTiles, type TileRules } from '../../src/appTiles';
@@ -90,18 +92,6 @@ function usePerson(snap: HomeSnapshot | null) {
   return person;
 }
 
-/** Teachers and staff: any critical alert still active. */
-function useActiveAlerts(staff: boolean) {
-  const [active, setActive] = useState<CriticalAlert[]>([]);
-  useEffect(() => {
-    if (!staff) { setActive([]); return; }
-    const load = () => listAlerts(5).then((a) => setActive(a.filter((x) => !x.endedAt))).catch(() => {});
-    load();
-    return subscribeAlerts(load);
-  }, [staff]);
-  return active;
-}
-
 /**
  * Staff with admin powers (a tier or single permissions) get the Admin portal's card in staff view, and those who send
  * the school's notifications the Announcements tile.
@@ -141,7 +131,8 @@ export default function Apps() {
   const person = usePerson(snap);
   const staff = isSchoolStaff(person);
   // Active alerts show in both views: staff on Standard still need to see them.
-  const active = useActiveAlerts(staff);
+  const alerts = useAlerts();
+  const active = staff ? activeAlerts(alerts) : [];
   const { admin, announce } = useHasAdmin(staff, snap);
   const [staffSetting, setStaffSetting] = useStaffViewSetting();
   const staffView = staff && staffSetting;
@@ -183,6 +174,18 @@ export default function Apps() {
           <Ionicons name="chevron-forward" size={22} color="#fff" />
         </Pressable>
       ))}
+      {staff && alerts.failed && (
+        <Pressable onPress={() => router.push('/alerts')} accessibilityRole="button" accessibilityLabel="Unable to verify critical alerts. Open"
+          style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14,
+            backgroundColor: '#fff', borderWidth: 1, borderColor: C.danger }, pressed && { opacity: 0.85 }]}>
+          <Ionicons name="cloud-offline" size={22} color={C.danger} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: C.danger, fontWeight: '800' }}>Unable to verify critical alerts</Text>
+            <Text style={{ color: C.muted, fontSize: 13 }}>{alerts.checkedAt ? `Last checked ${asOf(alerts.checkedAt)}.` : "The app can't check with the school."}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={C.muted} />
+        </Pressable>
+      )}
       {staffView && admin && <TourSpot id="admin"><AdminButton /></TourSpot>}
       {!isSubstitute(person) && <MainFolder person={person} staffView={staffView} />}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>

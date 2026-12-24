@@ -4,16 +4,18 @@
  * the all clear. Earlier alerts are listed below. The Alert map (alerts.map) is here too,
  * and admins verify with their authenticator app on this screen.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Alert, Platform, ScrollView, Text, View } from 'react-native';
 import { Stack, router, useFocusEffect } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import {
-  endAlert, getUser, isSchoolStaff, listAlerts, live, myAccess, myAlertAnswers, session, subscribeAlerts,
+  endAlert, getUser, isSchoolStaff, live, myAccess, session,
   type Access, type AlertAnswer, type CriticalAlert, type Person,
 } from '../../src/api/connect';
 import { AnswerButtons, RollCall } from '../../src/alerts/AlertParts';
 import { alertKind } from '../../src/alerts/kinds';
+import { refreshAlerts, useAlerts } from '../../src/alerts/liveAlerts';
+import { activeAlerts, unverified } from '../../src/alerts/watch';
 import { clock } from '../../src/carline/time';
 import { mayHave, needsCodeFor } from '../../src/comms/mfa';
 import { VerifyCard } from '../../src/comms/MfaGate';
@@ -25,8 +27,8 @@ const sentBy = (a: CriticalAlert) => {
   return p ? ` by ${p.firstName} ${p.lastName}`.trimEnd() : '';
 };
 
-function ActiveAlert({ alert, answer, canSend, tick, onChange }: {
-  alert: CriticalAlert; answer?: AlertAnswer; canSend: boolean; tick: number; onChange: () => void;
+function ActiveAlert({ alert, answer, answerUnknown, canSend, tick }: {
+  alert: CriticalAlert; answer?: AlertAnswer; answerUnknown: boolean; canSend: boolean; tick: number;
 }) {
   const kind = alertKind(alert.kind);
   const [note, setNote] = useState('');
@@ -34,7 +36,7 @@ function ActiveAlert({ alert, answer, canSend, tick, onChange }: {
   const allClear = () => {
     const go = () => {
       setBusy(true);
-      endAlert(alert.id, note).then(() => { setNote(''); onChange(); }).catch((e) => Alert.alert('Critical alert', e.message)).finally(() => setBusy(false));
+      endAlert(alert.id, note).then(() => { setNote(''); refreshAlerts(); }).catch((e) => Alert.alert('Critical alert', e.message)).finally(() => setBusy(false));
     };
     if (Platform.OS === 'web') { if (globalThis.confirm?.('Give the all clear? Every teacher and staff member is told.')) go(); return; }
     Alert.alert('Give the all clear?', 'Every teacher and staff member is told the alert is over.', [
@@ -54,7 +56,8 @@ function ActiveAlert({ alert, answer, canSend, tick, onChange }: {
       </View>
       {!!alert.body && <Text style={{ fontSize: 16, lineHeight: 23, color: C.ink }}>{alert.body}</Text>}
       <P muted>Sent {when(alert.createdAt)}{sentBy(alert)}</P>
-      <AnswerButtons alert={alert} answer={answer} onDone={onChange} />
+      {answerUnknown && !answer && <P muted>The app couldn't check whether you've answered. If you're not sure, answer again.</P>}
+      <AnswerButtons alert={alert} answer={answer} />
       {canSend && (
         <View style={{ gap: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: C.line }}>
           <H>Who's answered</H>
@@ -70,26 +73,18 @@ function ActiveAlert({ alert, answer, canSend, tick, onChange }: {
 export default function Alerts() {
   const [me, setMe] = useState<Person | null | undefined>(undefined);
   const [access, setAccess] = useState<Access | null>(null);
-  const [alerts, setAlerts] = useState<CriticalAlert[]>([]);
-  const [answers, setAnswers] = useState<AlertAnswer[]>([]);
-  const [tick, setTick] = useState(0);
+  const known = useAlerts();
+  const [checking, setChecking] = useState(false);
 
-  const refresh = useCallback(async () => {
-    try {
-      const [a, r] = await Promise.all([listAlerts(20), myAlertAnswers()]);
-      setAlerts(a); setAnswers(r); setTick((t) => t + 1);
-    } catch { /* offline: keep what's showing */ }
-  }, []);
   const load = useCallback(async () => {
     const p = await session().catch(() => null);
     setMe(p);
     if (!isSchoolStaff(p)) return;
+    refreshAlerts();
     setAccess(await myAccess().catch(() => null));
-    await refresh();
-  }, [refresh]);
+  }, []);
   const verified = useCallback(() => { load(); }, [load]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
-  useEffect(() => subscribeAlerts(refresh), [refresh]);
 
   const header = <Stack.Screen options={{ title: 'Critical alerts' }} />;
   const box = (body: React.ReactNode) => <View style={[s.screen, s.pad]}>{header}{body}</View>;
@@ -99,8 +94,10 @@ export default function Alerts() {
 
   const canSend = !!access?.permissions.includes('alerts.send');
   const needsCode = needsCodeFor(access, 'alerts.send');
-  const active = alerts.filter((a) => !a.endedAt);
-  const earlier = alerts.filter((a) => a.endedAt);
+  const active = activeAlerts(known);
+  const earlier = known.alerts.filter((a) => a.endedAt);
+  const problem = unverified(known);
+  const again = () => { setChecking(true); refreshAlerts().finally(() => setChecking(false)); };
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
@@ -108,14 +105,25 @@ export default function Alerts() {
       {canSend && <Button label="Send a critical alert" onPress={() => router.push('/alerts/new')} />}
       {needsCode && <VerifyCard why="Admins who send critical alerts verify first." onVerified={verified} />}
 
-      {active.length === 0 && (
+      {!!problem && (
+        <Card style={{ gap: 10, borderWidth: 2, borderColor: C.danger }}>
+          <View style={[s.row, { gap: 10 }]}>
+            <Ionicons name="cloud-offline" size={24} color={C.danger} />
+            <Text style={{ flex: 1, fontSize: 18, fontWeight: '800', color: C.danger }} accessibilityRole="header">Unable to verify</Text>
+          </View>
+          <Text style={{ color: C.ink, fontSize: 15, lineHeight: 21 }} accessibilityLiveRegion="polite">{problem}</Text>
+          <Button label={checking ? 'Checking…' : 'Try again'} disabled={checking} onPress={again} />
+        </Card>
+      )}
+      {!problem && known.checkedAt === null && <Card><P muted>Checking for active alerts…</P></Card>}
+      {!problem && known.checkedAt !== null && active.length === 0 && (
         <Card style={{ gap: 6 }}>
           <H>No active alerts</H>
           <P muted>When the administration sends one, your phone alerts you right away and it fills the screen until you answer I'm safe or I need help.</P>
         </Card>
       )}
       {active.map((a) => (
-        <ActiveAlert key={a.id} alert={a} answer={answers.find((x) => x.alertId === a.id)} canSend={canSend} tick={tick} onChange={refresh} />
+        <ActiveAlert key={a.id} alert={a} answer={known.answers.find((x) => x.alertId === a.id)} answerUnknown={known.answersFailed} canSend={canSend} tick={known.looks} />
       ))}
 
       {earlier.length > 0 && (
