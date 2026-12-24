@@ -28,7 +28,8 @@ export const supabaseKey = key ?? null;
 
 export const supabase = url && key
   ? createClient<Database>(url, key, {
-      auth: { storage: AsyncStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+      // PKCE: a sign-in link or a Google sign-in comes back with a code only the device that asked can redeem.
+      auth: { storage: AsyncStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: 'pkce' },
       // Each request carries this device's proof of its sign-in (oneSession.ts).
       global: { fetch: withDeviceProof(retryingFetch((input, init) => fetch(input, init))) },
       // A background browser tab slows its timers, and a late heartbeat drops the live connection (a critical alert

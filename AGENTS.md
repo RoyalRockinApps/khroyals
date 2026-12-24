@@ -33,7 +33,7 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
 - `supabase/migrations/` — schema, row-level security and the RPC functions the
   app calls. **The database is the source of truth for permissions**;
   `app.can()` mirrors `src/comms/permissions.ts`. Change both together.
-- `app/+native-intent.tsx` — handles email sign-in deep links (`khroyals://auth#…`).
+- `app/+native-intent.tsx` — handles email sign-in deep links (`khroyals://auth?code=…`).
 
 ## Rules and traps
 
@@ -54,6 +54,12 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   Firebase client config (`schools/<id>/google-services.json`, for Android pushes) is in
   the repo too, since every APK carries it; its service-account key goes only into
   Expo (DEVELOPING §7; `tests/schools.test.ts` checks).
+- **Never weaken proof of email** (`tests/sign-in-safety.test.ts`, `tests/db.test.ts`). Confirm email stays on
+  (`setSessionLimits` sets it on every deploy): with it off, a password sign-up for any unused address answers with a
+  session, and the whitelist would hand it that person's role. Real accounts never keep a password and a sign-in made
+  with one is refused (`app.no_passwords`, `app.check_request`; only made-up `.test` accounts). Sign-in uses PKCE and
+  the app never accepts tokens from a link. Redirect addresses are only ones the school controls: no wildcard over a
+  shared host (`*.expo.app`, `exp://`).
 - **Sign-in is passwordless**: email → 6-digit code (`sendEmailCode` /
   `verifyEmailCode`), or Continue with Apple / Google (`signInWithApple`, `signInWithGoogle`;
   `src/comms/SsoButtons.tsx` shows only the providers switched on in Supabase, `ssoProviders`).

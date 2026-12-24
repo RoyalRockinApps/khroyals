@@ -1,7 +1,7 @@
 /**
  * Landing page for email sign-in links. On phones the link is handled in
  * app/+native-intent.tsx before this screen shows; on the web portal the
- * tokens are in this page's URL. Either way, end up on Connect.
+ * code is in this page's URL. Either way, end up on Connect.
  */
 import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';

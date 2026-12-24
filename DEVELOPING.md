@@ -198,6 +198,15 @@ that can only show and check in that parent's children.
   (developer.apple.com/contact/carplay). The server calls (`car_carline_status`,
   `car_carline_check_in`) are ready for it; the iPhone app has no CarPlay code yet.
 
+### Sign-in safety
+
+Every deploy turns **Confirm email** on (Supabase → Authentication → Providers → Email) and fails if it can't: never
+turn it off, or anyone can register an unused address with a password and be signed in without reading its mail. A new
+account's code arrives in the "Confirm signup" email, so check one new sign-up after changing templates or SMTP.
+Sign-in links may return only to the addresses in `REDIRECTS` (`scripts/supabase_setup.mjs`), which every deploy writes
+back over the dashboard's list. For local web testing against a project with no real accounts, run the setup with
+`DEV_REDIRECT_URL=http://localhost:8081`.
+
 ### One sign-in per account
 
 Logging in signs the account out on every other phone and computer, and each sign-in works only from its device

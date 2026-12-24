@@ -42,20 +42,32 @@ export function authRedirectUrl() {
 }
 
 /**
- * Finish signing in from an emailed link (tokens in the URL fragment or query),
- * for emails that carry a button rather than a code. Returns whether it did.
+ * Finish signing in from an emailed link or a Google sign-in (a one-time code in the URL), for emails that carry a
+ * button rather than a code. Returns whether it did. The code only works on the device that asked for it, and a link
+ * can't hand the app a ready-made sign-in: otherwise anyone could send one that signs a person into another account.
  */
 export async function completeSignInFromUrl(url: string | null): Promise<boolean> {
-  if (!live || !url || !/access_token|refresh_token|[?&]code=|error_description/.test(url)) return false;
+  if (!live || !url || !/[?&]code=|error_description/.test(url)) return false;
   const params = new URLSearchParams((url.split('#')[1] ?? '') + '&' + (url.split('?')[1]?.split('#')[0] ?? ''));
   const err = params.get('error_description');
   if (err) throw new Error(err.replace(/\+/g, ' '));
-  const access = params.get('access_token'), refresh = params.get('refresh_token'), code = params.get('code');
-  if (access && refresh) await sb().auth.setSession({ access_token: access, refresh_token: refresh }).then((r) => { if (r.error) throw r.error; });
-  else if (code) await sb().auth.exchangeCodeForSession(code).then((r) => { if (r.error) throw r.error; });
-  else return false;
+  const code = params.get('code');
+  if (!code) return false;
+  await exchange(code);
   await session();
   return true;
+}
+
+/** On Android a Google sign-in's link reaches both the sign-in screen and app/+native-intent.tsx: redeem it once. */
+const exchanges = new Map<string, Promise<void>>();
+function exchange(code: string) {
+  let done = exchanges.get(code);
+  if (!done) {
+    done = sb().auth.exchangeCodeForSession(code).then(({ error }) => { if (error) throw error; });
+    exchanges.set(code, done);
+    done.catch(() => exchanges.delete(code));
+  }
+  return done;
 }
 
 /**

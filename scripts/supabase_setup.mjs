@@ -139,9 +139,11 @@ async function deployPush() {
 }
 
 // Where sign-in links may send people back to: the app (deep link) and the web portal.
-// Never list an address the school doesn't own: a sign-in link sent there hands over the session.
-const REDIRECTS = [`${app.scheme}://**`, 'exp://**', 'http://localhost:8081/**', 'https://*.expo.app/**',
-  `https://royalrockinapps.github.io${app.experiments.baseUrl}/**`, ...(process.env.WEB_PORTAL_URL ? [`${process.env.WEB_PORTAL_URL}/**`] : [])].join(',');
+// Never list an address the school doesn't own: a sign-in link sent there hands over the session. That rules out
+// wildcards over a shared host (anyone can publish to *.expo.app, and any project opens exp:// in Expo Go). For local
+// web testing, add DEV_REDIRECT_URL (say http://localhost:8081) on a project with no real accounts.
+const REDIRECTS = [`${app.scheme}://**`, `https://royalrockinapps.github.io${app.experiments.baseUrl}/**`,
+  ...[process.env.WEB_PORTAL_URL, process.env.DEV_REDIRECT_URL].filter(Boolean).map((u) => `${u}/**`)].join(',');
 
 /** Only the allowed sign-in redirect addresses (run on every deploy, so a new web address takes effect). */
 async function setRedirects() {
@@ -160,6 +162,15 @@ async function setRedirects() {
  * Not fatal: a plan or API that refuses a field keeps Supabase's defaults (an hour).
  */
 async function setSessionLimits() {
+  // Nobody is signed in before proving they get mail at the address: with this off, a password sign-up for any unused
+  // address answers with a session (…_passwordless_only.sql). Every deploy sets it, and fails if it can't.
+  const c = await fetch(`https://api.supabase.com/v1/projects/${REF}/config/auth`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mailer_autoconfirm: false }),
+  });
+  if (!c.ok) throw new Error(`Turning on email confirmation failed (${c.status}): ${await c.text()}`);
+  console.log('✓ a new account must confirm its email address');
   const r = await fetch(`https://api.supabase.com/v1/projects/${REF}/config/auth`, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
@@ -197,10 +208,6 @@ async function configureAuthEmail() {
       site_url: `${app.scheme}://auth`,
       mailer_otp_length: 6,
       mailer_otp_exp: 600,   // codes last 10 minutes
-      // Sign-up without a confirmation email: Supabase's built-in email allows only
-      // 2 emails/hour, and new accounts still need admin approval. Set to false once
-      // the project uses its own email service (custom SMTP) to require confirmation.
-      mailer_autoconfirm: process.env.REQUIRE_EMAIL_CONFIRMATION !== '1',
       uri_allow_list: REDIRECTS,
     }),
   });

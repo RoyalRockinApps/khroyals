@@ -7918,6 +7918,37 @@ test('clean start wipe: everything people made goes but one director; the school
   assert.ok(Number((await one(`select count(*) n from profiles`)).n) > 1);
 });
 
+test('passwordless: a real address never keeps a password, and a sign-in made with one is refused', async () => {
+  await asSuper();
+  await db.exec('begin');
+  try {
+    const add = async (email: string) => (await one(`insert into auth.users (email, encrypted_password, raw_user_meta_data)
+      values ('${email}', 'hash', '{"first_name":"Pass","last_name":"Word"}') returning id`)).id as string;
+    const real = await add('someone@example.org'), demo = await add('someone@demo.khroyals.test');
+    const kept = async (who: string) => (await one(`select encrypted_password as p from auth.users where id = '${who}'`)).p;
+    assert.equal(await kept(real), '');
+    assert.equal(await kept(demo), 'hash', 'made-up .test accounts keep theirs');
+    await db.exec(`update auth.users set encrypted_password = 'again' where id = '${real}'`);
+    assert.equal(await kept(real), '', 'nor can one be set later');
+
+    const request = async (email: string, method: string) => {
+      await asSuper();
+      await db.query(`select set_config('request.jwt.claim.sub', $1, false), set_config('request.jwt.claims', $2, false)`,
+        [real, JSON.stringify({ sub: real, role: 'authenticated', email, amr: [{ method, timestamp: 1 }] })]);
+      await db.exec('set role authenticated');
+      return db.query('select app.check_request()');
+    };
+    await request('someone@example.org', 'otp');
+    await request('someone@demo.khroyals.test', 'password');
+    await db.exec('savepoint refused');
+    await assert.rejects(request('someone@example.org', 'password'), (e: any) => e.code === 'PT401' && /password_sign_in/.test(e.message));
+    await db.exec('rollback to savepoint refused');
+  } finally {
+    await db.exec('rollback');
+    await asSuper();
+  }
+});
+
 test('notifications: everything the app sends reaches a bell and a phone, and opens what it\'s about', async () => {
   await asSuper();
   const log = await rows<{ title: string; data: any; audience: string; recipients: number; pushes: number; reachable: number; sent_from: string }>(
