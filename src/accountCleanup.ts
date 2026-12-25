@@ -23,6 +23,7 @@ import { clearUnread } from './comms/unread';
 import { clearHomeSnapshot } from './homeSnapshot';
 import { forgetRecentActivities } from './sports/recent';
 import { stopTour } from './tour/tour';
+import { dropWebMessages } from './webMessage';
 
 /** Whose things this phone holds: an account's id, '' once theirs are gone, null when it was never noted. */
 const OWNER = 'khroyals.account';
@@ -30,7 +31,7 @@ const OWNER = 'khroyals.account';
 const attempt = async (f: () => unknown) => { try { await f(); } catch { /* the rest still goes */ } };
 
 /** What the app holds in memory. */
-const inMemory = [clearUnread, clearMessages, forgetChatFileLinks, forgetGalleryLinks, forgetBlocks, forgetSupportMode, stopTour];
+const inMemory = [clearUnread, clearMessages, forgetChatFileLinks, forgetGalleryLinks, forgetBlocks, forgetSupportMode, stopTour, dropWebMessages];
 
 /** What's kept on the phone or set up on it. Each starts at once, so an answer still on its way is already too late. */
 const onPhone = (uid: string) => Promise.all([

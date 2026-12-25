@@ -1,6 +1,5 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { regression } = require('./support/check.cjs');
 const { parseWhitelist } = require('../src/admin/whitelistText.ts');
 const schedule = require('../src/schedule/scheduleFile.ts');
 const devotion = require('../src/devotion/verseFile.ts');
@@ -49,9 +48,8 @@ test('Fees reject zero, negatives, excess precision, exponent notation and amoun
     assert.equal(parseDollars(raw), null, raw);
   }
 });
-for (const [suffix, raw, observed] of [['a', '12,50', 125000], ['b', '1 2.50', 1250], ['c', '1$5', 1500]]) {
-  regression('R15' + suffix, 'Reject ambiguous dollar input ' + JSON.stringify(raw),
-    null, observed, () => parseDollars(raw));
+for (const [suffix, raw] of [['a', '12,50'], ['b', '1 2.50'], ['c', '1$5']]) {
+  test('[R15' + suffix + '] Reject ambiguous dollar input ' + JSON.stringify(raw), () => assert.equal(parseDollars(raw), null));
 }
 
 test('Quoted spreadsheet cells preserve embedded commas, escaped quotes and newlines', () => {

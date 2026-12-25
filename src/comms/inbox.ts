@@ -54,6 +54,7 @@ export function notificationHref(data: Record<string, unknown> | null | undefine
   if (data.hallPassId) return '/attendance/hall-pass';
   if (data.subDays) return '/sub';
   if (data.ticketOrderId) return '/tickets';
+  if (data.ticketSalesEvent) return `/tickets/manage?event=${data.ticketSalesEvent}`;
   if (data.subSchedule) return '/subs';
   if (data.children) return '/children';
   if (data.listingId) return `/market/${data.listingId}`;

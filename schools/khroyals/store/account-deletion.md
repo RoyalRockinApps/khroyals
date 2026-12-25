@@ -16,7 +16,9 @@ KH Royals account". The school office deletes it within 30 days and writes back 
 ## What's deleted
 
 - Your account, your sign-in and your profile photo
-- Your posts, comments and messages in groups, so nothing is left behind under your name
+- Your posts, comments and messages in groups, and the photos and files in them, so nothing is left behind under your
+  name
+- Your Marketplace listings and their photos
 - Your notification settings and your devices' notification tokens
 - A student's own study notes and flash cards
 

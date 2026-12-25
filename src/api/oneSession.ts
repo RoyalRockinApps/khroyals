@@ -196,6 +196,22 @@ export async function unlinkComputer(): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+/**
+ * How far signing out reaches. On the phone, everywhere: a linked computer goes with it. On a computer, only there, so the
+ * phone beside it stays signed in and keeps its alerts: Supabase signs out every device unless it's told not to. A linked
+ * computer ends its link first, so the phone stops listing it; one still being asked how to sign in changes nothing.
+ */
+export async function leaveScope(): Promise<'global' | 'local'> {
+  if (Platform.OS !== 'web') return 'global';
+  if (!client || choice) return 'local';
+  const here = await deviceStatus().then((s) => s.here, () => null);
+  if (here === 'linked') {
+    const sid = await currentSession();
+    await unlinkComputer().then(() => { ended = sid; }, () => {});   // ended by its person: nothing to explain on the sign-in card
+  }
+  return here === 'holder' ? 'global' : 'local';   // a computer that holds the account by itself: the phone was signed out before
+}
+
 /** Called once with the Supabase client: forgets this device's secret whenever it signs out. */
 export function attachClient(c: SupabaseClient<any>) {
   client = c;

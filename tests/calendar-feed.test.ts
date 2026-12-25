@@ -25,7 +25,7 @@ test('the calendar file: timed, all-day and cancelled events, escaped and folded
 });
 
 test('text escaping and line folding', () => {
-  assert.equal(escapeText('a,b;c\\d\ne'), 'a\\,b\;c\\\\d\\ne');
+  assert.equal(escapeText('a,b;c\\d\ne'), 'a\\,b\\;c\\\\d\\ne');
   const long = `DESCRIPTION:${'é'.repeat(60)}`;
   const folded = fold(long);
   assert.ok(folded.split('\r\n ').every((l) => new TextEncoder().encode(l).length <= 75));
@@ -53,4 +53,24 @@ test('school times become exact moments, standard and daylight time alike', asyn
   const { chicagoIso } = await import('../src/calendar/addTo');
   assert.equal(chicagoIso('2026-11-03', '16:30'), '2026-11-03T22:30:00.000Z');
   assert.equal(chicagoIso('2026-10-15', '16:30'), '2026-10-15T21:30:00.000Z');
+});
+
+test('[C1] the days the clocks change keep the time that was typed, at every hour', async () => {
+  const { chicagoIso } = await import('../src/calendar/addTo');
+  // Spring forward: March 8, 2026, 2 AM. Fall back: November 1, 2026, 2 AM.
+  assert.equal(chicagoIso('2026-03-08', '07:30'), '2026-03-08T12:30:00.000Z');
+  assert.equal(chicagoIso('2026-11-01', '06:30'), '2026-11-01T12:30:00.000Z');
+  assert.equal(chicagoIso('2026-03-08', '02:30'), '2026-03-08T08:30:00.000Z', 'a time the clocks skip: 3:30 AM');
+  assert.equal(chicagoIso('2026-11-01', '01:30'), '2026-11-01T06:30:00.000Z', 'a time that comes twice: the first');
+  const clock = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  for (const day of ['2026-03-07', '2026-03-08', '2026-03-09', '2026-10-31', '2026-11-01', '2026-11-02', '2027-03-14', '2027-11-07', '2026-12-31']) {
+    for (let h = 0; h < 24; h++) {
+      const time = `${String(h).padStart(2, '0')}:15`;
+      if (h === 2 && (day === '2026-03-08' || day === '2027-03-14')) continue;   // never on the clock
+      assert.equal(clock.format(new Date(chicagoIso(day, time))), `${day}, ${time}`);
+      // What Google, Outlook and Yahoo are handed is that same moment.
+      const [link] = /dates=(\d{8}T\d{6}Z)/.exec(decodeURIComponent(googleEventUrl({ title: 'x', startsAt: chicagoIso(day, time) })))!.slice(1);
+      assert.equal(link, chicagoIso(day, time).replace(/[-:]|\.000/g, ''));
+    }
+  }
 });

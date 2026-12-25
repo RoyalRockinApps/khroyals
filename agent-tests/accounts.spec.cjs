@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { phone } = require('./support/account.cjs');
-const { deferred } = require('./support/fixture.cjs');
+const { deferred, fixture } = require('./support/fixture.cjs');
 const { AsyncCache } = require('../src/api/cache.ts');
 const { retryingFetch, askForCode } = require('../src/api/retryFetch.ts');
 const { needsCodeFor, mayHave } = require('../src/comms/mfa.ts');
@@ -166,4 +166,40 @@ test('An emailed code acknowledged after a dropped response is treated as alread
   }, [1], async () => {});
   assert.equal(result, null);
   assert.equal(calls, 2);
+});
+
+// Signing out on a computer next to the phone (the real src/api/oneSession.ts; `status` is the server's answer).
+function leaving(OS, status) {
+  const asked = [];
+  const mod = fixture('src/api/oneSession.ts', {
+    'react-native': { Platform: { OS } }, './deviceProof': require('../src/api/deviceProof.ts'),
+    './deviceKey': { clearKey: async () => {}, loadKey: async () => null, makeKey: async () => 'aa', storeKey: async (sessionId) => ({ sessionId, offset: 0, sign: async () => '' }) },
+  });
+  const token = 'h.' + Buffer.from(JSON.stringify({ sub: 'u', session_id: 'computer' })).toString('base64url') + '.s';
+  mod.attachClient({
+    auth: { onAuthStateChange() {}, getSession: async () => ({ data: { session: { access_token: token } } }) },
+    rpc: async name => { asked.push(name); return name === 'session_status' && !status ? { error: { message: 'Network request failed' } } : { data: name === 'session_status' ? status : null }; },
+  });
+  return { mod, asked };
+}
+for (const [what, OS, status, scope, asked] of [
+  ['a phone ends the account everywhere, its linked computer too', 'ios', { here: 'holder' }, 'global', []],
+  ['a linked computer ends its link and leaves the phone signed in', 'web', { here: 'linked' }, 'local', ['session_status', 'session_unlink']],
+  ['a computer that holds the account ends everything', 'web', { here: 'holder' }, 'global', ['session_status']],
+  ['a computer another device replaced leaves that one alone', 'web', { here: 'other' }, 'local', ['session_status']],
+  ['a computer that cannot ask leaves the phone alone', 'web', null, 'local', ['session_status']],
+]) {
+  test('[R12] Signing out: ' + what, async () => {
+    const page = leaving(OS, status);
+    assert.equal(await page.mod.leaveScope(), scope);
+    assert.deepEqual(page.asked, asked);
+  });
+}
+test('[R12] Signing out before choosing how to use the computer changes nothing on the phone', async () => {
+  const { mod, asked } = leaving('web', { here: 'other', holder: { platform: 'ios' } });
+  await mod.claimSession();
+  assert.ok(mod.deviceChoice(), 'asked first');
+  asked.length = 0;
+  assert.equal(await mod.leaveScope(), 'local');
+  assert.deepEqual(asked, [], 'never ends a link another computer has');
 });

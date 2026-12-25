@@ -24864,6 +24864,738 @@ create policy "profile photos: upload to your own folder" on storage.objects for
 
 insert into app.applied_migrations (name) values ('20261224000132_upload_limits.sql') on conflict do nothing;
 
+-- ===== 20261224000133_push_receipts.sql =====
+-- What became of a push after Expo took it (ROADMAP item 10). Expo's first answer (a ticket) only means it will try; whether
+-- Apple or Google took the push comes later, in a receipt the app never asked for. So a push that Apple refused counted as
+-- sent, a phone that had dropped the app kept its place, and a revoked push key would have gone unnoticed until an emergency.
+-- Now every ticket is kept and its receipt read (send-push): within a minute or so for critical alerts, after 15 minutes for the rest.
+
+/** One push to one phone. Private: only the delivery worker writes it, and only an alert's senders see what came of it. */
+create table app.push_receipts (
+  id              uuid primary key default gen_random_uuid(),
+  ticket_id       text unique,                    -- Expo's receipt id; none when Expo refused the push outright
+  notification_id uuid not null references public.notifications (id) on delete cascade,
+  user_id         uuid references public.profiles (id) on delete cascade,
+  platform        text,
+  token           text,                           -- the phone, forgotten once its answer is in
+  alert           boolean not null default false, -- a critical alert's (its all clear and calls for help too)
+  sent_at         timestamptz not null default now(),
+  check_at        timestamptz,                    -- when to ask next; null once settled
+  -- passed: Apple or Google took it for the phone (not that it rang, or that anyone saw it). unknown: no answer within a day.
+  status          text not null default 'waiting' check (status in ('waiting', 'passed', 'failed', 'unknown')),
+  error           text
+);
+create index on app.push_receipts (check_at) where status = 'waiting';
+create index on app.push_receipts (notification_id, user_id);
+create index on app.push_receipts (platform, sent_at);
+create index on app.push_receipts (sent_at);
+revoke all on app.push_receipts from public, anon, authenticated;
+grant all on app.push_receipts to service_role;
+
+create index on public.notifications ((data ->> 'alertId')) where data ? 'alertId';
+
+/** Tells whoever looks after the app (IT, administrators, directors) that part of it stopped working: once a day per kind. */
+create function app.tell_system_trouble(p_kind text, p_title text, p_body text) returns void
+language plpgsql security definer set search_path = public as $$
+declare u uuid;
+begin
+  if exists (select 1 from notifications where data ->> 'systemTrouble' = p_kind and created_at > now() - interval '1 day') then return; end if;
+  for u in select * from app.permission_holders('feedback.triage') loop
+    perform app.notify_user(u, p_title, p_body, jsonb_build_object('systemTrouble', p_kind));
+  end loop;
+end $$;
+
+/** The phones whose pushes Apple or Google is refusing because the school's push key is wrong or revoked ('ios', 'android').
+ *  One phone with an old build isn't that: others on the same platform get theirs around the same time. */
+create function app.push_broken() returns text[]
+language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(b.platform order by b.platform), '{}') from (
+    select platform, max(sent_at) as at from app.push_receipts
+     where platform is not null and status = 'failed' and error in ('InvalidCredentials', 'MismatchSenderId') and sent_at > now() - interval '7 days'
+     group by platform) b
+  where not exists (select 1 from app.push_receipts r where r.platform = b.platform and r.status = 'passed' and r.sent_at > b.at - interval '1 hour')
+$$;
+
+-- A critical alert goes first: it used to wait its turn behind whatever else was queued.
+create or replace function public.push_claim() returns setof public.notifications
+language plpgsql security definer set search_path = public as $$
+declare n notifications%rowtype;
+begin
+  update notifications set status = 'failed', error = 'Push expired before delivery.', push_claim_id = null
+    where (status = 'queued' or (status = 'sending' and coalesce(push_claim_until, '-infinity') < now()))
+      and (created_at < now() - interval '15 minutes' or push_attempts >= 5);
+  select * into n from notifications
+    where created_at >= now() - interval '15 minutes' and push_attempts < 5
+      and ((status = 'queued' and push_retry_after <= now())
+        or (status = 'sending' and coalesce(push_claim_until, '-infinity') < now()))
+    order by data ? 'alertId' desc, created_at limit 1 for update skip locked;
+  if not found then return; end if;
+  update notifications set status = 'sending', push_claim_id = gen_random_uuid(),
+    push_claim_until = now() + interval '2 minutes', push_attempts = push_attempts + 1, error = null,
+    push_remaining = coalesce(push_remaining, array(select distinct token from app.push_targets(n.id)))
+    where id = n.id returning * into n;
+  return next n;
+end $$;
+
+/** A batch went to Expo. p_results: what it said about each phone, [{token, ticket, error}], kept with the checkpoint so a
+ *  worker that stops halfway loses neither. (A worker from before this passes none.) */
+drop function public.push_progress(uuid, uuid, text[], int, text);
+create function public.push_progress(p_id uuid, p_claim uuid, p_processed text[], p_sent int, p_error text default null, p_results jsonb default '[]')
+returns boolean language plpgsql security definer set search_path = public as $$
+declare is_alert boolean;
+begin
+  update notifications set
+    push_remaining = array(select x from unnest(push_remaining) x where not (x = any(p_processed))),
+    sent_count = sent_count + greatest(0, least(p_sent, cardinality(p_processed))),
+    push_delivery_error = coalesce(p_error, push_delivery_error), push_claim_until = now() + interval '2 minutes'
+    where id = p_id and status = 'sending' and push_claim_id = p_claim and push_claim_until > now()
+    returning data ? 'alertId' into is_alert;
+  if not found then return false; end if;
+  insert into app.push_receipts (ticket_id, notification_id, user_id, platform, token, alert, check_at, status, error)
+  select r.ticket, p_id, t.user_id, t.platform, case when r.ticket is not null then r.token end, is_alert,
+         case when r.ticket is not null then now() + case when is_alert then interval '15 seconds' else interval '15 minutes' end end,
+         case when r.ticket is not null then 'waiting' when r.error is not null then 'failed' else 'unknown' end,
+         case when r.ticket is null then r.error end
+    from jsonb_to_recordset(coalesce(p_results, '[]')) as r(token text, ticket text, error text)
+    left join push_tokens t on t.token = r.token
+   where r.token = any (p_processed)
+  on conflict (ticket_id) do nothing;
+  if exists (select 1 from jsonb_to_recordset(coalesce(p_results, '[]')) as r(error text) where r.error in ('InvalidCredentials', 'MismatchSenderId')) then
+    perform app.tell_push_broken();
+  end if;
+  return true;
+end $$;
+
+/** Pushes to a whole platform are being refused: tell the people who can fix it. */
+create function app.tell_push_broken() returns void
+language plpgsql security definer set search_path = public as $$
+declare p text;
+begin
+  foreach p in array app.push_broken() loop
+    perform app.tell_system_trouble('push-' || p,
+      '⚠️ Notifications aren''t reaching ' || case p when 'ios' then 'iPhones' when 'android' then 'Android phones' else p end,
+      case p when 'ios' then 'Apple' when 'android' then 'Google' else 'The phone service' end || ' is refusing the school''s push key, so those phones get '
+        || 'nothing while the app is closed, critical alerts included. The key needs replacing in the school''s Expo project.');
+  end loop;
+end $$;
+
+/** The receipts due to be asked for, and when to ask again if there's no answer yet: critical alerts every 30 seconds at first. */
+create function public.push_receipts_claim(p_limit int default 1000) returns setof text
+language plpgsql security definer set search_path = public as $$
+begin
+  -- Expo forgets a receipt after a day.
+  update app.push_receipts set status = 'unknown', check_at = null, token = null where status = 'waiting' and sent_at < now() - interval '23 hours';
+  delete from app.push_receipts where sent_at < now() - interval '30 days';
+  return query
+    with due as (
+      select r.id from app.push_receipts r where r.status = 'waiting' and r.check_at <= now()
+       order by r.alert desc, r.check_at limit greatest(1, least(coalesce(p_limit, 1000), 1000)) for update skip locked)
+    update app.push_receipts r
+       set check_at = now() + case when r.alert and r.sent_at > now() - interval '10 minutes' then interval '30 seconds' else interval '15 minutes' end
+      from due where r.id = due.id returning r.ticket_id;
+end $$;
+
+/**
+ * What Apple or Google did with them: [{ticket, error}], no error when they took it. Each is settled once.
+ * - DeviceNotRegistered: the app is gone from that phone, so it stops counting (unless it registered again since).
+ * - A wrong or revoked push key: the people who can fix it are told.
+ * - Anything passing (too many at once, a service having trouble): a critical alert that's still on goes to that phone again,
+ *   within the same 15 minutes and 5 tries as any push.
+ */
+create function public.push_receipts_save(p_results jsonb) returns int
+language plpgsql security definer set search_path = public as $$
+declare r record; n int := 0; broken boolean := false;
+begin
+  for r in
+    select q.id, q.notification_id, q.user_id, q.token, q.alert, q.sent_at, x.error
+      from jsonb_to_recordset(coalesce(p_results, '[]')) as x(ticket text, error text)
+      join app.push_receipts q on q.ticket_id = x.ticket and q.status = 'waiting' for update of q
+  loop
+    n := n + 1;
+    update app.push_receipts set status = case when r.error is null then 'passed' else 'failed' end, error = r.error, check_at = null, token = null
+     where id = r.id;
+    continue when r.error is null;
+    update notifications set sent_count = greatest(sent_count - 1, 0) where id = r.notification_id;
+    if r.error = 'DeviceNotRegistered' then
+      delete from push_tokens where token = r.token and updated_at <= r.sent_at;
+    elsif r.error in ('InvalidCredentials', 'MismatchSenderId') then
+      broken := true;
+    elsif r.error <> 'MessageTooBig' and r.alert then
+      update notifications m set
+        push_remaining = array(select distinct x from unnest(coalesce(m.push_remaining, '{}') || r.token) x),
+        status = case when m.status = 'sending' then 'sending' else 'queued' end, push_retry_after = now() + interval '15 seconds'
+       where m.id = r.notification_id and m.created_at > now() - interval '15 minutes' and m.push_attempts < 5
+         and exists (select 1 from push_tokens t where t.token = r.token and t.user_id = r.user_id)
+         and not (m.data ? 'critical' and exists (select 1 from critical_alerts a where a.id::text = m.data ->> 'alertId' and a.ended_at is not null));
+    end if;
+  end loop;
+  if broken then perform app.tell_push_broken(); end if;
+  return n;
+end $$;
+
+-- The every-minute wake-up looks for receipts due too.
+create or replace function app.retry_push() returns void
+language plpgsql security definer set search_path = public as $$
+declare url text := app.setting('functions_url');
+begin
+  if url is null or not (exists (select 1 from notifications
+      where (status = 'queued' and push_retry_after <= now())
+         or (status = 'sending' and coalesce(push_claim_until, '-infinity') < now()))
+    or exists (select 1 from app.push_receipts where status = 'waiting' and check_at <= now())) then return; end if;
+  perform net.http_post(url := url || '/send-push', body := '{}'::jsonb, headers := '{"Content-Type": "application/json"}'::jsonb);
+exception when others then raise warning 'push retry failed: %', sqlerrm;
+end $$;
+
+/**
+ * How far a critical alert's push got for each person (whoever sent it isn't here: their own phone gets none):
+ *   passed   Apple or Google took it for their phone    waiting  on its way, or no word yet
+ *   unknown  nobody ever said                           failed   it didn't get through
+ *   none     they had no phone set up for pushes
+ * Their best phone counts. A phone being tried again is waiting.
+ */
+create function app.alert_phones(p_alert uuid) returns table (user_id uuid, phone text)
+language sql stable security definer set search_path = public as $$
+  with a as (select id, title, created_by from critical_alerts where id = p_alert),
+  sent as (   -- the alert itself (and each substitute's copy of it), not its calls for help or its all clear
+    select n.id, n.audience, n.user_id, n.roles, n.status, n.push_remaining from notifications n, a
+     where n.data ? 'alertId' and n.data ->> 'alertId' = p_alert::text and n.data ? 'critical'
+       and n.created_by is not distinct from a.created_by and n.title not like '🆘%'),
+  people as (
+    select p.id, s.id as notice, s.status, s.push_remaining
+      from sent s join profiles p on case when s.audience = 'user' then p.id = s.user_id else p.school_role = any (s.roles) end
+     where p.id is distinct from (select created_by from a))
+  select p.id, case
+      when exists (select 1 from app.push_receipts r where r.notification_id = p.notice and r.user_id = p.id and r.status = 'passed') then 'passed'
+      when p.status in ('queued', 'sending') and exists (select 1 from push_tokens t where t.user_id = p.id
+             and (p.push_remaining is null or t.token = any (p.push_remaining))) then 'waiting'
+      when exists (select 1 from app.push_receipts r where r.notification_id = p.notice and r.user_id = p.id and r.status = 'waiting') then 'waiting'
+      when exists (select 1 from app.push_receipts r where r.notification_id = p.notice and r.user_id = p.id and r.status = 'unknown') then 'unknown'
+      when exists (select 1 from app.push_receipts r where r.notification_id = p.notice and r.user_id = p.id) then 'failed'
+      when p.status = 'failed' and exists (select 1 from push_tokens t where t.user_id = p.id) then 'failed'
+      else 'none' end
+    from people p
+$$;
+
+-- The senders' roll call says how far the push got, beside who has answered. The two are never the same thing.
+create or replace function public.critical_alert_status(p_alert uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare sent timestamptz := (select created_at from critical_alerts where id = p_alert);
+begin
+  perform app.require_permission('alerts.send');
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'id', p.id, 'name', trim(p.first_name || ' ' || p.last_name), 'role', p.school_role,
+      'offDuty', coalesce(p.school_role = 'substitute', false) and not app.on_duty(p.id),
+      'status', coalesce(r.status, 'none'), 'note', r.note, 'updatedAt', r.updated_at, 'phone', h.phone,
+      'lat', r.lat, 'lng', r.lng, 'accuracy', r.accuracy_m, 'locatedAt', r.located_at,
+      'bssid', r.bssid, 'ssid', r.ssid, 'place', case when r.bssid is not null then app.ap_place(r.bssid) end,
+      'locationError', r.location_error, 'consent', c.allowed)
+      order by case coalesce(r.status, 'none') when 'help' then 0 when 'none' then 1 else 2 end, p.last_name, p.first_name)
+    from profiles p
+    left join critical_alert_responses r on r.alert_id = p_alert and r.user_id = p.id
+    left join location_consents c on c.user_id = p.id
+    left join (select x.user_id, min(x.phone) as phone from app.alert_phones(p_alert) x group by x.user_id) h on h.user_id = p.id
+    where r.user_id is not null
+       or p.id in (select * from app.alert_staff())
+       or (p.school_role = 'substitute' and app.subbing_at(p.id, sent))), '[]'::jsonb);
+end $$;
+
+/** For admins with alerts.send: how many other people an alert goes to now, and how many of them have a phone that can get its
+ *  push: set up, and on a platform (`broken`) that isn't refusing the school's pushes. */
+create or replace function public.alert_reach() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare broken text[] := app.push_broken();
+begin
+  perform app.require_permission('alerts.send');
+  return (
+    select jsonb_build_object('people', count(*),
+      'phones', count(*) filter (where exists (select 1 from push_tokens t where t.user_id = s.id and not coalesce(t.platform = any (broken), false))),
+      'broken', to_jsonb(broken))
+    from app.alert_staff() s(id) where s.id <> auth.uid()
+  );
+end $$;
+
+revoke all on function app.tell_system_trouble(text, text, text), app.push_broken(), app.tell_push_broken(), app.alert_phones(uuid)
+  from public, anon, authenticated;
+revoke all on function public.push_progress(uuid, uuid, text[], int, text, jsonb), public.push_receipts_claim(int), public.push_receipts_save(jsonb)
+  from public, anon, authenticated;
+grant execute on function public.push_progress(uuid, uuid, text[], int, text, jsonb), public.push_receipts_claim(int), public.push_receipts_save(jsonb)
+  to service_role;
+
+insert into app.applied_migrations (name) values ('20261224000133_push_receipts.sql') on conflict do nothing;
+
+-- ===== 20261224000134_email_retries.sql =====
+-- Emails that were interrupted, or refused for a passing reason, go out after all (ROADMAP item 11). One being sent when the
+-- function stopped stayed 'sending' forever, and one the email service was too busy for stayed 'failed': a parent never got
+-- the pickup email, or a person the notice that their authenticator was reset. Now each try is a claim that runs out, and
+-- failures are tried again, always under the same message id (the queue's id, which Resend remembers for a day), so a try
+-- whose answer was lost never sends the email twice.
+
+alter table app.email_queue
+  add column sender      text,             -- fixed at the first try: a repeat has to be the same message
+  add column attempts    int not null default 0,
+  add column first_try   timestamptz,
+  add column claim_id    uuid,
+  add column claim_until timestamptz;
+
+/** How long after its n-th try failed an email goes again. Ten tries, about 16 hours in all: inside the day Resend remembers it. */
+create function app.email_retry_after(p_attempts int) returns interval language sql immutable as $$
+  select (array['1 minute', '2 minutes', '5 minutes', '15 minutes', '30 minutes', '1 hour', '2 hours', '4 hours', '8 hours']::interval[])[p_attempts]
+$$;
+
+/** The ones that can't be sent, told to the people who look after the app (once a day; no names or addresses). */
+create function app.tell_emails_failed(p_error text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform app.tell_system_trouble('email', '⚠️ Some emails couldn''t be sent',
+    'The school''s email service said: ' || coalesce(nullif(left(trim(regexp_replace(p_error, '[^[:space:]"''(<]+@[^[:space:]"'')>]+', '…', 'g')), 160), ''), 'nothing')
+      || '. Pickup confirmations and account notices go this way, so check its settings with whoever looks after it.');
+end $$;
+
+/** A try is over for good: too many of them, or a day since the first (a repeat after that could send it twice). */
+create function app.email_give_up() returns void
+language plpgsql security definer set search_path = public as $$
+declare why text; n int;
+begin
+  with gone as (
+    update app.email_queue set status = 'failed', claim_id = null, claim_until = null, error = coalesce(error, 'Interrupted each time it was sent.')
+     where ((status = 'sending' and coalesce(claim_until, '-infinity') < now()) or (status = 'queued' and attempts > 0))
+       and (attempts >= 10 or first_try < now() - interval '23 hours')
+    returning error)
+  select count(*), max(error) into n, why from gone;
+  if n > 0 then perform app.tell_emails_failed(why); end if;
+end $$;
+
+-- What's been stuck since before this: one interrupted lately goes out in a few minutes. Older ones, and ones already marked
+-- failed, stay as they are: news from days ago would only confuse.
+update app.email_queue set status = 'failed', error = coalesce(error, 'Interrupted while it was being sent.')
+ where status = 'sending' and send_after < now() - interval '2 hours';
+update app.email_queue set claim_until = now() + interval '5 minutes' where status = 'sending';
+
+/** A pickup taken back tells nobody, even one whose email is being tried right now: if that try fails, it isn't tried again. */
+create or replace function app.pickup_reopened() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if old.status = 'picked_up' and new.status <> 'picked_up' then
+    update app.email_queue set status = 'cancelled', claim_id = null, claim_until = null where pickup_id = new.id and status in ('queued', 'sending');
+  end if;
+  return new;
+end $$;
+
+/** Claim the emails that are due (oldest first) for five minutes, so two runs never send one at the same time. Ones whose
+ *  last claim ran out come back. */
+drop function public.email_claim(int);
+create function public.email_claim(p_limit int default 20)
+returns table (id uuid, to_email text, subject text, body text, sender text, claim uuid)
+language plpgsql security definer set search_path = public as $$
+begin
+  perform app.email_give_up();
+  return query
+    update app.email_queue q set status = 'sending', attempts = q.attempts + 1, first_try = coalesce(q.first_try, now()),
+      claim_id = gen_random_uuid(), claim_until = now() + interval '5 minutes',
+      sender = coalesce(q.sender, app.setting('email_from'), app.brand('connect_name') || ' <noreply@keytrainlearning.com>')
+    where q.id in (select x.id from app.email_queue x
+                    where (x.status = 'queued' and x.send_after <= now())
+                       or (x.status = 'sending' and coalesce(x.claim_until, '-infinity') < now())
+                    order by x.send_after limit greatest(1, least(coalesce(p_limit, 20), 100)) for update skip locked)
+    returning q.id, q.to_email, q.subject, q.body, q.sender, q.claim_id;
+end $$;
+
+/**
+ * How a try went. No error: it's sent, whoever's try it was. An error is tried again later, unless it's p_final (the address
+ * itself is refused, say), there have been enough, or it was called off. False when there's nothing to write down: another
+ * run has it by now.
+ */
+drop function public.email_done(uuid, text);
+create function public.email_done(p_id uuid, p_error text default null, p_claim uuid default null, p_final boolean default false) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare m app.email_queue;
+begin
+  if p_error is null then
+    update app.email_queue set status = 'sent', error = null, sent_at = coalesce(sent_at, now()), claim_id = null, claim_until = null
+     where id = p_id;
+    return found;
+  end if;
+  update app.email_queue set claim_id = null, claim_until = null, error = left(p_error, 400),
+      status = case when p_final then 'failed' else 'queued' end,
+      send_after = now() + coalesce(app.email_retry_after(attempts), '0')
+   where id = p_id and status = 'sending' and (p_claim is null or claim_id = p_claim) returning * into m;
+  if not found then return exists (select 1 from app.email_queue where id = p_id and status = 'cancelled'); end if;
+  if p_final then perform app.tell_emails_failed(p_error); else perform app.email_give_up(); end if;
+  return true;
+end $$;
+
+/** Run every minute: wake the send-email function when something is due, or a try was cut short. */
+create or replace function app.kick_email() returns void
+language plpgsql security definer set search_path = public as $$
+declare url text := app.setting('functions_url');
+begin
+  if url is null or not exists (select 1 from app.email_queue where (status = 'queued' and send_after <= now())
+    or (status = 'sending' and coalesce(claim_until, '-infinity') < now())) then return; end if;
+  begin
+    perform net.http_post(url := url || '/send-email', body := '{}'::jsonb, headers := '{"Content-Type": "application/json"}'::jsonb);
+  exception when others then
+    raise warning 'email kick failed: %', sqlerrm;
+  end;
+end $$;
+
+revoke all on function app.email_retry_after(int), app.tell_emails_failed(text), app.email_give_up() from public, anon, authenticated;
+revoke all on function public.email_claim(int), public.email_done(uuid, text, uuid, boolean) from public, anon, authenticated;
+grant execute on function public.email_claim(int), public.email_done(uuid, text, uuid, boolean) to service_role;
+
+insert into app.applied_migrations (name) values ('20261224000134_email_retries.sql') on conflict do nothing;
+
+-- ===== 20261224000135_ticket_settling.sql =====
+-- Tickets: a seat is let go only once Stripe says its payment page is closed, a payment never gets a seat someone else has,
+-- and two people at the door can't let the same ticket in twice (ROADMAP items 18, 32, 33 and 34).
+--
+-- Before: a hold simply ran out (or the buyer cancelled) while its payment page could still be paid, or had been and the
+-- news was late, so a seat could be sold twice. Now an order with a payment page (stripe_session) keeps its seats until the
+-- tickets function has the page's outcome from Stripe: it closes the page when the buyer leaves, takes Stripe's webhook, and
+-- asks again by itself (app.kick_tickets) about any page past its time. Should a payment still come through for seats that
+-- were let go, it takes them if they're free; if not, the order is 'refund': no tickets, and the buyer, the activity's
+-- leaders and the people who manage activities are told to expect or make the refund (in Stripe, as before).
+
+alter table public.ticket_orders drop constraint ticket_orders_status_check;
+alter table public.ticket_orders add constraint ticket_orders_status_check check (status in ('pending', 'paid', 'cancelled', 'refund'));
+alter table public.ticket_orders add column asked_at timestamptz;   -- when Stripe was last asked about a page past its time
+create index on public.ticket_orders (expires_at) where status = 'pending' and stripe_session is not null;
+
+/** Whether an order's seats are its own: paid, being paid for, or with a payment page Stripe hasn't said is closed. */
+create function app.ticket_order_holds(o public.ticket_orders) returns boolean
+language sql stable set search_path = public as $$
+  select o.status = 'paid' or (o.status = 'pending' and (o.expires_at > now() or o.stripe_session is not null))
+$$;
+
+create or replace function app.tickets_taken(t uuid) returns int
+language sql stable security definer set search_path = public as $$
+  select count(*)::int from tickets k join ticket_orders o on o.id = k.order_id where k.type_id = t and app.ticket_order_holds(o)
+$$;
+
+/** One buyer or payment at a time per event, so the last seats are counted once. Everything that gives out seats starts here. */
+create function app.lock_ticket_types(e uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform 1 from ticket_types where event_id = e order by id for update;
+end $$;
+
+-- As in …_input_limits.sql, with the event's kinds locked first, and an earlier order whose payment page may still be open
+-- left alone (the tickets function has settled it by now, or its seats stay held).
+create or replace function public.ticket_order_start(p_event uuid, p_items jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare e sport_events; te ticketed_events; it jsonb; ty ticket_types; q int; total int := 0; n int := 0; o uuid; lines jsonb := '[]'::jsonb;
+  title text; taken int;
+begin
+  if not app.can_buy_tickets() then raise exception 'Tickets are for parents, staff and family.' using errcode = '42501'; end if;
+  select * into e from sport_events where id = p_event;
+  if not found then raise exception 'That event is gone.'; end if;
+  if not app.ticket_sales_open(p_event) then raise exception 'Tickets for this event aren''t on sale.'; end if;
+  select * into te from ticketed_events where event_id = p_event;
+  perform app.lock_ticket_types(p_event);
+  update ticket_orders set status = 'cancelled' where event_id = p_event and buyer_id = auth.uid() and status = 'pending' and stripe_session is null;
+  title := app.ticket_event_title(p_event);
+  insert into ticket_orders (event_id, event_title, event_starts_at, buyer_id) values (p_event, title, e.starts_at, auth.uid()) returning id into o;
+  for it in select * from jsonb_array_elements(coalesce(p_items, '[]'::jsonb)) loop
+    q := coalesce((it->>'quantity')::int, 0);
+    if q = 0 then continue; end if;
+    if q < 0 then raise exception 'Choose how many tickets.'; end if;
+    -- Before making any: a huge number would create that many rows before the total below is checked.
+    if q > coalesce(te.max_per_order, 10) then raise exception 'Up to % tickets at a time.', coalesce(te.max_per_order, 10); end if;
+    select * into ty from ticket_types where id = (it->>'typeId')::uuid and event_id = p_event for update;   -- one buyer at a time per kind
+    if not found then raise exception 'That kind of ticket isn''t sold anymore.'; end if;
+    taken := app.tickets_taken(ty.id);
+    if ty.capacity is not null and taken + q > ty.capacity then
+      raise exception 'Only % % % left.', greatest(ty.capacity - taken, 0), ty.name, case when ty.capacity - taken = 1 then 'ticket' else 'tickets' end;
+    end if;
+    insert into tickets (order_id, type_id, type_name, price_cents) select o, ty.id, ty.name, ty.price_cents from generate_series(1, q);
+    total := total + q * ty.price_cents;
+    n := n + q;
+    lines := lines || jsonb_build_object('name', ty.name, 'priceCents', ty.price_cents, 'quantity', q);
+  end loop;
+  if n = 0 then raise exception 'Choose how many tickets.'; end if;
+  if n > coalesce(te.max_per_order, 10) then raise exception 'Up to % tickets at a time.', coalesce(te.max_per_order, 10); end if;
+  update ticket_orders set total_cents = total where id = o;
+  if total = 0 then perform app.ticket_order_complete(o, null, null); end if;
+  return jsonb_build_object('orderId', o, 'title', title, 'startsAt', e.starts_at, 'totalCents', total, 'lines', lines, 'free', total = 0,
+    'email', (select email from auth.users where id = auth.uid()));
+end $$;
+
+/** The order's payment page, before the buyer gets its link. False when the order was let go meanwhile: no link then. */
+drop function public.ticket_order_checkout(uuid, text, timestamptz);
+create function public.ticket_order_checkout(p_order uuid, p_session text, p_expires_at timestamptz) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  update ticket_orders set stripe_session = p_session, expires_at = greatest(expires_at, p_expires_at)
+   where id = p_order and status = 'pending' and coalesce(stripe_session, p_session) = p_session;
+  return found;
+end $$;
+
+/** The buyer leaves checkout without paying. With a payment page, its seats go once the page is closed (the tickets function). */
+create or replace function public.ticket_order_cancel(p_order uuid) returns void
+language sql security definer set search_path = public as $$
+  update ticket_orders set status = case when stripe_session is null then 'cancelled' else status end, expires_at = least(expires_at, now())
+   where id = p_order and buyer_id = auth.uid() and status = 'pending'
+$$;
+
+/** The buyer starts over: their unpaid orders for the event, let go as above. The ones with a payment page to close first. */
+create function public.ticket_orders_let_go(p_event uuid) returns uuid[]
+language plpgsql security definer set search_path = public as $$
+declare ids uuid[];
+begin
+  perform public.ticket_order_cancel(id) from ticket_orders where event_id = p_event and buyer_id = auth.uid() and status = 'pending';
+  select array_agg(id order by created_at) into ids from ticket_orders
+   where event_id = p_event and buyer_id = auth.uid() and status = 'pending' and stripe_session is not null;
+  return coalesce(ids, '{}');
+end $$;
+
+/** Payment pages to ask Stripe about: one order's, or those past their time that no webhook settled, the longest unasked first. */
+create function public.ticket_orders_unsettled(p_order uuid default null) returns table (order_id uuid, session text)
+language plpgsql security definer set search_path = public as $$
+begin
+  return query update ticket_orders o set asked_at = now()
+   where o.status = 'pending' and o.stripe_session is not null and case when p_order is not null then o.id = p_order
+     else o.id in (select x.id from ticket_orders x where x.status = 'pending' and x.stripe_session is not null and x.expires_at < now() - interval '2 minutes'
+                     and coalesce(x.asked_at, '-infinity') < now() - interval '4 minutes' order by x.asked_at nulls first, x.expires_at limit 20) end
+  returning o.id, o.stripe_session;
+end $$;
+
+/** How the order stands, for its buyer. One with a payment page is pending until Stripe says how it ended. */
+create or replace function public.ticket_order_status(p_order uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('status', case when o.status = 'pending' and not app.ticket_order_holds(o) then 'cancelled' else o.status end,
+    'tickets', (select count(*) from tickets where order_id = o.id), 'title', o.event_title)
+  from ticket_orders o where o.id = p_order and o.buyer_id = auth.uid()
+$$;
+
+/** Paid (or free). Once per order, and only for seats that are still there. */
+create or replace function app.ticket_order_complete(o uuid, p_session text, p_payment text) returns void
+language plpgsql security definer set search_path = public as $$
+declare r ticket_orders; n int; gone boolean := false; what text;
+begin
+  perform app.lock_ticket_types(event_id) from ticket_orders where id = o;
+  select * into r from ticket_orders where id = o for update;
+  if not found or r.status in ('paid', 'refund') then return; end if;
+  -- Let go before the payment came through: someone else may have its seats by now.
+  if not app.ticket_order_holds(r) then
+    select exists (select 1 from ticket_types t join (select type_id, count(*) c from tickets where order_id = o group by 1) mine on mine.type_id = t.id
+                    where t.capacity is not null and app.tickets_taken(t.id) + mine.c > t.capacity) into gone;
+  end if;
+  update ticket_orders set status = case when gone then 'refund' else 'paid' end, paid_at = now(),
+    stripe_session = coalesce(p_session, stripe_session), stripe_payment = coalesce(p_payment, stripe_payment)
+  where id = o;
+  select count(*) into n from tickets where order_id = o;
+  what := n || case when n = 1 then ' ticket' else ' tickets' end;
+  if r.buyer_id is not null then
+    insert into notifications (audience, user_id, title, body, data, urgent, created_by)
+    values ('user', r.buyer_id, case when gone then '🎟️ Sold out: ' else '🎟️ Your tickets: ' end || r.event_title,
+      case when gone then 'Your payment came through after the last seats were sold, so you have no tickets. The school will refund your $' || to_char(r.total_cents / 100.0, 'FM999990.00') || '.'
+           else what || ' · ' || app.sport_when(r.event_starts_at) || '. They''re in My Tickets.' end,
+      jsonb_build_object('ticketOrderId', o), true, null);
+  end if;
+  if gone and r.event_id is not null then
+    insert into notifications (audience, user_id, title, body, data, urgent, created_by)
+    select 'user', u, '🎟️ Refund needed: ' || r.event_title, 'A payment of $' || to_char(r.total_cents / 100.0, 'FM999990.00') || ' for ' || what
+        || ' came through after they sold out. No tickets were given; refund it in Stripe.',
+      jsonb_build_object('ticketSalesEvent', r.event_id), true, null
+    from (select user_id as u from sport_coaches where sport_id = app.event_sport(r.event_id)
+          union select * from app.permission_holders('sports.manage')) who where u is distinct from r.buyer_id;
+  end if;
+  perform app.audit(null, case when gone then 'tickets.refund_due' else 'tickets.paid' end, o::text,
+    jsonb_build_object('event', r.event_id, 'tickets', n, 'total', r.total_cents));
+end $$;
+
+/** The event's leaders: who bought tickets, newest first; `refundDue`: paid after they sold out, so no tickets. */
+create or replace function public.ticket_sales(p_event uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not app.runs_tickets(p_event) then
+    raise exception 'Only the activity''s coaches and directors can see its ticket sales.' using errcode = '42501';
+  end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'buyer', app.checkin_name(o.buyer_id), 'totalCents', o.total_cents,
+      'paidAt', o.paid_at, 'refundDue', o.status = 'refund', 'tickets', (select string_agg(x.n || ' ' || x.type_name, ', ' order by x.type_name)
+        from (select type_name, count(*) as n from tickets where order_id = o.id group by type_name) x),
+      'admitted', (select count(*) from tickets where order_id = o.id and admitted_at is not null),
+      'count', (select count(*) from tickets where order_id = o.id)) order by o.paid_at desc)
+    from ticket_orders o where o.event_id = p_event and o.status in ('paid', 'refund')), '[]'::jsonb);
+end $$;
+
+/** The event's leaders at the door: admit a ticket by its scanned code (or the short code typed). The ticket's own row
+ *  decides: of two people scanning it at the same moment, one lets it in and the other is told it's used. */
+create or replace function public.ticket_admit(p_event uuid, p_code text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare c text := lower(regexp_replace(coalesce(p_code, ''), '[^0-9a-fA-F]', '', 'g')); k tickets; o ticket_orders; counts jsonb;
+begin
+  if not app.runs_tickets(p_event) then
+    raise exception 'Only the activity''s coaches and directors can check its tickets.' using errcode = '42501';
+  end if;
+  if char_length(c) = 32 then
+    select * into k from tickets where code = c;
+  elsif char_length(c) >= 8 then   -- typed: the short code under the QR code, for this event's tickets
+    select x.* into k from tickets x join ticket_orders xo on xo.id = x.order_id where xo.event_id = p_event and x.code like c || '%' limit 1;
+  end if;
+  if k.id is null then return jsonb_build_object('ok', false, 'message', ('Not a ' || app.brand('app_name') || ' ticket.')); end if;
+  select * into o from ticket_orders where id = k.order_id;
+  if o.event_id is distinct from p_event then
+    return jsonb_build_object('ok', false, 'message', 'This ticket is for ' || o.event_title || '.', 'holder', app.checkin_name(o.buyer_id), 'type', k.type_name);
+  end if;
+  if o.status <> 'paid' then return jsonb_build_object('ok', false, 'message', 'This ticket wasn''t paid for.'); end if;
+  update tickets set admitted_at = now(), admitted_by = auth.uid() where id = k.id and admitted_at is null;
+  if not found then
+    select * into k from tickets where id = k.id;
+    return jsonb_build_object('ok', false, 'message', 'Already used at ' || app.checkin_time(k.admitted_at) || '.',
+      'holder', app.checkin_name(o.buyer_id), 'type', k.type_name);
+  end if;
+  select jsonb_build_object('admitted', count(*) filter (where t.admitted_at is not null), 'sold', count(*)) into counts
+  from tickets t join ticket_orders x on x.id = t.order_id where x.event_id = p_event and x.status = 'paid';
+  return jsonb_build_object('ok', true, 'holder', app.checkin_name(o.buyer_id), 'type', k.type_name) || counts;
+end $$;
+
+/** Every five minutes: wake the tickets function when a payment page's time is up and nobody has said how it ended. */
+create function app.kick_tickets() returns void
+language plpgsql security definer set search_path = public as $$
+declare url text := app.setting('functions_url');
+begin
+  if url is null or not exists (select 1 from ticket_orders
+    where status = 'pending' and stripe_session is not null and expires_at < now() - interval '2 minutes') then return; end if;
+  perform net.http_post(url := url || '/tickets/settle', body := '{}'::jsonb, headers := '{"Content-Type": "application/json"}'::jsonb);
+exception when others then raise warning 'tickets kick failed: %', sqlerrm;
+end $$;
+do $$ begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('settle-tickets', '*/5 * * * *', 'select app.kick_tickets()');
+  end if;
+exception when others then raise notice 'pg_cron not available: %', sqlerrm; end $$;
+
+revoke all on function app.ticket_order_holds(public.ticket_orders), app.lock_ticket_types(uuid), app.kick_tickets() from public, anon, authenticated;
+revoke all on function public.ticket_order_checkout(uuid, text, timestamptz), public.ticket_orders_unsettled(uuid) from public, anon, authenticated;
+grant execute on function public.ticket_order_checkout(uuid, text, timestamptz), public.ticket_orders_unsettled(uuid) to service_role;
+revoke all on function public.ticket_orders_let_go(uuid) from public, anon;
+grant execute on function public.ticket_orders_let_go(uuid) to authenticated, service_role;
+
+insert into app.applied_migrations (name) values ('20261224000135_ticket_settling.sql') on conflict do nothing;
+
+-- ===== 20261224000136_account_files.sql =====
+-- Deleting an account takes its files too (ROADMAP item 13). The clean-up of files no record uses
+-- (…_unused_files.sql) covered the gallery, doctors' notes, turned-in work and the Folder. Now it also covers profile,
+-- child and activity photos, Marketplace photos, volunteer covers, board photos, splash pages and the files in chats: when
+-- the record goes (with its account, listing, message, …) or takes another file, the old one is deleted within minutes.
+-- What the school keeps (a colleague's album, a message in Ask the Teacher) keeps its file.
+
+-- Finding a chat's file by its path.
+create index on public.posts using gin (files jsonb_path_ops);
+create index on public.board_chat_messages using gin (files jsonb_path_ops);
+create index on public.sport_chat_messages using gin (files jsonb_path_ops);
+create index on public.volunteer_messages using gin (files jsonb_path_ops);
+create index on public.teacher_messages using gin (files jsonb_path_ops);
+create index on public.family_messages using gin (files jsonb_path_ops);
+create index on public.profiles (avatar_url) where avatar_url is not null;
+
+/**
+ * Whether a record uses this file (a gallery photo's thumbnail, "<file>_t.jpg", goes with its photo). A bucket or a kind
+ * of chat that isn't listed always counts as used, so nothing here ever deletes from it: list one only with every place
+ * that keeps its paths.
+ */
+create or replace function app.file_used(p_bucket text, p_path text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case p_bucket
+    when 'gallery' then exists (select 1 from gallery_photos where path = regexp_replace(p_path, '_t\.jpg$', '.jpg'))
+    when 'absence-notes' then exists (select 1 from absence_reports where doctor_note = p_path)
+    when 'assignment-files' then exists (select 1 from assignment_files where path = p_path)
+    when 'folder-files' then exists (select 1 from folder_note_attachments where path = p_path)
+    when 'avatars' then exists (select 1 from profiles where avatar_url = p_path)
+                     or exists (select 1 from sports where photo_path = p_path)
+    when 'marketplace' then exists (select 1 from market_listings where photo_path = p_path)
+    when 'volunteer' then exists (select 1 from volunteer_opportunities where image = p_path)
+                       or exists (select 1 from volunteer_events where image = p_path)
+    when 'boards' then exists (select 1 from board_items where image = p_path)
+    when 'announcements' then exists (select 1 from announcements where p_path in (splash_image, splash_photo))
+    when 'chat-files' then case split_part(p_path, '/', 1)
+      when 'group' then exists (select 1 from posts where files @> jsonb_build_array(jsonb_build_object('path', p_path)))
+      when 'board' then exists (select 1 from board_chat_messages where files @> jsonb_build_array(jsonb_build_object('path', p_path)))
+      when 'team' then exists (select 1 from sport_chat_messages where files @> jsonb_build_array(jsonb_build_object('path', p_path)))
+      when 'volunteer' then exists (select 1 from volunteer_messages where files @> jsonb_build_array(jsonb_build_object('path', p_path)))
+      when 'teacher' then exists (select 1 from teacher_messages where files @> jsonb_build_array(jsonb_build_object('path', p_path)))
+      when 'parents' then exists (select 1 from family_messages where files @> jsonb_build_array(jsonb_build_object('path', p_path)))
+      else true
+    end
+    else true
+  end
+$$;
+
+-- As in the first four buckets: the app never deletes a file a record still uses.
+create policy "files in use stay" on storage.objects as restrictive for delete to authenticated
+  using (bucket_id not in ('avatars', 'marketplace', 'volunteer', 'boards', 'announcements', 'chat-files')
+         or not app.file_used(bucket_id, name));
+
+create trigger file_dropped after delete or update of avatar_url on public.profiles
+  for each row execute function app.file_dropped('avatars', 'avatar_url');
+create trigger file_dropped after delete or update of photo_path on public.sports
+  for each row execute function app.file_dropped('avatars', 'photo_path');
+create trigger file_dropped after delete or update of photo_path on public.market_listings
+  for each row execute function app.file_dropped('marketplace', 'photo_path');
+create trigger file_dropped after delete or update of image on public.volunteer_opportunities
+  for each row execute function app.file_dropped('volunteer', 'image');
+create trigger file_dropped after delete or update of image on public.volunteer_events
+  for each row execute function app.file_dropped('volunteer', 'image');
+create trigger file_dropped after delete or update of image on public.board_items
+  for each row execute function app.file_dropped('boards', 'image');
+create trigger file_dropped after delete or update of splash_image on public.announcements
+  for each row execute function app.file_dropped('announcements', 'splash_image');
+create trigger file_dropped_photo after delete or update of splash_photo on public.announcements
+  for each row execute function app.file_dropped('announcements', 'splash_photo');
+
+/** A message went, or lost some of its files. */
+create function app.chat_files_dropped() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare kept jsonb := '[]';
+begin
+  if tg_op = 'UPDATE' then kept := new.files; end if;
+  insert into app.unused_files (bucket, path, next_try)
+  select 'chat-files', f->>'path', now() + interval '2 minutes'
+  from jsonb_array_elements(old.files) f
+  where f->>'path' is not null and not kept @> jsonb_build_array(jsonb_build_object('path', f->>'path'))
+  on conflict (bucket, path) do nothing;
+  return null;
+end $$;
+revoke all on function app.chat_files_dropped() from public, anon, authenticated;
+create trigger file_dropped after delete or update of files on public.posts
+  for each row when (old.files <> '[]') execute function app.chat_files_dropped();
+create trigger file_dropped after delete or update of files on public.board_chat_messages
+  for each row when (old.files <> '[]') execute function app.chat_files_dropped();
+create trigger file_dropped after delete or update of files on public.sport_chat_messages
+  for each row when (old.files <> '[]') execute function app.chat_files_dropped();
+create trigger file_dropped after delete or update of files on public.volunteer_messages
+  for each row when (old.files <> '[]') execute function app.chat_files_dropped();
+create trigger file_dropped after delete or update of files on public.teacher_messages
+  for each row when (old.files <> '[]') execute function app.chat_files_dropped();
+create trigger file_dropped after delete or update of files on public.family_messages
+  for each row when (old.files <> '[]') execute function app.chat_files_dropped();
+
+/**
+ * Daily: files uploaded more than a day ago that no record uses (the phone lost its connection before saving, or
+ * before it could clean up). A bucket with more than 500 of them is left alone, with a warning: that many means
+ * something is wrong with the records, not that many lost connections.
+ */
+create or replace function app.find_unused_files() returns int
+language plpgsql security definer set search_path = public as $$
+declare b text; found text[]; n int := 0;
+begin
+  foreach b in array array['gallery', 'absence-notes', 'assignment-files', 'folder-files',
+                           'avatars', 'marketplace', 'volunteer', 'boards', 'announcements', 'chat-files'] loop
+    select array_agg(o.name) into found from storage.objects o
+    where o.bucket_id = b and o.created_at < now() - interval '1 day' and not app.file_used(b, o.name);
+    if coalesce(cardinality(found), 0) > 500 then
+      raise warning 'unused files: % in % look unused, so none were listed', cardinality(found), b;
+      continue;
+    end if;
+    insert into app.unused_files (bucket, path) select b, f from unnest(found) f on conflict (bucket, path) do nothing;
+    n := n + coalesce(cardinality(found), 0);
+  end loop;
+  return n;
+end $$;
+
+insert into app.applied_migrations (name) values ('20261224000136_account_files.sql') on conflict do nothing;
+
 -- ===== seed =====
 -- Generated by scripts/gen_seed.py — demo data for Royals Connect + the 2026–27 school calendar.
 begin;

@@ -46,7 +46,7 @@ Functionality** unless the table says otherwise.
 | Browsing History | No | | |
 | Search History | No | Searches aren't saved | |
 | Identifiers → User ID | Yes | Account id | App Functionality |
-| Identifiers → Device ID | Yes | Push notification token, and the key that ties a sign-in to its device | App Functionality |
+| Identifiers → Device ID | Yes | Push notification token and whether each push got through (kept 30 days), and the key that ties a sign-in to its device | App Functionality |
 | Purchases → Purchase History | Yes | Event ticket orders; form fees the school records | App Functionality |
 | Usage Data → Product Interaction | Yes | Which parts of the app are opened each day (counted for the school, never shown per person); Royal News opens for A/B tests | Analytics |
 | Usage Data → Advertising Data | No | | |

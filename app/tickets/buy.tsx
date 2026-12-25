@@ -5,16 +5,18 @@
  * straight away.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
+import appJson from '@school/app.json';
 import { cancelTicketOrder, errorText, startTicketCheckout, ticketEvent, ticketOrderStatus, type TicketEvent } from '../../src/api/connect';
 import { NAVY, GOLD, Place, when } from '../../src/sports/ui';
-import { money, ticketCount } from '../../src/tickets/labels';
+import { money, SOLD_OUT_REFUND, ticketCount } from '../../src/tickets/labels';
 import { Button, C, Card, Loading, P, s } from '../../src/ui';
 
-const APP_RETURN = 'khroyals://tickets';
+/** Where the payment page sends them back to: this school's own app (the tickets function's APP_SCHEME). */
+const APP_RETURN = `${appJson.expo.scheme}://tickets`;
 
 export default function BuyTickets() {
   const { event } = useLocalSearchParams<{ event: string }>();
@@ -22,6 +24,8 @@ export default function BuyTickets() {
   const [error, setError] = useState<string | null>(null);
   const [count, setCount] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  /** By the Pay button, so it also shows in a browser. */
+  const [note, setNote] = useState<string | null>(null);
 
   const load = useCallback(() => { ticketEvent(event).then((e) => { setEv(e); setError(null); }).catch((e) => setError(errorText(e))); }, [event]);
   useEffect(() => { load(); }, [load]);
@@ -44,16 +48,16 @@ export default function BuyTickets() {
     for (let i = 0; i < 14; i++) {
       const st = await ticketOrderStatus(orderId).catch(() => null);
       if (st?.status === 'paid') { router.replace('/tickets'); return; }
+      if (st?.status === 'refund') { setBusy(null); setNote(SOLD_OUT_REFUND); load(); return; }
       if (st?.status === 'cancelled') break;
       await new Promise((r) => setTimeout(r, 1500));
     }
-    setBusy(null);
-    Alert.alert('Almost there', 'Your payment is still being confirmed. Your tickets will appear in My Tickets in a minute.',
-      [{ text: 'Open My Tickets', onPress: () => router.replace('/tickets') }]);
+    // My Tickets keeps waiting for it.
+    router.replace({ pathname: '/tickets', params: { order: orderId, result: 'paid' } });
   };
 
   const pay = async () => {
-    setBusy(total ? 'Opening the payment page…' : 'Getting your tickets…');
+    setBusy(total ? 'Opening the payment page…' : 'Getting your tickets…'); setNote(null);
     try {
       const items = ev.types.map((t) => ({ typeId: t.id, quantity: count[t.id] ?? 0 })).filter((x) => x.quantity > 0);
       const r = await startTicketCheckout(ev.eventId, items, Platform.OS === 'web' ? 'web' : 'app');
@@ -61,13 +65,14 @@ export default function BuyTickets() {
       if (Platform.OS === 'web') { window.location.assign(r.url); return; }   // Stripe sends them back to My Tickets
       const done = await WebBrowser.openAuthSessionAsync(r.url, APP_RETURN);
       if (done.type === 'success' && done.url.includes('result=paid')) return confirm(r.orderId);
-      // Closed or cancelled: unless the payment went through anyway, let the hold go.
-      const st = await ticketOrderStatus(r.orderId).catch(() => null);
-      if (st?.status === 'paid') { router.replace('/tickets'); return; }
-      await cancelTicketOrder(r.orderId).catch(() => {});
+      // Closed or cancelled: the server closes the payment page and lets the seats go, unless they paid after all.
+      setBusy('One moment…');
+      const st = await cancelTicketOrder(r.orderId);
+      if (st === 'paid') { router.replace('/tickets'); return; }
       setBusy(null);
+      setNote(st === 'refund' ? SOLD_OUT_REFUND : st === 'cancelled' ? null : 'If you did pay, your tickets appear in My Tickets in a few minutes.');
       load();
-    } catch (e) { setBusy(null); Alert.alert('Tickets', errorText(e)); load(); }
+    } catch (e) { setBusy(null); setNote(errorText(e)); load(); }
   };
 
   return (
@@ -110,6 +115,7 @@ export default function BuyTickets() {
               <Text style={{ fontSize: 16, color: C.muted }}>{ticketCount(n)}</Text>
               <Text style={{ fontSize: 22, fontWeight: '900', color: C.ink }}>{n === 0 ? '$0' : money(total)}</Text>
             </View>
+            {note && <Text accessibilityLiveRegion="polite" style={{ color: C.danger, fontWeight: '700' }}>{note}</Text>}
             <Button label={busy ?? (n === 0 ? 'Choose your tickets' : total ? `Pay ${money(total)}` : 'Get my tickets')} disabled={!!busy || n === 0} onPress={pay} />
             {total > 0 && <P muted>You pay on Stripe's secure page with a card, Apple Pay or Google Pay. Your tickets are held for 30 minutes while you pay.</P>}
           </>

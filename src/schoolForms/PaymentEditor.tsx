@@ -7,7 +7,8 @@ import { schoolToday } from '../calendar/past';
 import { DateField } from '../forms/DateTimeField';
 import { Button, C, Field, ask, s } from '../ui';
 import { GREEN } from './parts';
-import { HANDED_IN, PAYMENT_METHODS, methodLabel, money, parseDollars } from './payments';
+import { amountHint } from '../money';
+import { FEE_LIMITS, HANDED_IN, PAYMENT_METHODS, methodLabel, money, parseDollars } from './payments';
 
 const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
@@ -103,8 +104,8 @@ export function PaymentEditor({ formId, studentId, name, fee, payment, onSaved }
       <Text style={{ fontWeight: '700', color: C.ink }}>Where was it handed in?</Text>
       <Pills options={[...HANDED_IN.map((h) => ({ value: h, label: h })), { value: 'other', label: 'Somewhere else' }]} value={place} onChange={setPlace} />
       {place === 'other' && <Field label="Where" placeholder="e.g. Coach Davis" value={otherPlace} onChangeText={setOtherPlace} maxLength={80} />}
-      <View style={s.row}>
-        <Field label={`Amount (fee ${money(fee)})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" style={{ flex: 1 }} />
+      <View style={[s.row, { alignItems: 'flex-start' }]}>
+        <Field label={`Amount (fee ${money(fee)})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" {...amountHint(amount, FEE_LIMITS)} style={{ flex: 1 }} />
         <DateField label="Received" value={day} max={schoolToday()} onChange={setDay} style={{ flex: 1 }} />
       </View>
       <Field label="Note (optional)" placeholder="e.g. Check #1042" value={note} onChangeText={setNote} maxLength={200} />

@@ -29,6 +29,16 @@ test('a count still on its way, or that could not be read, is said to be so: nev
   assert.deepEqual(toReach({ people: 3, phones: 5 }), { people: 3, phones: 3 });
 });
 
+test("phones on a platform that's refusing the school's pushes are said to be left out", () => {
+  const r = toReach({ people: 40, phones: 12, broken: ['ios'] });
+  assert.deepEqual(r, { people: 40, phones: 12, broken: ['ios'] });
+  assert.equal(reachLine(r).warn, true);
+  assert.match(reachLine(r).text, /^Pushes to iPhones aren't getting through right now.*12 of the 40 people/);
+  assert.match(reachLine({ people: 4, phones: 4, broken: ['android', 'ios'] }).text, /Android phones and iPhones/);
+  assert.equal(reachLine({ people: 4, phones: 4, broken: ['android'] }).warn, true, 'even when the rest are all set up');
+  assert.deepEqual(toReach({ people: 4, phones: 4, broken: [] }), { people: 4, phones: 4 });
+});
+
 test('the question before sending says the same as the line, and never promises that phones ring', () => {
   for (const r of ['checking', 'unknown', { people: 0, phones: 0 }, { people: 40, phones: 0 }, { people: 40, phones: 12 }, { people: 40, phones: 40 }] as const) {
     const text = confirmText(r);
@@ -56,7 +66,7 @@ test('the Emergency alerts card only says alerts arrive with the app closed once
   assert.match(push, /pushConfigured = \(\): boolean => Platform\.OS !== 'web' && !!projectId\(\) && firebaseReady\(\)/);
   assert.match(push, /Platform\.OS !== 'android' \|\| !!\(Constants\.expoConfig[^;]*googleServicesFile/);
   // The database's counts are the sender's only: never names.
-  const sql = readFileSync('supabase/migrations/20261223000121_alert_reach_others.sql', 'utf8');
+  const sql = readFileSync('supabase/migrations/20261224000133_push_receipts.sql', 'utf8');
   assert.match(sql, /app\.require_permission\('alerts\.send'\)/);
   assert.match(sql, /jsonb_build_object\('people', count\(\*\)/);
 });

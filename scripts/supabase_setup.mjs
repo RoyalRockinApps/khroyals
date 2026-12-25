@@ -42,6 +42,7 @@ const app = JSON.parse(readFileSync(join(ROOT, 'schools', SCHOOL, 'app.json'), '
 const URL = (env('SUPABASE_URL', false) ?? app.extra.supabaseUrl).replace(/\/$/, '');
 if (!URL) { console.error(`No Supabase project for ${SCHOOL} (schools/${SCHOOL}/app.json → extra.supabaseUrl)`); process.exit(1); }
 console.log(`School: ${app.name} (${SCHOOL}) → ${URL}`);
+const WEB_APP = `https://royalrockinapps.github.io${app.experiments.baseUrl}`;   // schools/<id>/school.ts → webApp
 const TOKEN = env('SUPABASE_ACCESS_TOKEN', deployOnly);
 const REF = env('SUPABASE_PROJECT_REF', false) ?? new globalThis.URL(URL).hostname.split('.')[0];
 const seed = process.argv.includes('--demo');
@@ -119,6 +120,17 @@ async function deployFunction(slug, { verifyJwt }) {
   console.log(`✓ ${slug} function deployed`);
 }
 
+/** The school's own addresses, for functions that send people back to its app or web app (tickets, after paying). */
+async function setAddresses() {
+  const r = await fetch(`https://api.supabase.com/v1/projects/${REF}/secrets`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify([{ name: 'WEB_APP', value: WEB_APP }, { name: 'APP_SCHEME', value: app.scheme }]),
+  });
+  if (!r.ok) throw new Error(`Setting the school's addresses failed (${r.status}): ${await r.text()}`);
+  console.log(`✓ functions send people back to ${WEB_APP} and ${app.scheme}://`);
+}
+
 /** Deploy supabase/functions/send-push and point the database at it. */
 async function deployPush() {
   await deployFunction('send-push', { verifyJwt: false });
@@ -129,6 +141,7 @@ async function deployPush() {
   // Parents give a child their own login (signed-in callers only).
   await deployFunction('student-login', { verifyJwt: true });
   // Event tickets: Stripe checkout and its webhook, Wallet passes (each route checks for itself; see the function).
+  await setAddresses();
   await deployFunction('tickets', { verifyJwt: false });
   // Calendar subscriptions and "Add to calendar" (calendar apps can't sign in; the link's key is checked inside).
   await deployFunction('calendar-feed', { verifyJwt: false });
@@ -144,7 +157,7 @@ async function deployPush() {
 // Never list an address the school doesn't own: a sign-in link sent there hands over the session. That rules out
 // wildcards over a shared host (anyone can publish to *.expo.app, and any project opens exp:// in Expo Go). For local
 // web testing, add DEV_REDIRECT_URL (say http://localhost:8081) on a project with no real accounts.
-const REDIRECTS = [`${app.scheme}://**`, `https://royalrockinapps.github.io${app.experiments.baseUrl}/**`,
+const REDIRECTS = [`${app.scheme}://**`, `${WEB_APP}/**`,
   ...[process.env.WEB_PORTAL_URL, process.env.DEV_REDIRECT_URL].filter(Boolean).map((u) => `${u}/**`)].join(',');
 
 /** Only the allowed sign-in redirect addresses (run on every deploy, so a new web address takes effect). */

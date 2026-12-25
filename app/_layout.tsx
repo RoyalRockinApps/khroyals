@@ -9,6 +9,7 @@ import { browsable, type Gate } from '../src/gate';
 import { AlertTakeover } from '../src/alerts/AlertTakeover';
 import { SplashGate } from '../src/announcements/SplashGate';
 import { TourOverlay } from '../src/tour/TourOverlay';
+import { WebMessages } from '../src/WebMessages';
 import { SupportBanner } from '../src/support/SupportBanner';
 import { useTourRunning } from '../src/tour/tour';
 import { LocationConsent } from '../src/alerts/LocationConsent';
@@ -118,6 +119,7 @@ export default function Root() {
       {/* An announcement's splash page, once, when the app opens (under a critical alert, never over one). */}
       <SplashGate open={open && !leaving} skip={board} />
       <AlertTakeover />
+      <WebMessages />
       {/* Support mode's minutes left, while it's on. */}
       <SupportBanner show={open && !leaving && !board} />
       {/* Which apps people open, for the Admin portal's App usage (counts only). */}

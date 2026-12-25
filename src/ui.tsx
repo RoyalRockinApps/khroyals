@@ -58,10 +58,11 @@ export const Button = ({ label, onPress, kind = 'primary', disabled }: { label: 
 export const PLACEHOLDER = '#8A93A6';
 
 /** A labelled text box: the label sits above the input so it never disappears while typing. */
-/** Profile photo, or the person's initials on a colored circle when they haven't added one. */
+/** Profile photo, or the person's initials on a colored circle when they haven't added one or it can't be shown. */
 export function Avatar({ person, size = 32 }: { person?: { firstName?: string; lastName?: string; avatar?: string } | null; size?: number }) {
-  const box = { width: size, height: size, borderRadius: size / 2 };
-  if (person?.avatar) return <Image source={{ uri: person.avatar }} style={box} accessibilityIgnoresInvertColors />;
+  const [failed, setFailed] = useState<string>();   // a link that doesn't open (it ran out, or no connection)
+  const box = { width: size, height: size, borderRadius: size / 2 }, photo = person?.avatar;
+  if (photo && photo !== failed) return <Image source={{ uri: photo }} onError={() => setFailed(photo)} style={box} accessibilityIgnoresInvertColors />;
   const initials = `${person?.firstName?.[0] ?? ''}${person?.lastName?.[0] ?? ''}`.toUpperCase() || '?';
   return (
     <View style={[box, { backgroundColor: C.primary + '22', alignItems: 'center', justifyContent: 'center' }]}>

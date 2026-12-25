@@ -30,34 +30,47 @@ export async function replacePhoto(path: string, base64: string, attach: () => P
   await removeStoredPhoto('avatars', oldPath).catch(() => {});
 }
 
-// Profile photos: the bucket is private, so storage paths become signed URLs.
-export const avatarSigned = new Map<string, { url: string; until: number }>();
+// Private photos: storage paths become signed links. `until` is when a link stops working (a minute early); one is
+// renewed well before that, keeps showing while the renewal can't get through, and is never handed out after it.
+type SignedLink = { url: string; until: number };
+const HOUR = 3600_000;
+const linkUntil = (asked: number, seconds: number) => asked + seconds * 1000 - 60_000;
 
-export const avatarUrl = (path: string | null | undefined) => (!path ? '' : /^https?:/.test(path) ? path : avatarSigned.get(path)?.url ?? '');
+// Profile photos.
+export const avatarSigned = new Map<string, SignedLink>();
+const AVATAR_SECONDS = 24 * 3600, AVATAR_RENEW = 4 * HOUR;
+
+export const avatarUrl = (path: string | null | undefined) => {
+  if (!path || /^https?:/.test(path)) return path ?? '';
+  const link = avatarSigned.get(path);
+  return link && link.until > Date.now() ? link.url : '';
+};
 
 export async function signAvatars(paths: (string | null | undefined)[]) {
   const need = [...new Set(paths.filter((x): x is string =>
-    !!x && !/^https?:/.test(x) && (avatarSigned.get(x)?.until ?? 0) < Date.now()))];
+    !!x && !/^https?:/.test(x) && (avatarSigned.get(x)?.until ?? 0) < Date.now() + AVATAR_RENEW))];
   if (!need.length) return;
-  const asked = turn;
-  const { data } = await sb().storage.from('avatars').createSignedUrls(need, 24 * 3600);
+  const asked = turn, at = Date.now();
+  const { data } = await sb().storage.from('avatars').createSignedUrls(need, AVATAR_SECONDS);
   if (asked !== turn) return;
-  for (const d of data ?? []) if (d.path && d.signedUrl) avatarSigned.set(d.path, { url: d.signedUrl, until: Date.now() + 20 * 3600_000 });
+  for (const d of data ?? []) if (d.path && d.signedUrl) avatarSigned.set(d.path, { url: d.signedUrl, until: linkUntil(at, AVATAR_SECONDS) });
 }
 
-export const photoUrls = new Map<string, { url: string; until: number }>();
+export const photoUrls = new Map<string, SignedLink>();
+const PHOTO_SECONDS = 3600, PHOTO_RENEW = HOUR / 6;
 
-/** Signed URLs for photos in a private bucket, by path, cached for most of their hour. */
+/** Signed URLs for photos in a private bucket, by path, cached for most of their hour. A photo without a working link is left out. */
 export async function signedPhotoUrls(bucket: PhotoBucket, paths: string[]): Promise<Record<string, string>> {
   const key = (p: string) => `${bucket}/${p}`;
-  const need = [...new Set(paths)].filter((p) => (photoUrls.get(key(p))?.until ?? 0) < Date.now());
+  const need = [...new Set(paths)].filter((p) => (photoUrls.get(key(p))?.until ?? 0) < Date.now() + PHOTO_RENEW);
   if (need.length) {
-    const asked = turn;
-    const { data } = await sb().storage.from(bucket).createSignedUrls(need, 3600);
+    const asked = turn, at = Date.now();
+    const { data } = await sb().storage.from(bucket).createSignedUrls(need, PHOTO_SECONDS);
     if (asked !== turn) return {};
-    for (const d of data ?? []) if (d.path && d.signedUrl) photoUrls.set(key(d.path), { url: d.signedUrl, until: Date.now() + 50 * 60_000 });
+    for (const d of data ?? []) if (d.path && d.signedUrl) photoUrls.set(key(d.path), { url: d.signedUrl, until: linkUntil(at, PHOTO_SECONDS) });
   }
-  return Object.fromEntries(paths.flatMap((p) => (photoUrls.has(key(p)) ? [[p, photoUrls.get(key(p))!.url]] : [])));
+  const now = Date.now();
+  return Object.fromEntries(paths.flatMap((p) => { const link = photoUrls.get(key(p)); return link && link.until > now ? [[p, link.url]] : []; }));
 }
 
 /** Signed URLs for marketplace photos (the bucket is private). */

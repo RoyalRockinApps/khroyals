@@ -2072,10 +2072,10 @@ test('critical alerts: senders see how many staff phones are set up to get one w
   const without = await reach();
   await db.exec(`insert into push_tokens (token, user_id, platform) values ('ExponentPushToken[reach-1]', ${id('u-sci')}, 'ios'),
     ('ExponentPushToken[reach-2]', ${id('u-sci')}, 'android'), ('ExponentPushToken[reach-p]', ${id('u-p01')}, 'ios')`);
-  assert.deepEqual(await reach(), { people: people - 1, phones: without.phones + 1 });
+  assert.deepEqual(await reach(), { people: people - 1, phones: without.phones + 1, broken: [] });
   // The sender's own phone never gets the push, so it never counts.
   await db.exec(`insert into push_tokens (token, user_id, platform) values ('ExponentPushToken[reach-me]', ${id('u-admin')}, 'ios')`);
-  assert.deepEqual(await reach(), { people: people - 1, phones: without.phones + 1 });
+  assert.deepEqual(await reach(), { people: people - 1, phones: without.phones + 1, broken: [] });
   // Notifications turned off on a phone: it stops counting, by its sign-in. Another sign-in's phone stays.
   await db.exec(`update push_tokens set session_id = case token when 'ExponentPushToken[reach-1]' then 'here' else 'there' end where user_id = ${id('u-sci')}`);
   const left = async () => (await db.query(`select token from push_tokens where token like 'ExponentPushToken[reach-%' order by 1`)).rows.map((r: any) => r.token.slice(18, -1));
@@ -2095,6 +2095,138 @@ test('critical alerts: senders see how many staff phones are set up to get one w
   assert.equal((await reach()).phones, without.phones);
   assert.ok(without.phones <= people);
   await db.exec(`delete from push_tokens where token like 'ExponentPushToken[reach-%'`);
+});
+
+test('critical alerts: how far the push got is on the roll call, apart from the answers', async () => {
+  await asSuper();
+  await db.exec('begin');
+  try {
+    await db.exec(`update notifications set status = 'sent' where status in ('queued', 'sending'); delete from push_tokens; delete from app.push_receipts`);
+    const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
+    const [sci, eng, vb, me] = await Promise.all(['u-sci', 'u-eng', 'u-vbcoach', 'u-admin'].map(uid));
+    const phone = (token: string, u: string, platform = 'ios') => db.exec(`insert into push_tokens (token, user_id, platform, updated_at) values ('${token}', '${u}', '${platform}', now() - interval '1 day')`);
+    await phone('sci', sci); await phone('eng', eng, 'android'); await phone('eng-old', eng); await phone('me', me);
+    await db.exec(`insert into notifications (audience, title, body) values ('everyone', 'Earlier news', 'x')`);
+    await as('u-admin', true);
+    const alert = await one(`select * from critical_alert_send('weather', 'Tornado warning', 'Shelter now.')`);
+    const roll = async () => {
+      await as('u-admin', true);
+      const r = (await one(`select critical_alert_status('${alert.id}') as s`)).s as any[];
+      await asSuper();
+      return Object.fromEntries([['sci', sci], ['eng', eng], ['vb', vb], ['me', me]].map(([k, u]) => [k, r.find((p) => p.id === u)?.phone]));
+    };
+    assert.deepEqual(await roll(), { sci: 'waiting', eng: 'waiting', vb: 'none', me: null }, 'queued: no phone is no phone, and the sender has none coming');
+
+    // It goes before news that was queued first. Expo takes two and refuses the old phone outright.
+    let n = await one('select * from push_claim()');
+    assert.equal(n.data.alertId, alert.id, 'the alert goes first');
+    assert.deepEqual([...n.push_remaining].sort(), ['eng', 'eng-old', 'sci']);
+    const progress = (results: { token: string; ticket?: string; error?: string }[], sent: number, error = 'null') => one(`select push_progress('${n.id}', '${n.push_claim_id}',
+      array[${results.map((r) => `'${r.token}'`)}], ${sent}, ${error}, '${JSON.stringify(results)}') as ok`);
+    assert.equal((await progress([{ token: 'sci', ticket: 't-sci' }, { token: 'eng', ticket: 't-eng' }, { token: 'eng-old', error: 'DeviceNotRegistered' }], 2)).ok, true);
+    await db.exec(`select push_release('${n.id}', '${n.push_claim_id}')`);
+    assert.deepEqual(await roll(), { sci: 'waiting', eng: 'waiting', vb: 'none', me: null }, 'taken by Expo is not yet sent');
+
+    // Receipts are asked for soon, and one with no answer is asked for again; each is claimed once at a time.
+    const due = async () => (await rows<{ t: string }>('select push_receipts_claim() as t')).map((r) => r.t).sort();
+    assert.deepEqual(await due(), [], 'not in the first seconds');
+    const later = () => db.exec(`update app.push_receipts set check_at = now() where status = 'waiting'`);
+    await later();
+    assert.deepEqual(await due(), ['t-eng', 't-sci']);
+    assert.deepEqual(await due(), []);
+    assert.ok((await one(`select max(check_at) < now() + interval '1 minute' as soon from app.push_receipts where status = 'waiting'`)).soon);
+    const save = (results: object[]) => one(`select push_receipts_save('${JSON.stringify(results)}') as n`);
+    assert.equal((await save([{ ticket: 't-sci', error: null }, { ticket: 't-eng', error: 'MessageRateExceeded' }, { ticket: 'made-up', error: null }])).n, 2);
+    assert.deepEqual(await roll(), { sci: 'passed', eng: 'waiting', vb: 'none', me: null }, 'a passing failure is tried again');
+    assert.equal((await save([{ ticket: 't-sci', error: 'DeviceNotRegistered' }])).n, 0, 'settled once');
+    assert.equal((await one(`select count(*)::int as c from push_tokens where token = 'sci'`)).c, 1);
+    assert.equal((await one(`select count(*)::int as c from app.push_receipts where status <> 'waiting' and token is not null`)).c, 0, 'the phone is forgotten once its answer is in');
+
+    // Tried again: only that phone. This time Apple says the app is gone from it.
+    await db.exec(`update notifications set push_retry_after = now() where id = '${n.id}'`);
+    n = await one('select * from push_claim()');
+    assert.deepEqual([n.data.alertId, n.push_remaining, n.sent_count], [alert.id, ['eng'], 1]);
+    await progress([{ token: 'eng', ticket: 't-eng-2' }], 1);
+    await db.exec(`select push_release('${n.id}', '${n.push_claim_id}')`);
+    await db.exec(`update app.push_receipts set sent_at = now() - interval '5 seconds' where ticket_id = 't-eng-2'`);
+    await save([{ ticket: 't-eng-2', error: 'DeviceNotRegistered' }]);
+    assert.equal((await one(`select count(*)::int as c from push_tokens where token = 'eng'`)).c, 0, 'the phone stops counting');
+    assert.deepEqual(await roll(), { sci: 'passed', eng: 'failed', vb: 'none', me: null });
+    assert.equal((await one(`select sent_count from notifications where id = '${n.id}'`)).sent_count, 1);
+
+    // Registered again since that push went out: an old answer never takes the phone away.
+    await phone('back', vb);
+    await db.exec(`insert into app.push_receipts (ticket_id, notification_id, user_id, platform, token, alert, sent_at, check_at) values
+      ('t-back', '${n.id}', '${vb}', 'ios', 'back', true, now() - interval '2 days', now()), ('t-lost', '${n.id}', '${vb}', 'ios', 'back', true, now() - interval '24 hours', now())`);
+    await db.exec(`update push_tokens set updated_at = now() where token = 'back'`);
+    await save([{ ticket: 't-back', error: 'DeviceNotRegistered' }]);
+    assert.equal((await one(`select count(*)::int as c from push_tokens where token = 'back'`)).c, 1);
+    // No word within a day: nobody will ever say.
+    await due();
+    assert.deepEqual(await one(`select status, token from app.push_receipts where ticket_id = 't-lost'`), { status: 'unknown', token: null });
+    assert.equal((await roll()).vb, 'unknown');
+
+    // Over: a push that failed isn't sent again after the all clear.
+    await as('u-admin', true);
+    await one(`select * from critical_alert_end('${alert.id}')`);
+    await asSuper();
+    await db.exec(`insert into app.push_receipts (ticket_id, notification_id, user_id, platform, token, alert, check_at) values ('t-over', '${n.id}', '${sci}', 'ios', 'sci', true, now())`);
+    await save([{ ticket: 't-over', error: 'MessageRateExceeded' }]);
+    assert.equal((await one(`select status from notifications where id = '${n.id}'`)).status, 'sent');
+
+    for (const q of ['select push_receipts_claim()', `select push_receipts_save('[]')`, 'select * from app.push_receipts', `select * from app.alert_phones('${alert.id}')`]) {
+      await db.exec('savepoint s'); await as('u-admin', true); await rejects(q, /permission denied/); await db.exec('rollback to savepoint s');
+    }
+  } finally {
+    await db.exec('rollback');
+    await asSuper();
+  }
+});
+
+test("pushes: a refused push key is told to the people who can fix it once a day, and those phones stop counting", async () => {
+  await asSuper();
+  await db.exec('begin');
+  try {
+    await db.exec(`update notifications set status = 'sent' where status in ('queued', 'sending'); delete from push_tokens; delete from app.push_receipts;
+      insert into push_tokens (token, user_id, platform) values ('i-1', ${id('u-sci')}, 'ios'), ('i-2', ${id('u-eng')}, 'ios'), ('a-1', ${id('u-vbcoach')}, 'android')`);
+    const reach = async () => { await as('u-admin', true); const r = (await one(`select alert_reach() as r`)).r; await asSuper(); return [r.phones, r.broken]; };
+    const told = async () => (await rows(`select title from notifications where data ? 'systemTrouble' order by title`)).map((r) => r.title);
+    const news = (await one(`insert into notifications (audience, title, body) values ('everyone', 'News', 'x') returning id`)).id;
+    const push = (ticket: string, platform: string, ago: string) => db.exec(`insert into app.push_receipts (ticket_id, notification_id, platform, sent_at, check_at)
+      values ('${ticket}', '${news}', '${platform}', now() - interval '${ago}', now())`);
+    const save = (ticket: string, error: string | null) => one(`select push_receipts_save('${JSON.stringify([{ ticket, error }])}')`);
+    assert.deepEqual(await reach(), [3, []]);
+
+    // One phone with another school's build, while others get theirs: nothing's broken.
+    await push('ok', 'android', '20 minutes'); await push('odd', 'android', '20 minutes');
+    await save('ok', null); await save('odd', 'MismatchSenderId');
+    assert.deepEqual(await reach(), [3, []]);
+    assert.deepEqual(await told(), []);
+
+    // Apple refuses them all: iPhones stop counting, and IT, administrators and directors hear once.
+    await push('was-ok', 'ios', '3 days'); await save('was-ok', null);
+    for (const t of ['x', 'y']) { await push(t, 'ios', '20 minutes'); await save(t, 'InvalidCredentials'); }
+    assert.deepEqual(await reach(), [1, ['ios']]);
+    const holders = Number((await one(`select count(*) n from app.permission_holders('feedback.triage')`)).n);
+    assert.ok(holders > 0);
+    assert.deepEqual(await told(), Array(holders).fill("⚠️ Notifications aren't reaching iPhones"));
+
+    // Fixed: the next push that goes through counts them again.
+    await push('fixed', 'ios', '0 minutes'); await save('fixed', null);
+    assert.deepEqual(await reach(), [3, []]);
+  } finally {
+    await db.exec('rollback');
+    await asSuper();
+  }
+  // Once a day per kind of trouble; another kind is told apart.
+  const told = async () => Number((await one(`select count(*) n from notifications where data ? 'systemTrouble'`)).n);
+  await one(`select app.tell_system_trouble('push-ios', '⚠️ Notifications aren''t reaching iPhones', 'The key needs replacing.')`);
+  const once = await told();
+  assert.ok(once > 0);
+  await one(`select app.tell_system_trouble('push-ios', 'Again', 'x')`);
+  assert.equal(await told(), once);
+  await one(`select app.tell_system_trouble('push-android', '⚠️ Notifications aren''t reaching Android phones', 'x')`);
+  assert.equal(await told(), 2 * once);
 });
 
 test("teachers see their students' activities and keep a calendar of their own", async () => {
@@ -2351,11 +2483,18 @@ test('security: nothing is open to signed-out visitors, writable by clients or r
     order by 1, 2`), [{ table_name: 'events', grantee: 'authenticated' }], 'writes go through security definer functions');
 
   // Functions that hand out limited places lock the row they count from, so two people at the same moment can't both take the last one.
-  const LOCKED = ['lunch_visit_book', 'volunteer_say_yes', 'volunteer_pledge', 'ticket_order_start'];
+  const LOCKED = ['lunch_visit_book', 'volunteer_say_yes', 'volunteer_pledge', 'ticket_order_start', 'ticket_order_complete', 'lock_ticket_types'];
   const src = await rows(`select proname, prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                          where n.nspname = 'public' and proname = any ('{${LOCKED.join(',')}}')`);
-  assert.deepEqual(src.map((r) => r.proname).sort(), [...LOCKED].sort());
-  for (const r of src) assert.match(r.prosrc, /for update/, `${r.proname} must lock with "for update" before counting places`);
+                          where n.nspname in ('public', 'app') and proname = any ('{${LOCKED.join(',')},ticket_admit}')`);
+  assert.deepEqual(src.map((r) => r.proname).sort(), [...LOCKED, 'ticket_admit'].sort());
+  const body = (name: string) => src.find((r) => r.proname === name)!.prosrc as string;
+  for (const name of LOCKED) assert.match(body(name), /for update/, `${name} must lock with "for update" before counting places`);
+  // Whoever hands out an event's seats waits for the same lock, before looking at any order.
+  for (const name of ['ticket_order_start', 'ticket_order_complete']) {
+    assert.ok(body(name).indexOf('app.lock_ticket_types') < body(name).search(/update ticket_orders|for update/), name);
+  }
+  // A ticket is used by the write itself: whoever writes second finds it used, however close together they scanned.
+  assert.match(body('ticket_admit'), /update tickets set admitted_at = now\(\)[^;]*where id = k\.id and admitted_at is null;\s*if not found/);
 
   // No views in public: a view skips the row-level security of the tables under it.
   assert.deepEqual(await rows(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -2471,10 +2610,115 @@ test('car line pickups email every parent who picked the child up; an undo cance
   assert.match(claimed[0].sender, /Car Line <noreply@/);
   assert.equal((await rows(`select * from email_claim()`)).length, 0, 'claimed once');
   await one(`select email_done('${claimed[0].id}')`);
-  await one(`select email_done('${claimed[1].id}', 'bounced')`);
+  await one(`select email_done('${claimed[1].id}', 'bounced', '${claimed[1].claim}', true)`);
   assert.deepEqual((await rows(`select status from app.email_queue where pickup_id = '${p.id}' order by status`)).map((r) => r.status), ['failed', 'sent']);
   await db.exec(`delete from guardians where guardian_id = ${id('u-p05')} and student_id = ${id('u-s01')};
                  update app.settings set value = null where key = 'carline_open_on'`);
+});
+
+test('emails: a try cut short or refused for now goes again under the same id, an undone pickup never does, and giving up is told', async () => {
+  await asSuper();
+  await db.exec('begin');
+  try {
+    await db.exec(`update app.email_queue set status = 'cancelled' where status in ('queued', 'sending'); delete from notifications where data ? 'systemTrouble'`);
+    const queue = async (pickup = 'null') => (await one(`insert into app.email_queue (to_email, subject, body, pickup_id) values ('fam@demo.khroyals.test', 'Hi', 'Body', ${pickup}) returning id`)).id as string;
+    const claim = async () => rows<any>('select * from email_claim()');
+    const row = (i: string) => one(`select status, attempts, error, send_after > now() as later, extract(epoch from send_after - now())::int as wait from app.email_queue where id = '${i}'`);
+    const cutShort = () => db.exec(`update app.email_queue set claim_until = now() - interval '1 second' where status = 'sending'`);
+    const dueNow = () => db.exec(`update app.email_queue set send_after = now() where status = 'queued'`);
+    const told = async () => Number((await one(`select count(*) n from notifications where data->>'systemTrouble' = 'email'`)).n);
+
+    // Stopped before or after Resend took it: nobody knows which, so the same message (the same id, sender and words) goes again.
+    const a = await queue();
+    const [first] = await claim();
+    assert.deepEqual(await claim(), [], 'one run at a time');
+    await db.exec(`update app.settings set value = 'Someone else <x@demo.khroyals.test>' where key = 'email_from'`);
+    await cutShort();
+    const [second] = await claim();
+    assert.deepEqual([second.id, second.sender, second.body], [a, first.sender, first.body]);
+    // The first run's late failure doesn't undo the second's; its late success counts, since it did go out.
+    assert.equal((await one(`select email_done('${a}', 'timed out', '${first.claim}') as ok`)).ok, false);
+    assert.equal((await row(a)).status, 'sending');
+    assert.equal((await one(`select email_done('${a}', null, '${first.claim}') as ok`)).ok, true);
+    await cutShort();
+    assert.deepEqual(await claim(), []);
+    assert.equal((await row(a)).status, 'sent');
+
+    // Refused for now: later and later, ten tries at most, then it's told once, without the address.
+    const b = await queue(), waits: number[] = [];
+    for (let i = 1; i <= 10; i++) {
+      const [m] = await claim();
+      assert.equal(m?.id, b, `try ${i}`);
+      assert.equal((await one(`select email_done('${b}', '503 busy, says fam@demo.khroyals.test', '${m.claim}') as ok`)).ok, true);
+      const now = await row(b);
+      if (i < 10) { assert.deepEqual([now.status, now.attempts, now.later], ['queued', i, true]); waits.push(now.wait); }
+      await dueNow();
+    }
+    assert.deepEqual([(await row(b)).status, (await row(b)).attempts], ['failed', 10]);
+    assert.ok(waits.every((w, i) => !i || w > waits[i - 1]) && waits.reduce((x, y) => x + y) < 23 * 3600, 'inside the day Resend remembers an id');
+    assert.deepEqual(await claim(), []);
+    assert.ok(await told() > 0);
+    const notice = await one(`select body from notifications where data->>'systemTrouble' = 'email' limit 1`);
+    assert.match(notice.body, /503 busy/);
+    assert.doesNotMatch(notice.body, /@/);
+
+    // Refused for good: once. And one a day old is never sent again, in case the first try did arrive.
+    const c = await queue();
+    const [m] = await claim();
+    await one(`select email_done('${c}', '422 no such address', '${m.claim}', true)`);
+    assert.equal((await row(c)).status, 'failed');
+    const d = await queue();
+    await claim(); await cutShort();
+    await db.exec(`update app.email_queue set first_try = now() - interval '24 hours' where id = '${d}'`);
+    assert.deepEqual(await claim(), []);
+    assert.equal((await row(d)).status, 'failed');
+
+    // A pickup undone while its email is on the way: a try that fails isn't repeated.
+    await db.exec(`update app.settings set value = app.school_today()::text where key = 'carline_open_on'; delete from carline_pickups where student_id = ${id('u-s01')} and day = app.school_today()`);
+    await as('u-p01');
+    const [p] = await rows(`select * from carline_announce(array[${id('u-s01')}], ${AT})`);
+    await as('u-eng');
+    await one(`select carline_confirm('${p.id}')`);
+    await asSuper();
+    await dueNow();
+    const going = await claim();
+    assert.ok(going.length > 0);
+    await as('u-eng');
+    await one(`select carline_reopen('${p.id}')`);
+    await asSuper();
+    for (const x of going) assert.equal((await one(`select email_done('${x.id}', '503', '${x.claim}') as ok`)).ok, true, 'nothing left to write down');
+    await dueNow(); await cutShort();
+    assert.deepEqual(await claim(), []);
+    // Confirmed again: one new email each, with the new time.
+    await as('u-eng');
+    await one(`select carline_confirm('${p.id}')`);
+    await asSuper();
+    await dueNow();
+    assert.equal((await claim()).length, going.length);
+  } finally {
+    await db.exec('rollback');
+    await asSuper();
+  }
+});
+
+test('emails: the every-minute wake-up also comes for one that was cut short', async () => {
+  await asSuper();
+  await db.exec('begin');
+  try {
+    await db.exec(`update app.email_queue set status = 'cancelled' where status in ('queued', 'sending'); update app.settings set value = 'https://x.test' where key = 'functions_url';
+      create temp table woken (url text); create schema net; create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 5000)
+      returns bigint language sql as 'insert into woken values (url); select 1::bigint'`);
+    const wakes = async () => { await db.exec('delete from woken; select app.kick_email()'); return (await rows('select url from woken')).map((r) => r.url); };
+    const mail = (await one(`insert into app.email_queue (to_email, subject, body) values ('x@demo.khroyals.test', 'Hi', 'Body') returning id`)).id;
+    assert.deepEqual(await wakes(), ['https://x.test/send-email']);
+    await rows('select * from email_claim()');
+    assert.deepEqual(await wakes(), [], 'being sent');
+    await db.exec(`update app.email_queue set claim_until = now() - interval '1 second' where id = '${mail}'`);
+    assert.deepEqual(await wakes(), ['https://x.test/send-email']);
+  } finally {
+    await db.exec('rollback');
+    await asSuper();
+  }
 });
 
 test('parents: at most two per child, one mother and one father', async () => {
@@ -3638,6 +3882,108 @@ test('event tickets: leaders sell them, parents and staff buy through Stripe, an
   await asSuper();
   await db.exec(`delete from ticket_orders where event_id = '${show}'; delete from sports where id = '${sport}';
     delete from notifications where data ? 'ticketOrderId'`);
+});
+
+test('event tickets: seats wait for the payment page to close, and a payment that comes too late never takes someone else\'s', async () => {
+  await asSuper();
+  await db.exec('begin');
+  try {
+    const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
+    const [eng, rosa] = [await uid('u-eng'), await uid('u-p01')];
+    await db.exec(`delete from notifications where data ? 'ticketOrderId'`);
+    const sport = (await one(`insert into sports (name, category) values ('Fall Play', 'theater') returning id`)).id;
+    const season = (await one(`insert into sport_seasons (sport_id, name, starts_on, ends_on) values ('${sport}', 'Fall', app.school_today() - 30, app.school_today() + 30) returning id`)).id;
+    const show = (await one(`insert into sport_events (season_id, kind, title, starts_at) values ('${season}', 'performance', 'Opening night', now() + interval '3 days') returning id`)).id;
+    await db.exec(`insert into sport_coaches (sport_id, user_id) values ('${sport}', '${eng}'); insert into ticketed_events (event_id, on_sale) values ('${show}', true)`);
+    const seat = (await one(`insert into ticket_types (event_id, name, price_cents, capacity) values ('${show}', 'Seat', 750, 1) returning id`)).id;
+    const lawn = (await one(`insert into ticket_types (event_id, name, price_cents) values ('${show}', 'Lawn', 500) returning id`)).id;
+    const service = async (q: string) => { await asSuper(); await db.exec('set local role service_role'); const r = await rows(q); await db.exec('reset role'); return r; };
+    const start = (type = seat, n = 1) => one(`select ticket_order_start('${show}', '[{"typeId":"${type}","quantity":${n}}]') as o`).then((r) => r.o.orderId as string);
+    const opens = async (o: string, session: string) => (await service(`select ticket_order_checkout('${o}', '${session}', now() + interval '31 minutes') as ok`))[0].ok;
+    const refused = async (q: () => Promise<unknown>, re: RegExp) => { await db.exec('savepoint s'); await assert.rejects(q(), re); await db.exec('rollback to savepoint s'); };
+    const status = async (o: string, who = 'u-p01') => { await as(who); return (await one(`select ticket_order_status('${o}') as s`)).s.status; };
+    const pastTime = async (o: string) => { await asSuper(); await db.exec(`update ticket_orders set expires_at = now() - interval '10 minutes' where id = '${o}'`); };
+    const unsettled = async (o = 'null') => (await service(`select session from ticket_orders_unsettled(${o})`)).map((r) => r.session).sort();
+    const heard = async (o: string) => { await asSuper(); return (await rows(`select title from notifications where data->>'ticketOrderId' = '${o}'`)).map((r) => r.title); };
+
+    // Time runs out before the page was ever saved: nobody had the link, so the seat is free again.
+    await as('u-p01');
+    const never = await start();
+    await pastTime(never);
+    assert.equal(await status(never), 'cancelled');
+
+    // Rosa opens a payment page and its time passes without a word from Stripe: the seat stays Rosa's until Stripe answers.
+    const a = await start();
+    assert.equal(await opens(a, 'cs_a'), true);
+    assert.equal(await opens(a, 'cs_other'), false, 'one page per order');
+    assert.deepEqual(await unsettled(), [], 'still in time');
+    await pastTime(a);
+    assert.equal(await status(a), 'pending', 'not cancelled before anyone knows');
+    await as('u-p02');
+    await refused(() => start(), /Only 0 Seat tickets left/);
+    assert.deepEqual(await unsettled(), ['cs_a']);
+    assert.deepEqual(await unsettled(), [], 'asked, and not again for a few minutes');
+    assert.deepEqual(await unsettled(`'${a}'`), ['cs_a'], 'unless its buyer is waiting');
+
+    // Leaving asks for the page to be closed; the seat isn't free before that. Only the buyer can.
+    await as('u-p02');
+    await one(`select ticket_order_cancel('${a}')`);
+    assert.deepEqual((await one(`select ticket_orders_let_go('${show}') as ids`)).ids, []);
+    await as('u-p01');
+    await one(`select ticket_order_cancel('${a}')`);
+    assert.equal(await status(a), 'pending');
+    assert.deepEqual((await one(`select ticket_orders_let_go('${show}') as ids`)).ids, [a]);
+    await service(`select ticket_order_expired('${a}')`);
+    await service(`select ticket_order_expired('${a}')`);
+    assert.equal(await status(a), 'cancelled');
+
+    // Someone else buys the last seat, then Rosa's payment turns up after all: no ticket, and everyone who has to know does.
+    await as('u-p02');
+    const b = await start();
+    await opens(b, 'cs_b');
+    await service(`select ticket_order_paid('${b}', 'cs_b', 'pi_b')`);
+    for (let i = 0; i < 2; i++) await service(`select ticket_order_paid('${a}', 'cs_a', 'pi_a')`);
+    assert.deepEqual([await status(a), await status(b, 'u-p02')], ['refund', 'paid']);
+    assert.deepEqual(await heard(a), ['🎟️ Sold out: Fall Play: Opening night'], 'told once');
+    const leaders = await rows(`select user_id, body from notifications where data->>'ticketSalesEvent' = '${show}'`);
+    assert.ok(leaders.some((r) => r.user_id === eng) && leaders.every((r) => r.user_id !== rosa && /\$7\.50 for 1 ticket .*refund it in Stripe/.test(r.body)));
+    assert.equal(new Set(leaders.map((r) => r.user_id)).size, leaders.length);
+    assert.equal((await one(`select count(*)::int as n from audit_log where action = 'tickets.refund_due' and target_id = '${a}'`)).n, 1);
+    await as('u-p01');
+    assert.deepEqual((await one('select my_tickets() as t')).t, []);
+    await as('u-eng');
+    const sales = (await one(`select ticket_sales('${show}') as s`)).s;
+    assert.deepEqual(sales.map((x: any) => [x.id, x.refundDue]).sort(), [[a, true], [b, false]].sort());
+    const ev = (await one(`select ticket_event('${show}') as e`)).e;
+    assert.deepEqual([ev.types[0].sold, ev.types[0].left, ev.takingsCents], [1, 0, 750], 'never more seats than there are');
+    await asSuper();
+    const code = (await one(`select code from tickets where order_id = '${a}'`)).code;
+    await as('u-eng');
+    assert.match((await one(`select ticket_admit('${show}', '${code}') as r`)).r.message, /wasn't paid for/);
+
+    // Late, but the seats are still free (or there's no limit): they're Rosa's.
+    await as('u-p01');
+    const late = await start(lawn, 2);
+    await opens(late, 'cs_late');
+    await service(`select ticket_order_expired('${late}')`);
+    await service(`select ticket_order_paid('${late}', 'cs_late', 'pi_late')`);
+    assert.equal(await status(late), 'paid');
+    assert.deepEqual(await heard(late), ['🎟️ Your tickets: Fall Play: Opening night']);
+    await service(`select ticket_order_expired('${late}')`);
+    assert.equal(await status(late), 'paid', 'an old closing never undoes a payment');
+
+    // Let go while its payment page was being made: the page isn't handed out.
+    await as('u-p01');
+    const first = await start(lawn), second = await start(lawn);
+    assert.equal(await opens(first, 'cs_first'), false);
+    assert.equal(await opens(second, 'cs_second'), true);
+    await as('u-p01', true);
+    await refused(() => one(`select ticket_order_checkout('${second}', 'x', now())`), /permission denied/);
+    await refused(() => one('select * from ticket_orders_unsettled()'), /permission denied/);
+  } finally {
+    await db.exec('rollback');
+    await asSuper();
+  }
 });
 
 test('volunteer events: leaders group opportunities under an event like Harvest Fest', async () => {
@@ -5054,6 +5400,31 @@ test('delete my account: anyone deletes their own (type DELETE); a student with 
   // A parent: the login, the profile and what they wrote go; their child stays at school.
   await db.exec(`insert into posts (group_id, author_id, kind, body) values (${id('g-announce')}, '${parent}', 'message', 'Mine');
     insert into comments (post_id, author_id, body) select id, '${parent}', 'My reply' from posts where author_id = ${id('u-admin')} limit 1;`);
+  // Their files go too, once nothing shows them; what the school keeps (here, what they wrote to a teacher) keeps its file.
+  const thread = (await one(`insert into family_threads (student_id, teacher_id) values ('${kid}', ${id('u-sci')})
+    on conflict (student_id, teacher_id) do update set student_id = excluded.student_id returning id`)).id;
+  const mine = [`avatars/${parent}/me.jpg`, `avatars/children/${kid}/1.jpg`, `marketplace/${parent}/bike.jpg`, `boards/${parent}/art.jpg`, `volunteer/${parent}/fest.jpg`,
+    `chat-files/group/${await uid('g-announce')}/${parent}/a.jpg`, `chat-files/group/${await uid('g-announce')}/${parent}/b.pdf`, `chat-files/parents/${thread}/${parent}/note.pdf`];
+  const inBucket = (f: string) => [f.slice(0, f.indexOf('/')), f.slice(f.indexOf('/') + 1)];
+  const [me, child, bike, , , a, b, note] = mine.map((f) => inBucket(f)[1]);
+  await db.exec(`delete from app.unused_files; delete from storage.objects;
+    insert into storage.objects (bucket_id, name, owner) values ${mine.map((f) => `('${inBucket(f).join(`', '`)}', '${parent}')`).join(', ')};
+    update profiles set avatar_url = '${me}' where id = '${parent}'; update profiles set avatar_url = '${child}' where id = '${kid}';
+    insert into market_listings (seller_id, title, price_cents, condition, photo_path) values ('${parent}', 'Bike', 500, 'good', '${bike}');
+    insert into posts (group_id, author_id, kind, body, files) values (${id('g-announce')}, '${parent}', 'message', 'Two files',
+      '[{"kind":"image","path":"${a}"},{"kind":"pdf","path":"${b}"}]');
+    insert into family_messages (thread_id, author_id, body, files) values ('${thread}', '${parent}', 'See attached', '[{"kind":"pdf","path":"${note}"}]');
+    delete from app.unused_files;`);
+  const dropped = async () => { await asSuper(); return (await rows(`select bucket || '/' || path as f from app.unused_files order by 1`)).map((r) => r.f); };
+  const removeOwn = async () => (await rows(`delete from storage.objects where name = '${a}' returning name`)).length;
+  await as('u-p08');
+  assert.equal(await removeOwn(), 0, "the app can't delete a file a message still shows");
+  // A message that drops one of its files lets go of that one only.
+  await asSuper();
+  await db.exec(`begin; update posts set files = files - 1 where body = 'Two files'`);
+  assert.deepEqual(await dropped(), [mine[6]]);
+  await db.exec('rollback');
+  assert.deepEqual(await dropped(), []);
   await as('u-p08');
   assert.equal((await one(`select delete_my_account('DELETE') as r`)).r, 'deleted');
   await asSuper();
@@ -5061,6 +5432,17 @@ test('delete my account: anyone deletes their own (type DELETE); a student with 
   assert.equal((await rows(`select 1 from auth.users where id = '${parent}'`)).length, 0, 'login gone');
   assert.equal((await rows(`select 1 from posts where author_id = '${parent}' union all select 1 from comments where author_id = '${parent}'`)).length, 0);
   assert.equal((await rows(`select 1 from profiles where id = '${kid}'`)).length, 1, 'the child stays');
+  assert.deepEqual(await dropped(), [mine[0], mine[2], mine[5], mine[6]].sort(), 'their photo, their listing and the files of their posts');
+  assert.deepEqual((await rows(`select author_id from family_messages where thread_id = '${thread}' and files <> '[]'`)).map((r) => r.author_id), [null]);
+  await db.exec(`update app.unused_files set next_try = now(); set role service_role`);
+  const handed = (await rows('select * from unused_files_claim()')).map((r) => `${r.bucket}/${r.path}`).sort();
+  assert.deepEqual(handed, [mine[0], mine[2], mine[5], mine[6]].sort());
+  // A day later the sweep finds what no record ever used, and leaves the child's photo and the teacher's copy.
+  await asSuper();
+  await db.exec(`delete from app.unused_files; update storage.objects set created_at = now() - interval '2 days'; delete from storage.objects where name in ('${me}', '${bike}', '${a}', '${b}')`);
+  assert.equal((await one('select app.find_unused_files() as n')).n, 2);
+  assert.deepEqual(await dropped(), [mine[3], mine[4]].sort());
+  await db.exec(`delete from app.unused_files; delete from storage.objects; delete from family_threads where id = '${thread}'; update profiles set avatar_url = null where id = '${kid}'`);
   const logged = await one(`select actor_id, detail from audit_log where action = 'user.deleted_self' and target_id = '${parent}'`);
   assert.equal(logged.actor_id, null, 'their own account is gone');
   assert.equal(logged.detail.role, 'parent');
@@ -5583,11 +5965,11 @@ test('unused files: a file in use is never deleted, one a record let go of alway
     insert into storage.objects (bucket_id, name, created_at) values
       ('gallery', '${rosa}/lost.jpg', now() - interval '2 days'), ('gallery', '${rosa}/just-now.jpg', now()),
       ('absence-notes', '${rosa}/x/lost.jpg', now() - interval '25 hours'),
-      ('chat-files', 'group/x/${rosa}/a.jpg', now() - interval '9 days'), ('avatars', '${rosa}/1.jpg', now() - interval '9 days')`);
+      ('chat-files', 'elsewhere/x/${rosa}/a.jpg', now() - interval '9 days'), ('attachments', '${rosa}/1.jpg', now() - interval '9 days')`);
   assert.equal((await one(`select app.find_unused_files() as n`)).n, 2);
   assert.deepEqual(await list(), [`absence-notes/${rosa}/x/lost.jpg`, `gallery/${rosa}/lost.jpg`]);
-  assert.equal((await one(`select app.file_used('avatars', '${rosa}/1.jpg') as u`)).u, true, 'a bucket not listed always counts as used');
-  await db.exec(`insert into app.unused_files (bucket, path) values ('avatars', '${rosa}/1.jpg')`);
+  assert.equal((await one(`select app.file_used('attachments', '${rosa}/1.jpg') as u`)).u, true, 'a bucket not listed always counts as used');
+  await db.exec(`insert into app.unused_files (bucket, path) values ('attachments', '${rosa}/1.jpg')`);
   assert.deepEqual(await claim(), [`absence-notes/${rosa}/x/lost.jpg`, `gallery/${rosa}/lost.jpg`], 'and is never handed over');
   await asSuper();
   await db.exec(`delete from app.unused_files;
@@ -7422,7 +7804,7 @@ test("grade chats: each grade's parents (never teachers) in their children's gra
 
 // Notifications that only tell (the bell shows the whole message) and have no screen to open: the admin portal's
 // announcements to everyone or to roles.
-const TELL_ONLY = new Set(['send_notification']);
+const TELL_ONLY = new Set(['send_notification', 'tell_system_trouble']);
 
 test("chat extras: photos, videos and PDFs in every chat (only its people read them); Group Chat's events and sign-up lists", async () => {
   const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;

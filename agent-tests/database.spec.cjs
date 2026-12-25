@@ -4,7 +4,6 @@ const { SCHOOLS, schoolDir } = require('../schools/index.js');
 const { schoolDatabase } = require('./support/database.cjs');
 const { fixture } = require('./support/fixture.cjs');
 const { readScheduleFile, rowsToLoad } = require('../src/schedule/scheduleFile.ts');
-const { regression } = require('./support/check.cjs');
 
 const arrive = 'select * from carline_announce(null,35.0,-85.0)';
 const drill = "select * from critical_alert_send('weather','Test drill','Synthetic exercise')";
@@ -223,20 +222,17 @@ for (const school of SCHOOLS) describe(school + ' / migrations and school settin
     return (await ctx.one(`insert into app.email_queue (to_email,subject,body)
       values ('fixture@example.test','Exercise','Synthetic email') returning id`)).id;
   }
-  for (const [suffix, status] of [['a', 'sending'], ['b', 'failed']]) {
-    regression('R11' + suffix, 'Reclaim overdue ' + status + ' email after interruption or a temporary error',
-      'reclaimed', status, async () => {
-        const id = await enqueue();
-        assert.equal((await ctx.one('select * from email_claim(50)')).id, id);
-        if (status === 'failed') await ctx.rows("select email_done($1,'503 temporary outage')", [id]);
-        await ctx.rows(`update app.email_queue set send_after=now()-interval '2 days',
-          created_at=now()-interval '2 days' where id=$1`, [id]);
-        const claimed = await ctx.rows('select * from email_claim(50)');
-        if (claimed.length) {
-          assert.deepEqual(claimed.map(r => r.id), [id]);
-          return 'reclaimed';
-        }
-        return (await ctx.one('select status from app.email_queue where id=$1', [id])).status;
-      });
+  for (const [suffix, status] of [['a', 'interrupted'], ['b', 'temporarily refused']]) {
+    test('[R11' + suffix + '] Reclaim an email that was ' + status, async () => {
+      const id = await enqueue();
+      const first = await ctx.one('select * from email_claim(50)');
+      assert.equal(first.id, id);
+      if (suffix === 'b') assert.equal((await ctx.one("select email_done($1,'503 temporary outage') as ok", [id])).ok, true);
+      assert.deepEqual(await ctx.rows('select * from email_claim(50)'), [], 'not while it may still be going out, nor at once');
+      await ctx.rows(`update app.email_queue set send_after=now()-interval '10 minutes', claim_until=now()-interval '1 second' where id=$1`, [id]);
+      const again = await ctx.one('select * from email_claim(50)');
+      assert.deepEqual([again.id, again.sender, again.body], [id, first.sender, first.body]);
+      assert.notEqual(again.claim, first.claim);
+    });
   }
 });

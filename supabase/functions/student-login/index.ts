@@ -5,7 +5,7 @@
  * activities carry over) and app.handle_new_user emails the child how to sign in.
  * Deployed with JWT verification on (scripts/supabase_setup.mjs).
  */
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',

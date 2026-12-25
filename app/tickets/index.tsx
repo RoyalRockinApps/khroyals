@@ -15,21 +15,30 @@ import { PAST_STYLE } from '../../src/calendar/PastToggle';
 import { clock } from '../../src/carline/format';
 import { QrCode } from '../../src/share/QrCode';
 import { when, NAVY, GOLD } from '../../src/sports/ui';
-import { shortCode, ticketCount, ticketQr } from '../../src/tickets/labels';
+import { shortCode, SOLD_OUT_REFUND, ticketCount, ticketQr } from '../../src/tickets/labels';
 import { C, Card, H, Loading, P, s } from '../../src/ui';
 
-/** After Stripe: wait (up to 20 seconds) for its webhook to mark the order paid. */
+/** After Stripe: wait (up to 20 seconds) for its webhook to mark the order paid; or, leaving without paying, let the seats go. */
 export function useOrderConfirmation(order: string | undefined, result: string | undefined, onPaid: () => void) {
-  const [state, setState] = useState<'waiting' | 'paid' | 'cancelled' | 'slow' | null>(order ? 'waiting' : null);
+  const [state, setState] = useState<'waiting' | 'paid' | 'cancelled' | 'slow' | 'left' | 'refund' | null>(order ? 'waiting' : null);
   useEffect(() => {
     if (!order) return;
-    if (result !== 'paid') { setState('cancelled'); cancelTicketOrder(order).catch(() => {}); return; }
+    if (result !== 'paid') {
+      let here = true;
+      void cancelTicketOrder(order).then((st) => {
+        if (!here) return;
+        setState(st === 'paid' || st === 'refund' || st === 'cancelled' ? st : 'left');
+        if (st === 'paid') onPaid();
+      });
+      return () => { here = false; };
+    }
     let tries = 0;
     const t = setInterval(async () => {
       tries += 1;
       const st = await ticketOrderStatus(order).catch(() => null);
       if (st?.status === 'paid') { clearInterval(t); setState('paid'); onPaid(); }
-      else if (st?.status === 'cancelled' || tries >= 14) { clearInterval(t); setState(st?.status === 'cancelled' ? 'cancelled' : 'slow'); }
+      else if (st?.status === 'cancelled' || st?.status === 'refund') { clearInterval(t); setState(st.status); }
+      else if (tries >= 14) { clearInterval(t); setState('slow'); }
     }, 1500);
     return () => clearInterval(t);
   }, [order, result, onPaid]);
@@ -52,10 +61,12 @@ export default function MyTickets() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.pad} refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}>
       {header}
-      {confirming === 'waiting' && <Banner color={C.primary} icon="hourglass" text="Confirming your payment…" />}
+      {confirming === 'waiting' && <Banner color={C.primary} icon="hourglass" text={result === 'paid' ? 'Confirming your payment…' : 'One moment…'} />}
       {confirming === 'paid' && <Banner color="#15803D" icon="checkmark-circle" text="Paid. Your tickets are below, and we sent you a notification." />}
       {confirming === 'slow' && <Banner color={C.primary} icon="time" text="Your payment is still being confirmed. Your tickets appear here in a minute; pull down to refresh." />}
       {confirming === 'cancelled' && <Banner color={C.muted} icon="close-circle" text="Payment cancelled. You weren't charged." />}
+      {confirming === 'left' && <Banner color={C.muted} icon="close-circle" text="You left the payment page. If you did pay, your tickets appear here in a few minutes." />}
+      {confirming === 'refund' && <Banner color="#B45309" icon="alert-circle" text={SOLD_OUT_REFUND} />}
 
       {tickets.length === 0 && (
         <Card>

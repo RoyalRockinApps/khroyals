@@ -54,7 +54,7 @@ function device({ store = memoryStore(), page, one, sign, some, links = [] } = {
   const api = fixture('src/api/session.ts', {
     './client': client, './storage': media, '@react-native-async-storage/async-storage': store,
     './mappers': { toPerson: (p, avatar) => ({ id: p.id, schoolRole: p.school_role, avatar }) },
-    './oneSession': { claimSession: async () => {}, deviceChoice: () => null }, './offline': require('../src/api/offline.ts'), './mockApi': {},
+    './oneSession': { claimSession: async () => {}, deviceChoice: () => null, leaveScope: async () => 'global' }, './offline': require('../src/api/offline.ts'), './mockApi': {},
     '../homeSnapshot': { clearHomeSnapshot() {} },
   }, clock);
   const family = () => {
@@ -194,23 +194,25 @@ test('After sign-out a delayed board image must be looked up again for the next 
   });
 
 for (const kind of ['avatars', 'boards']) {
-  regression(kind === 'avatars' ? 'R41a' : 'R41b',
-    'Failed renewal must drop expired links for ' + kind,
-    '', 'image-one', async () => {
-      let calls = 0;
-      const { media, advance } = device({
-        sign: paths => ++calls === 1 ? signed(paths) : { data: null, error: { message: 'Offline' } },
-      });
-      const read = async () => {
-        if (kind === 'avatars') { await media.signAvatars(['one']); return media.avatarUrl('one'); }
-        return (await media.signedPhotoUrls('boards', ['one'])).one ?? '';
-      };
-      assert.equal(await read(), 'image-one');
-      advance((kind === 'avatars' ? 24 : 1) * HOUR + 1);
-      const after = await read();
-      assert.equal(calls, 2);
-      return after;
-    });
+  test('[R41' + (kind === 'avatars' ? 'a' : 'b') + '] Failed renewal keeps a working link and drops an expired one for ' + kind, async () => {
+    let calls = 0, offline = false;
+    const { media, advance } = device({ sign: paths => { calls++; return offline ? { data: null, error: { message: 'Offline' } } : signed(paths); } });
+    const read = async () => {
+      if (kind === 'avatars') { await media.signAvatars(['one']); return media.avatarUrl('one'); }
+      return (await media.signedPhotoUrls('boards', ['one'])).one ?? '';
+    };
+    const life = (kind === 'avatars' ? 24 : 1) * HOUR;
+    assert.equal(await read(), 'image-one');
+    offline = true;
+    advance(life * 0.95);
+    assert.equal(await read(), 'image-one', 'still good while the renewal cannot get through');
+    advance(life * 0.05 + 1);
+    assert.equal(await read(), '');
+    if (kind === 'avatars') assert.equal(media.avatarUrl('one'), '', 'without asking again too');
+    assert.equal(calls, 3);
+    offline = false;
+    assert.equal(await read(), 'image-one', 'back once it is renewed');
+  });
 }
 
 // A parent's children on a phone whose directory hasn't come yet: the real session, car line and pickup modules together.

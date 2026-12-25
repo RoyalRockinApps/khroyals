@@ -10,10 +10,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { errorText, saveTicketEvent, ticketEvent, ticketSales, ticketSetup, type TicketEvent, type TicketSale } from '../../src/api/connect';
 import { DateField, TimeField, toTimeString } from '../../src/forms/DateTimeField';
 import { NAVY, GOLD, when } from '../../src/sports/ui';
-import { money, priceText, toCents } from '../../src/tickets/labels';
-import { Button, C, Card, Field, H, Loading, P, s } from '../../src/ui';
-
-type Row = { id?: string; name: string; price: string; limit: string };
+import { amountHint } from '../../src/money';
+import { money, priceText, readTicketRows, reviewTickets, TICKET_LIMITS, type TicketDraft, type TicketRow } from '../../src/tickets/labels';
+import { ask, Button, C, Card, Field, H, Loading, P, s } from '../../src/ui';
 
 const localDate = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -24,11 +23,13 @@ export default function ManageTickets() {
   const [error, setError] = useState<string | null>(null);
   const [stripe, setStripe] = useState(true);
   const [onSale, setOnSale] = useState(false);
-  const [rows, setRows] = useState<Row[]>([]);
+  const [rows, setRows] = useState<TicketRow[]>([]);
   const [closeDay, setCloseDay] = useState('');
   const [closeTime, setCloseTime] = useState('');
   const [max, setMax] = useState('10');
   const [busy, setBusy] = useState(false);
+  /** By the Save button: what to fix, or that it's saved. */
+  const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
 
   const load = useCallback(() => {
     ticketEvent(event).then((e) => {
@@ -49,24 +50,22 @@ export default function ManageTickets() {
   if (!ev) return <>{header}<Loading /></>;
   if (!ev.leader) return <View style={[s.screen, s.pad]}>{header}<Card><P>Selling tickets is for the activity's coaches and directors.</P></Card></View>;
 
-  const set = (i: number, patch: Partial<Row>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
-  const save = async () => {
-    const types = [];
-    for (const r of rows.filter((x) => x.name.trim() || x.price.trim())) {
-      const priceCents = toCents(r.price || '0');
-      if (!r.name.trim()) return Alert.alert('Almost there', 'Give each kind of ticket a name, like Adult or Student.');
-      if (priceCents == null) return Alert.alert('Almost there', `Type ${r.name}'s price in dollars, like 10 or 7.50 (0 for free).`);
-      const capacity = r.limit.trim() ? Number(r.limit) : null;
-      if (capacity != null && !(Number.isInteger(capacity) && capacity > 0)) return Alert.alert('Almost there', `${r.name}'s limit is a number of tickets, or leave it empty.`);
-      types.push({ id: r.id, name: r.name.trim(), priceCents, capacity });
-    }
+  const set = (i: number, patch: Partial<TicketRow>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const save = async (types: TicketDraft[]) => {
     const closesAt = closeDay && closeTime ? (() => { const [y, m, d] = closeDay.split('-').map(Number); const [h, mi] = closeTime.split(':').map(Number); return new Date(y, m - 1, d, h, mi).toISOString(); })() : null;
-    setBusy(true);
+    setBusy(true); setNote(null);
     try {
       await saveTicketEvent(ev.eventId, { onSale, closesAt, maxPerOrder: Number(max) || 10, types });
       load();
-      Alert.alert('Saved', onSale ? 'Tickets are on sale. Families see a Tickets button on this event in Activities.' : 'Saved. Tickets aren’t on sale until you switch it on.');
-    } catch (e) { Alert.alert('Tickets', errorText(e)); } finally { setBusy(false); }
+      setNote({ ok: true, text: onSale ? 'Saved. Families see a Tickets button on this event in Activities.' : 'Saved. Tickets aren’t on sale until you switch it on.' });
+    } catch (e) { setNote({ ok: false, text: errorText(e) }); } finally { setBusy(false); }
+  };
+  /** Going on sale shows the prices and limits as families will see them first. */
+  const check = () => {
+    const read = readTicketRows(rows);
+    if (read.problem != null) return setNote({ ok: false, text: read.problem });
+    if (!onSale) return save(read.types);
+    ask(ev.onSale ? 'Save these tickets?' : 'Put these on sale?', reviewTickets(read.types), ev.onSale ? 'Save' : 'Put on sale', () => save(read.types));
   };
 
   const sold = ev.types.reduce((n, t) => n + (t.sold ?? 0), 0), admitted = ev.types.reduce((n, t) => n + (t.admitted ?? 0), 0);
@@ -107,13 +106,14 @@ export default function ManageTickets() {
       </Card>
 
       <H>Kinds of ticket</H>
+      <P muted>Every kind needs a price: 0 for a free one.</P>
       {rows.map((r, i) => {
         const t = ev.types.find((x) => x.id === r.id);
         return (
           <Card key={r.id ?? `new-${i}`}>
-            <View style={[s.row, { gap: 8 }]}>
+            <View style={[s.row, { gap: 8, alignItems: 'flex-start' }]}>
               <Field label="Name" value={r.name} onChangeText={(name) => set(i, { name })} placeholder="Adult" maxLength={60} style={{ flex: 2, minWidth: 0 }} />
-              <Field label="Price ($)" value={r.price} onChangeText={(price) => set(i, { price })} placeholder="10" keyboardType="decimal-pad" style={{ flex: 1, minWidth: 0 }} />
+              <Field label="Price ($)" value={r.price} onChangeText={(price) => set(i, { price })} placeholder="10" keyboardType="decimal-pad" {...amountHint(r.price, TICKET_LIMITS)} style={{ flex: 1, minWidth: 0 }} />
               <Field label="Limit" value={r.limit} onChangeText={(limit) => set(i, { limit: limit.replace(/[^0-9]/g, '') })} placeholder="None" keyboardType="number-pad" style={{ flex: 1, minWidth: 0 }} />
             </View>
             <View style={[s.row, { justifyContent: 'space-between' }]}>
@@ -133,7 +133,8 @@ export default function ManageTickets() {
         <TimeField label="Time" optional value={closeTime} onChange={setCloseTime} style={{ flex: 1 }} />
       </View>
       <Field label="Most tickets in one order" value={max} onChangeText={(v) => setMax(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" maxLength={2} />
-      <Button label={busy ? 'Saving…' : 'Save'} disabled={busy} onPress={save} />
+      {note && <Text accessibilityLiveRegion="polite" style={{ color: note.ok ? '#15803D' : C.danger, fontWeight: '700' }}>{note.text}</Text>}
+      <Button label={busy ? 'Saving…' : 'Save'} disabled={busy} onPress={check} />
 
       {sales.length > 0 && <H>Who bought ({sales.length})</H>}
       {sales.map((o) => (
@@ -142,7 +143,8 @@ export default function ManageTickets() {
             <Text style={{ fontWeight: '800', color: C.ink, flex: 1 }}>{o.buyer}</Text>
             <Text style={{ fontWeight: '800', color: C.ink }}>{money(o.totalCents)}</Text>
           </View>
-          <P muted>{o.tickets} · {o.admitted} of {o.count} in · {new Date(o.paidAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</P>
+          {o.refundDue && <Text style={{ color: '#B45309', fontWeight: '700' }}>Refund needed: paid after these sold out, so no tickets were given.</Text>}
+          <P muted>{o.tickets} · {o.refundDue ? '' : `${o.admitted} of ${o.count} in · `}{new Date(o.paidAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</P>
         </Card>
       ))}
     </ScrollView>

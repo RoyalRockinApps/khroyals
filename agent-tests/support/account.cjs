@@ -22,7 +22,7 @@ function phone(store = memoryStore()) {
   const home = fixture('src/homeSnapshot.ts', { ...imports, './api/client': imports['./client'], './api/offline': require('../../src/api/offline.ts'), react: require('react') });
   const api = fixture('src/api/session.ts', {
     ...imports, './mockApi': {}, '../homeSnapshot': home, './storage': { clearSignedUrls() {} },
-    './mappers': {}, './oneSession': { deviceChoice: () => null }, './offline': require('../../src/api/offline.ts'),
+    './mappers': {}, './oneSession': { deviceChoice: () => null, leaveScope: async () => 'global' }, './offline': require('../../src/api/offline.ts'),
   });
   function change(id) {
     uid = id;

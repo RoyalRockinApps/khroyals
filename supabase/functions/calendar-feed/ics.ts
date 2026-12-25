@@ -15,7 +15,7 @@ export type FeedEvent = {
 
 /** Text values: backslash, semicolon, comma and line breaks escaped. */
 export const escapeText = (s: string) =>
-  s.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 
 /** Lines longer than 75 bytes are folded: CRLF and a space, never splitting a character. */
 export function fold(line: string): string {

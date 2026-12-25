@@ -6,7 +6,7 @@
  * the list once it's really gone from Storage, and hands back the ones that aren't later.
  * Deploy with JWT verification off (scripts/supabase_setup.mjs does it).
  */
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false },

@@ -60,8 +60,8 @@ relatives such as grandparents get a Family account the office sets up.
   payment page and never reach the app or the school.
 - **How the app is used:** which parts of the app each person opens each day, counted so the school knows what's
   used. Reports show only totals, never what one person opened. These records are erased after 400 days.
-- **Devices:** a notification token for each phone, so the app can send notifications, and a security key made on
-  your device, so your sign-in can't be used from anywhere else.
+- **Devices:** a notification token for each phone, so the app can send notifications, a 30-day record of whether
+  each one got through, and a security key made on your device, so your sign-in can't be used from anywhere else.
 
 The app has no advertising, doesn't track you across other apps or websites, and doesn't use your information for
 marketing. We don't sell, rent or trade personal information.

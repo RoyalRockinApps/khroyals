@@ -1,7 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { fixture } = require('./support/fixture.cjs');
-const { regression } = require('./support/check.cjs');
 const { SCHOOLS, DEFAULT, schoolDir } = require('../schools/index.js');
 const ics = require('../supabase/functions/calendar-feed/ics.ts');
 const smore = require('../supabase/functions/import-newsletter/smore.ts');
@@ -14,12 +13,12 @@ function handler(name, { db = {}, imports = {}, env = {}, fetch = assert.fail, c
   const sdk = { createClient: client || (() => db) };
   const config = { SUPABASE_URL: origin, SUPABASE_ANON_KEY: 'fixture', ...env };
   fixture('supabase/functions/' + name + '/index.ts', {
-    'npm:@supabase/supabase-js@2': sdk, 'npm:@supabase/supabase-js@2.118.0': sdk, ...imports,
-  }, { Deno: { env: { get: key => config[key] }, serve: fn => { serve = fn; } }, fetch });
+    'npm:@supabase/supabase-js@2.118.0': sdk, ...imports,
+  }, { Deno: { env: { get: key => config[key] }, serve: fn => { serve = fn; } }, fetch, console: { ...console, error() {} } });
   assert.equal(typeof serve, 'function');
   return (path = '', body, signedIn = true) => serve(new Request(origin + '/' + name + path, {
-    method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined,
-    headers: signedIn ? { Authorization: 'Fixture', 'x-device-proof': 'local' } : {},
+    method: body ? 'POST' : 'GET', body: typeof body === 'object' ? JSON.stringify(body) : body,
+    headers: typeof signedIn === 'object' ? signedIn : signedIn ? { Authorization: 'Fixture', 'x-device-proof': 'local' } : {},
   }));
 }
 
@@ -144,40 +143,55 @@ test('Long multilingual calendar fields fold without losing characters', () => {
   assert.ok(folded.split('\r\n').every(line => Buffer.byteLength(line) <= 75));
   assert.equal(folded.replaceAll('\r\n ', ''), text);
 });
-regression('R20', 'Calendar text escapes semicolons along with commas and newlines',
-  'A\\; B\\, C\\nD', 'A; B\\, C\\nD', () => ics.escapeText('A; B, C\nD'));
+test('[R20] Calendar text escapes semicolons along with commas and newlines', () => {
+  assert.equal(ics.escapeText('A; B, C\nD'), 'A\\; B\\, C\\nD');
+});
 
 const checkout = { eventId: 'game', items: [{ typeId: 'seat', quantity: 2 }], back: 'app' };
-function tickets({ school = DEFAULT, free = false, setup = true, failedSave = false, unavailable = false } = {}) {
-  const calls = [], forms = [];
+// The buyer's and the service's database, and Stripe with one payment page (`page`: how it stands when asked).
+function tickets({ school = DEFAULT, free = false, setup = true, failing = [], refuses = [], unavailable = false, page = 'open', earlier = [], due = [], env = {} } = {}) {
+  const calls = [], forms = [], asked = [];
   const expo = require(schoolDir(school) + '/app.json').expo;
   const webApp = require(schoolDir(school) + '/school.ts').SCHOOL.webApp;
   const order = { orderId: 'abcd', title: 'Exhibition', totalCents: free ? 0 : 1000, free,
     lines: [{ name: 'Seat', priceCents: free ? 0 : 500, quantity: 2 }] };
+  let settled = null;
   const db = { rpc: async (name, args) => {
     calls.push([name, args]);
-    if (name === 'ticket_order_start') return { data: order };
-    if (name === 'ticket_order_checkout' && failedSave) return { error: { message: 'Save failed' } };
-    return { data: null };
+    if (failing.includes(name)) return { error: { message: 'Save failed' } };
+    if (name === 'ticket_order_paid') settled = 'paid';
+    if (name === 'ticket_order_expired') settled = 'cancelled';
+    return { data: { ticket_order_start: order, ticket_orders_let_go: earlier, ticket_order_checkout: !refuses.includes(name),
+      ticket_orders_unsettled: args?.p_order ? [{ order_id: args.p_order, session: 'cs_' + args.p_order }] : due,
+      ticket_order_status: { status: settled ?? 'pending' } }[name] ?? null };
   } };
   const run = handler('tickets', {
     imports: { './pkpass.ts': {}, './stripe.ts': stripe, './wallet.ts': {} }, db,
-    env: { SCHOOL: school, WEB_APP: webApp, APP_SCHEME: expo.scheme,
-      ...(setup ? { STRIPE_SECRET_KEY: 'example', STRIPE_WEBHOOK_SECRET: 'example' } : {}) },
+    env: { WEB_APP: webApp, APP_SCHEME: expo.scheme,
+      ...(setup ? { STRIPE_SECRET_KEY: 'example', STRIPE_WEBHOOK_SECRET: 'example' } : {}), ...env },
     fetch: async (url, init) => {
-      forms.push(init.body);
+      asked.push((init.method ?? 'GET') + ' ' + new URL(url).pathname.split('/sessions')[1]);
       if (unavailable) return Response.json({ error: { message: 'Unavailable' } }, { status: 503 });
+      const about = /sessions\/([^/]+)/.exec(url);
+      if (about) {
+        const state = typeof page === 'function' ? page(about[1]) : page;
+        if (state === 'missing') return Response.json({ error: { code: 'resource_missing' } }, { status: 404 });
+        if (url.endsWith('/expire')) return state === 'open' ? Response.json({ status: 'expired', payment_status: 'unpaid' }) : Response.json({ error: { message: 'Not open' } }, { status: 400 });
+        return Response.json({ paid: { status: 'complete', payment_status: 'paid', payment_intent: 'pi' }, processing: { status: 'complete', payment_status: 'unpaid' }, expired: { status: 'expired', payment_status: 'unpaid' } }[state]);
+      }
+      forms.push(init.body);
       return Response.json({ id: 'example', expires_at: 1900000000, url: origin + '/payment' });
     },
   });
-  return { run, calls, forms, webApp, scheme: expo.scheme };
+  const names = () => calls.map(c => c[0]);
+  return { run, calls, names, forms, asked, webApp, scheme: expo.scheme };
 }
 test('Free tickets bypass the payment provider and paid session creation', async () => {
   const flow = tickets({ free: true });
   const result = await flow.run('/checkout', checkout);
   assert.deepEqual(await result.json(), { free: true, orderId: 'abcd' });
   assert.equal(flow.forms.length, 0);
-  assert.deepEqual(flow.calls.map(c => c[0]), ['ticket_order_start']);
+  assert.deepEqual(flow.names(), ['ticket_orders_let_go', 'ticket_order_start']);
 });
 test('Paid checkout passes the ordered quantity and records the returned provider session', async () => {
   const flow = tickets();
@@ -185,45 +199,96 @@ test('Paid checkout passes the ordered quantity and records the returned provide
   assert.equal(result.status, 200);
   assert.equal(flow.forms[0].get('line_items[0][quantity]'), '2');
   assert.equal(flow.forms[0].get('line_items[0][price_data][unit_amount]'), '500');
-  assert.equal(flow.calls[1][0], 'ticket_order_checkout');
-  assert.equal(flow.calls[1][1].p_session, 'example');
+  assert.deepEqual(flow.names(), ['ticket_orders_let_go', 'ticket_order_start', 'ticket_order_checkout']);
+  assert.equal(flow.calls[2][1].p_session, 'example');
 });
 for (const [name, opts, status] of [['missing setup', { setup: false }, 503], ['unavailable provider', { unavailable: true }, 502]]) {
   test('Ticket reservation is released on ' + name, async () => {
     const flow = tickets(opts);
     const result = await flow.run('/checkout', checkout);
     assert.equal(result.status, status);
-    assert.deepEqual(flow.calls[1], ['ticket_order_cancel', { p_order: 'abcd' }]);
+    assert.deepEqual(flow.calls.at(-1), ['ticket_order_cancel', { p_order: 'abcd' }]);
   });
 }
-regression('R18', 'A failed checkout persistence step withholds the payment URL',
-  'withheld', [200, origin + '/payment'], async () => {
-    const flow = tickets({ failedSave: true });
+for (const [name, opts] of [['fails', { failing: ['ticket_order_checkout'] }], ['finds the order let go', { refuses: ['ticket_order_checkout'] }]]) {
+  test('[R18] A checkout persistence step that ' + name + ' withholds the payment URL and closes the page', async () => {
+    const flow = tickets(opts);
     const result = await flow.run('/checkout', checkout);
-    assert.equal(flow.calls[1][0], 'ticket_order_checkout');
-    const body = await result.json();
-    return result.status >= 400 && !body.url ? 'withheld' : [result.status, body.url];
+    assert.equal(result.status, 503);
+    assert.equal((await result.json()).url, undefined);
+    assert.deepEqual(flow.asked, ['POST ', 'POST /example/expire']);
+    assert.equal(flow.names().at(-1), 'ticket_order_cancel');
   });
-for (const school of SCHOOLS) {
-  const destinations = school => {
-    const { webApp, scheme } = tickets({ school });
-    return [scheme + '://tickets', new URL('tickets', webApp).href];
-  };
-  const exercise = async () => {
-    const { run } = tickets({ school });
-    return Promise.all(['app', 'web'].map(async to => {
-      const response = await run('/back?order=abcd&result=paid&to=' + to);
-      assert.equal(response.status, 302);
-      const location = new URL(response.headers.get('Location'));
-      assert.equal(location.searchParams.get('order'), 'abcd');
-      assert.equal(location.searchParams.get('result'), 'paid');
-      return location.href.split('?')[0];
-    }));
-  };
-  const label = school + ' checkout returns to its own app and web routes';
-  if (school === 'wca') regression('R19', label, destinations(school), destinations(DEFAULT), exercise);
-  else test(label, async () => assert.deepEqual(await exercise(), destinations(school)));
 }
+test('Starting over closes the earlier payment page before any seats are chosen again', async () => {
+  const flow = tickets({ earlier: ['first'] });
+  assert.equal((await flow.run('/checkout', checkout)).status, 200);
+  assert.deepEqual(flow.asked, ['POST /cs_first/expire', 'POST ']);
+  assert.deepEqual(flow.names(), ['ticket_orders_let_go', 'ticket_orders_unsettled', 'ticket_order_expired', 'ticket_order_start', 'ticket_order_checkout']);
+});
+test('Starting over after an earlier payment went through does not charge again', async () => {
+  const flow = tickets({ earlier: ['first'], page: 'paid' });
+  const result = await flow.run('/checkout', checkout);
+  assert.equal(result.status, 409);
+  assert.match((await result.json()).error, /earlier payment.*My Tickets/);
+  assert.equal(flow.forms.length, 0);
+  assert.equal(flow.calls.at(-1)[1].p_payment, 'pi');
+});
+for (const [page, status, wrote] of [['open', 'cancelled', 'ticket_order_expired'], ['expired', 'cancelled', 'ticket_order_expired'], ['missing', 'cancelled', 'ticket_order_expired'],
+  ['paid', 'paid', 'ticket_order_paid'], ['processing', 'pending', null]]) {
+  test('Leaving a payment page that is ' + page + ' leaves the order ' + status, async () => {
+    const flow = tickets({ page });
+    const result = await flow.run('/cancel', { orderId: 'abcd' });
+    assert.deepEqual(await result.json(), { status });
+    assert.deepEqual(flow.names().filter(n => /paid|expired/.test(n)), wrote ? [wrote] : []);
+  });
+}
+test('Leaving while the provider is unavailable keeps the seats held', async () => {
+  const flow = tickets({ unavailable: true });
+  assert.deepEqual(await (await flow.run('/cancel', { orderId: 'abcd' })).json(), { status: 'pending' });
+  assert.ok(!flow.names().includes('ticket_order_expired'));
+});
+test('The regular check settles every overdue page and reports one it could not', async () => {
+  const due = ['a', 'b', 'c'].map(x => ({ order_id: x, session: 'cs_' + x }));
+  const page = id => ({ cs_a: 'paid', cs_b: 'expired', cs_c: 'processing' })[id];
+  const flow = tickets({ due, page });
+  const result = await flow.run('/settle', {});
+  assert.deepEqual([result.status, await result.json()], [200, { settled: 2, of: 3 }]);
+  assert.equal((await tickets({ due, page, failing: ['ticket_order_expired'] }).run('/settle', {})).status, 500);
+  assert.deepEqual((await (await tickets({ setup: false, due }).run('/settle', {})).json()), { settled: 0 });
+});
+async function webhook(event, opts) {
+  const flow = tickets(opts), body = JSON.stringify(event), t = Math.floor(Date.now() / 1000);
+  const result = await flow.run('/stripe', body, { 'Stripe-Signature': 't=' + t + ',v1=' + await stripe.hmacHex('example', t + '.' + body) });
+  return { status: result.status, names: flow.names() };
+}
+for (const [type, payment, name] of [['expired', 'unpaid', 'ticket_order_expired'], ['async_payment_failed', 'unpaid', 'ticket_order_expired'], ['completed', 'paid', 'ticket_order_paid'], ['async_payment_succeeded', 'paid', 'ticket_order_paid']]) {
+  test('A webhook that could not be saved is sent again: ' + type, async () => {
+    const event = { type: 'checkout.session.' + type, data: { object: { id: 'example', payment_status: payment, metadata: { order_id: 'abcd' } } } };
+    assert.deepEqual(await webhook(event), { status: 200, names: [name] });
+    assert.deepEqual(await webhook(event, { failing: [name] }), { status: 500, names: [name] });
+  });
+}
+for (const school of SCHOOLS) {
+  test((school === 'wca' ? '[R19] ' : '') + school + ' checkout returns to its own app and web routes', async () => {
+    const { run, webApp, scheme } = tickets({ school });
+    for (const [to, own] of [['app', scheme + '://tickets'], ['web', new URL('tickets', webApp).href]]) {
+      for (const result of ['paid', 'cancel']) {
+        const response = await run('/back?order=abcd&result=' + result + '&to=' + to);
+        assert.equal(response.status, 302);
+        assert.equal(response.headers.get('Location'), own + '?order=abcd&result=' + result);
+      }
+    }
+  });
+}
+test('A school without its addresses set never sends a buyer to another school', async () => {
+  const { run } = tickets({ env: { WEB_APP: '', APP_SCHEME: '' } });
+  for (const to of ['app', 'web']) {
+    const response = await run('/back?order=abcd&result=paid&to=' + to);
+    assert.deepEqual([response.status, response.headers.get('Location')], [200, null]);
+    assert.match(await response.text(), /My Tickets/);
+  }
+});
 
 async function dispatch() {
   const calls = [];
@@ -232,6 +297,7 @@ async function dispatch() {
   const db = { rpc: async (name, args) => {
     calls.push([name, args]);
     if (name === 'push_claim') return { data: calls.length === 1 ? [note] : [] };
+    if (name === 'push_receipts_claim') return { data: [] };
     return { data: true };
   } };
   const delivery = fixture('supabase/functions/send-push/delivery.ts', {}, {
@@ -240,17 +306,18 @@ async function dispatch() {
   const run = handler('send-push', { db, imports: { './delivery.ts': delivery } });
   const result = await run();
   assert.equal(result.status, 200);
-  assert.deepEqual(await result.json(), { processed: 1, sent: 1 });
+  assert.deepEqual(await result.json(), { processed: 1, sent: 1, answered: 0 });
   return calls;
 }
 test('The push worker checkpoints and releases the same claimed notification', async () => {
   const calls = await dispatch();
-  assert.deepEqual(calls.map(([name]) => name), ['push_claim', 'push_progress', 'push_release', 'push_claim']);
+  assert.deepEqual(calls.map(([name]) => name), ['push_claim', 'push_progress', 'push_release', 'push_claim', 'push_receipts_claim']);
   assert.equal(calls[1][1].p_claim, 'fixture');
   assert.equal(calls[2][1].p_claim, 'fixture');
 });
-regression('R10', 'Keep the accepted provider ticket ID for later delivery checks', true, false, async () =>
-  JSON.stringify(await dispatch()).includes('receipt-example'));
+test('[R10] Keep the accepted provider ticket ID for later delivery checks', async () => {
+  assert.deepEqual((await dispatch())[1][1].p_results, [{ token: 'example', ticket: 'receipt-example', error: null }]);
+});
 
 // remove-files: the database's list, claimed a batch at a time; Storage deletes what it can.
 function sweeper(batches, { broken = [], stays = [], throws = false } = {}) {

@@ -65,15 +65,26 @@ export function subscribeLinks(supabaseUrl: string, token: string, name: string)
   };
 }
 
-/** A date and 24-hour time on the school's clock (Central time) → the exact moment (ISO, UTC). */
+const CENTRAL = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+/** How far Central time is from UTC at this moment, in milliseconds (−5 hours in summer, −6 in winter). */
+function centralOffset(at: number) {
+  const parts = CENTRAL.formatToParts(new Date(at));
+  const part = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  return Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute')) - at;
+}
+
+/**
+ * A date and 24-hour time on the school's clock (Central time) → the exact moment (ISO, UTC). The offset is the one in
+ * force at that moment, not a few hours before it, so the days the clocks change are right too. A time the clocks skip
+ * (2:30 AM in March) is taken an hour later; one that comes twice (1:30 AM in November) is the first.
+ */
 export function chicagoIso(date: string, time: string): string {
   const [y, m, d] = date.split('-').map(Number);
   const [h, mi] = time.split(':').map(Number);
-  const guess = Date.UTC(y, m - 1, d, h, mi);
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(new Date(guess));
-  const part = (t: string) => Number(parts.find((p) => p.type === t)?.value);
-  const shown = Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'));
-  return new Date(guess + (guess - shown)).toISOString();
+  const wall = Date.UTC(y, m - 1, d, h, mi);
+  const first = wall - centralOffset(wall), second = wall - centralOffset(first);
+  const at = first === second || centralOffset(second) === centralOffset(first) ? second : Math.max(first, second);
+  return new Date(at).toISOString();
 }

@@ -3,8 +3,8 @@
  * and signature (a detached PKCS#7 signature of the manifest, made with the school's Pass Type ID
  * certificate and Apple's WWDR intermediate), zipped. Deno only (node-forge, fflate).
  */
-import forge from 'npm:node-forge@1.3.1';
-import { zipSync } from 'npm:fflate@0.8.2';
+import forge from 'npm:node-forge@1.4.5';
+import { zipSync } from 'npm:fflate@0.8.4';
 import { PASS_IMAGES } from './images.ts';
 import { manifestFor } from './wallet.ts';
 

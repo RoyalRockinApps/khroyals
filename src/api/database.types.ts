@@ -4650,6 +4650,7 @@ export type Database = {
         Args: { p_limit?: number }
         Returns: {
           body: string
+          claim: string
           id: string
           sender: string
           subject: string
@@ -4657,8 +4658,8 @@ export type Database = {
         }[]
       }
       email_done: {
-        Args: { p_error?: string; p_id: string }
-        Returns: undefined
+        Args: { p_claim?: string; p_error?: string; p_final?: boolean; p_id: string }
+        Returns: boolean
       }
       family_contacts: {
         Args: never
@@ -5170,10 +5171,13 @@ export type Database = {
           p_error?: string
           p_id: string
           p_processed: string[]
+          p_results?: Json
           p_sent: number
         }
         Returns: boolean
       }
+      push_receipts_claim: { Args: { p_limit?: number }; Returns: string[] }
+      push_receipts_save: { Args: { p_results: Json }; Returns: number }
       push_release: {
         Args: { p_claim: string; p_error?: string; p_id: string }
         Returns: undefined
@@ -5787,6 +5791,7 @@ export type Database = {
       ticket_for_wallet: { Args: { p_ticket: string }; Returns: Json }
       ticket_order_cancel: { Args: { p_order: string }; Returns: undefined }
       ticket_order_status: { Args: { p_order: string }; Returns: Json }
+      ticket_orders_let_go: { Args: { p_event: string }; Returns: string[] }
       ticket_sales: { Args: { p_event: string }; Returns: Json }
       tickets_on_sale: { Args: never; Returns: Json }
       toggle_reaction: {

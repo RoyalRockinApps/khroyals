@@ -4,7 +4,6 @@ const React = require('react');
 const renderer = require('react-test-renderer');
 const { fixture, deferred } = require('./support/fixture.cjs');
 const { phone } = require('./support/account.cjs');
-const { regression } = require('./support/check.cjs');
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const listen = () => ({ remove() {} });
@@ -120,11 +119,11 @@ test('A partially entered phone code cannot link the computer', async t => {
   await type('123456');
   assert.equal(link().disabled, false);
 });
-regression('R12', 'Cancel requests device-local sign-out exactly once', ['local'], ['default'], async t => {
+test('[R12] Cancel signs out only the computer, exactly once', async t => {
   const { root, done, scopes } = await devicePage(t);
   await React.act(async () => root.findByProps({ label: 'Cancel' }).props.onPress());
   assert.equal(done(), 1);
-  return scopes;
+  assert.deepEqual(scopes, ['local']);
 });
 
 // The real alert API, watcher and screens on a local table. `down` names the tables that can't be read; `hold` keeps

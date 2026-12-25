@@ -5,7 +5,7 @@
  * in; a new link (calendar_feed_token(true)) turns the old one off. No student names, ever.
  * Deployed without JWT verification (scripts/supabase_setup.mjs).
  */
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 import { toIcs, type FeedEvent } from './ics.ts';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;

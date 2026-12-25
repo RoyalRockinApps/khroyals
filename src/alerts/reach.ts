@@ -5,22 +5,37 @@
  * it goes to: the sender's own phone gets no push. Set up isn't received, and received isn't answered (the roll call), so
  * nothing here promises that a phone rings, least of all when the counts couldn't be read. No app imports, so tests run it.
  */
-export type Reach = { people: number; phones: number };
+export type Reach = {
+  people: number; phones: number;
+  /** Platforms refusing the school's pushes right now ('ios', 'android'); their phones aren't in `phones`. */
+  broken?: string[];
+};
 /** Still asking, couldn't find out (tried again by itself), or the counts. */
 export type ReachState = 'checking' | 'unknown' | Reach;
 
 /** The server's answer. Anything but two sensible counts is unknown, never zero. */
 export function toReach(r: unknown): ReachState {
-  const { people, phones } = (r ?? {}) as { people?: unknown; phones?: unknown };
+  const { people, phones, broken } = (r ?? {}) as { people?: unknown; phones?: unknown; broken?: unknown };
   const count = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0;
-  return count(people) && count(phones) ? { people, phones: Math.min(phones, people) } : 'unknown';
+  if (!count(people) || !count(phones)) return 'unknown';
+  const refusing = Array.isArray(broken) ? broken.filter((b) => typeof b === 'string') : [];
+  return { people, phones: Math.min(phones, people), ...(refusing.length ? { broken: refusing } : {}) };
 }
 
 const others = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
 const REST = 'see it full screen as soon as they open the app';
 
+const KIND: Record<string, string> = { ios: 'iPhones', android: 'Android phones' };
+
 /** The line above the Send button, and whether it's a warning. */
 export function reachLine(r: ReachState): { text: string; warn: boolean } {
+  const line = countLine(r);
+  if (typeof r === 'string' || !r.broken?.length) return line;
+  const which = r.broken.map((b) => KIND[b] ?? b).join(' and ');
+  return { warn: true, text: `Pushes to ${which} aren't getting through right now, so those phones aren't counted. ${line.text}` };
+}
+
+function countLine(r: ReachState): { text: string; warn: boolean } {
   if (r === 'checking') return { warn: false, text: 'Checking how many phones can get it with the app closed…' };
   if (r === 'unknown') return { warn: true, text: `Couldn't check how many phones can get it with the app closed, so don't count on every phone ringing. You can still send it: people with the app open see it, and the rest ${REST}.` };
   if (r.people === 0) return { warn: true, text: 'Nobody else gets it: there are no other teachers or staff with an account, and no substitutes on duty.' };

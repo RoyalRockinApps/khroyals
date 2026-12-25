@@ -4,7 +4,7 @@
  * accounts buy them through Stripe Checkout (the tickets Edge Function) and keep them in My Tickets
  * or Apple / Google Wallet. The database checks who may.
  */
-import type { AdmitResult, MyTicket, TicketEvent, TicketSale, TicketSetup } from './types';
+import type { AdmitResult, MyTicket, TicketEvent, TicketOrderStatus, TicketSale, TicketSetup } from './types';
 import { live, rpc, sb } from './client';
 
 const noServer = () => { throw new Error('Tickets need the school server; this build is running on demo data.'); };
@@ -69,13 +69,19 @@ export async function startTicketCheckout(eventId: string, items: { typeId: stri
   return call<{ url?: string; free?: boolean; orderId: string }>('checkout', { eventId, items, back });
 }
 
-export async function ticketOrderStatus(orderId: string): Promise<{ status: 'pending' | 'paid' | 'cancelled'; tickets: number; title: string } | null> {
+export async function ticketOrderStatus(orderId: string): Promise<TicketOrderStatus | null> {
   if (!live) return null;
-  return (await rpc('ticket_order_status', { p_order: orderId })) as { status: 'pending' | 'paid' | 'cancelled'; tickets: number; title: string } | null;
+  return (await rpc('ticket_order_status', { p_order: orderId })) as TicketOrderStatus | null;
 }
 
-/** They left the payment page without paying: let the hold go (a payment that still comes through wins). */
-export async function cancelTicketOrder(orderId: string) { if (!live) return; await rpc('ticket_order_cancel', { p_order: orderId }); }
+/**
+ * They left the payment page without paying: it's closed, and the seats are let go. Says how the order stands now, since a
+ * payment may have gone through first; null when it couldn't be asked (the server settles it by itself in a few minutes).
+ */
+export async function cancelTicketOrder(orderId: string): Promise<TicketOrderStatus['status'] | null> {
+  if (!live) return null;
+  return call<{ status: TicketOrderStatus['status'] | null }>('cancel', { orderId }).then((r) => r.status, () => null);
+}
 
 /** A link that adds the ticket to Apple Wallet (a .pkpass download) or Google Wallet. */
 export async function walletLink(ticketId: string, kind: 'apple' | 'google'): Promise<string> {

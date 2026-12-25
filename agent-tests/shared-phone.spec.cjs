@@ -88,7 +88,7 @@ function start(phone, { net = { up: true }, rpc = () => undefined, unregister = 
   const people = fixture('src/api/session.ts', {
     ...storage, './client': client, './storage': media, './mockApi': {}, '../homeSnapshot': home,
     './mappers': { toPerson: (p, avatar) => ({ id: p.id, schoolRole: p.school_role, avatar, pending: p.school_role == null }) },
-    './oneSession': { claimSession: async () => {}, deviceChoice: () => net.choosing ? {} : null }, './offline': rules,
+    './oneSession': { claimSession: async () => {}, deviceChoice: () => net.choosing ? {} : null, leaveScope: async () => 'global' }, './offline': rules,
   }, clock);
   const none = { './client': client, './session': people, './mappers': {}, './schemas': {}, './realtime': { subscribeChanges: () => () => {} } };
   const chats = fixture('src/api/chats.ts', { ...none, './mockApi': {}, '../comms/mute': {}, '../boards/sample': {}, '../sports/sample': {}, './teachers': {} });
@@ -131,7 +131,7 @@ function start(phone, { net = { up: true }, rpc = () => undefined, unregister = 
   const cleanup = fixture('src/accountCleanup.ts', {
     ...storage, react, './api/connect': connect, './carline/autoCheckIn': auto, './carline/carPass': car, './chat/fileUrls': files,
     './comms/localInbox': inbox, './comms/messages': messages, './comms/push': push, './comms/unread': unread, './sports/recent': recent, './homeSnapshot': home,
-    './tour/tour': { stopTour() { toured++; } },
+    './tour/tour': { stopTour() { toured++; } }, './webMessage': require('../src/webMessage.ts'),
   });
   const stop = cleanup.watchAccounts();
   // What app/_layout.tsx does for whoever is signed in.

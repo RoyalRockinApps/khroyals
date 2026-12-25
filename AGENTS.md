@@ -114,7 +114,10 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   `src/comms/DeviceChoice.tsx`): type the code (`session_link`, with its own device key; until midnight Central, 12 hours at
   most, `app.link_ends`; the phone keeps its push tokens) or sign in here instead (`session_claim`, signing the phone out).
   One computer at a time; it ends with the phone's sign-in, when it runs out, or from either side (`session_unlink`, kept as
-  ended so its token answers `link_ended` at once). `session_status` says which this device is.
+  ended so its token answers `link_ended` at once). `session_status` says which this device is. **Signing out on a computer
+  next to the phone never signs the phone out** (`leaveScope`; Supabase's default ends every device): a linked computer ends its
+  link and itself, one still choosing only itself; the device that holds the account ends everything. Sign out through
+  `signOut` / `signOutHere` only.
 - **A phone may be shared: when an account leaves it, nothing of theirs stays** (`src/accountCleanup.ts`, the one list of what
   goes; `tests/shared-phone.test.ts`, `agent-tests/shared-phone.spec.cjs`). `become()` in `src/api/session.ts` is the only place
   the signed-in account changes. However it leaves (the sign-out buttons, another device, an authenticator reset, a sign-in that
@@ -322,13 +325,19 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   (`alert_reach`, counts only and never the sender, whose own phone gets no push; `src/alerts/reach.ts`) and the Emergency
   alerts card checks `pushRegistered()`. **A count that couldn't be read is said to be unknown** (`toReach`), never zero or
   everyone, and never holds up sending; set up isn't received, so no wording promises that phones ring. A send the database
-  didn't refuse (`wasRefused`) may be out: say so (`sendTrouble`), on the screen, since `Alert.alert` shows nothing in a browser.
+  didn't refuse (`wasRefused`) may be out: say so (`sendTrouble`), on the screen.
   **Registered means the school confirmed it** (`src/comms/registration.ts`, run by `src/comms/push.ts`;
   `tests/push-registration.test.ts`), for the account signed in now: a registered phone leaves an alert's ringing to the push
   (`ping.ts`), so one still asking, or that failed, isn't, and rings by itself. It tries again by itself and on every return to
   the app (`keepPushCurrent`, never asking the person anything), and notifications turned off in the phone's settings end it
   and tell the school (`push_tokens_drop`, by the sign-in, since a restart forgets the token).
-  Register the phone only through `enablePush`. The web
+  Register the phone only through `enablePush`. **Sent isn't received** (`app.push_receipts`, private; migration
+  `…_push_receipts.sql`): `send-push` keeps each phone's Expo ticket and asks what Apple or Google did with it
+  (`push_receipts_claim` / `push_receipts_save`: alerts within a minute, the rest after 15; erased after 30 days). The roll
+  call shows it (`critical_alert_status` → `phone`, `phoneLine` in `src/alerts/rollCall.ts`) apart from the answers; no
+  wording there says a push rang or was seen, and `noAnswerHelp` always says to check another way. An alert goes ahead of other
+  pushes and again if it failed for a passing reason; a push key Apple or Google refuses is told to `feedback.triage` holders
+  and leaves those phones out of `alert_reach` (`broken`). The web
   app gets no pushes: while it's open, an alert also shows as the browser's notification (when allowed), beeps and
   flashes the tab (`src/alerts/webAlert.ts`), and its realtime heartbeat runs in a worker so a background tab stays
   connected. `subscribeAlerts` refreshes on every reconnect, so an alert or an answer from another device missed offline
@@ -376,7 +385,10 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   shown to the office only (`admin_family_requests().matches`).
 - **Car line pickup emails:** confirming a pickup queues an email to every parent of the
   child (`app.pickup_confirmed` → `app.email_queue`, sent a minute later by the
-  `send-email` Edge Function through Resend; `carline_reopen` cancels it). The Resend key
+  `send-email` Edge Function through Resend; `carline_reopen` cancels it). An email is claimed for five minutes
+  (`email_claim`, `email_done`; migration `…_email_retries.sql`): a try cut short or refused for now goes again, up to ten
+  times within a day, **always the same message under the queue's id** (Resend's `Idempotency-Key`, remembered for a day), so
+  it's never sent twice; one that can't be sent is told to IT (`app.tell_system_trouble`). The Resend key
   is the `RESEND_API_KEY` function secret, never in the repo; the sender is
   `app.settings.email_from`.
 - **Students' apps** (Ask the Teacher, Assignments) use class sections (`rosters` with kind
@@ -706,8 +718,16 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   from its header, *Sell tickets* on an event): an activity's leaders (`app.runs_tickets`: coaches, directors, `sports.manage`) set kinds, prices, limits and
   sales (`ticket_event_save`) and check tickets at the door (`ticket_admit`: the QR code `KHT-<code>` or the short code, once
   each). Parents, staff and Family accounts buy (`app.can_buy_tickets`; never students or substitutes): the `tickets` Edge
-  Function holds them as the buyer (`ticket_order_start`, 30 minutes) and opens Stripe Checkout; only Stripe's signed
-  webhook marks an order paid (`ticket_order_paid`, service role only), and a payment always wins over an expired hold.
+  Function holds them as the buyer (`ticket_order_start`, 30 minutes) and opens Stripe Checkout; only Stripe (its signed
+  webhook, or its answer when asked) marks an order paid (`ticket_order_paid`, service role only). **Seats are let go only once
+  the payment page is closed** (migration `…_ticket_settling.sql`): an order with a `stripe_session` holds them
+  (`app.ticket_order_holds`) until the function settles it (`settle`: closes the page, then writes the outcome down) when the
+  buyer leaves (`/cancel`), starts over, or its time passes without a webhook (`app.kick_tickets`, every 5 minutes). The link
+  goes out only after `ticket_order_checkout` says true, and a webhook that couldn't be saved answers 500 so Stripe sends it
+  again. A payment for seats already let go takes them only if they're free, else the order is `refund`: no tickets, and the
+  buyer and leaders are told. Whatever gives out seats calls `app.lock_ticket_types` first. Buyers return to `WEB_APP` /
+  `APP_SCHEME`, function secrets every deploy sets from the school's `app.json`. A kind of ticket always has a typed price
+  (0 is free; `readTicketRows`).
   Wallet passes are made by the same function (`ticket_for_wallet` as the buyer; `ticket_pass` behind a signed
   ten-minute link). Card data never touches the app or the database. Stripe and Wallet keys are function secrets
   (DEVELOPING.md), never in the repo. Orders keep the event's title and time, so deleting an event keeps the payments.
@@ -768,6 +788,14 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   `scripts/import_handbook.swift`; never edit it by hand) as the table of contents in `schools/<id>/handbookOutline.ts`.
   After importing a new edition, run `npm run handbook:check` and fix the outline where it says (DEVELOPING.md →
   Update the handbook); tests on the real text check only the outline, so keep parser rules tested on the made-up sample.
+- **Typed dollars go through `src/money.ts`** (`readDollars`, with each feature's limits; `tests/money.test.ts`): `7,50` is
+  refused, never guessed, and `amountHint` shows the amount as it will be saved under the box.
+- **Edge Functions are type-checked with the app** (`npm run typecheck`, `supabase/functions/tsconfig.json`; the deploy runs
+  it first). An `npm:` import names an exact version, the one in `package-lock.json`, and a new one goes in that tsconfig's
+  `paths`; a new function goes in `scripts/supabase_setup.mjs` (`tests/edge-functions.test.ts`).
+- **`Alert.alert` works in a browser too** (`src/WebMessages.tsx`, mounted in `app/_layout.tsx`; the queue in
+  `src/webMessage.ts`, `tests/web-messages.test.ts`): React Native shows nothing there, so the app draws the message itself,
+  over any sheet or critical alert; an alert that comes later opens over it. Screens just call `Alert.alert`.
 - **Dates and times are picked, never typed.** Use `DateField` / `TimeField`
   (`src/forms/DateTimeField.tsx`): a calendar for dates, a time wheel for times, the
   browser's pickers on the web. Values are always `YYYY-MM-DD` and 24-hour `HH:MM`
@@ -813,11 +841,12 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   (a single photo: `replacePhoto` / `dropUnsavedPhoto`). **After a save with no answer, never delete the file**: it may be
   saved, so only a refusal from the database (`wasRefused`) does; `saved` reads the record back. `removeFiles` says whether
   the files are gone, since Storage leaves out someone else's without an error. The server finishes the rest (migration
-  `…_unused_files.sql`): in the buckets `app.file_used` knows (gallery, absence-notes, assignment-files, folder-files) a file
+  `…_unused_files.sql`): in every bucket the app uses (`app.file_used`; migration `…_account_files.sql`) a file
   in use can't be deleted from the app, one a record lets go of goes on `app.unused_files` (trigger `file_dropped`), uploads
   never saved join it after a day, and the `remove-files` Edge Function deletes them. A new table that keeps paths in one of
   those buckets goes in `app.file_used` and gets the trigger **in the same migration**, or its files are deleted a day later;
-  a new bucket is added only with every place that keeps its paths.
+  a new bucket is added only with every place that keeps its paths. That's also how a deleted account's files go: its photo,
+  its listings' and its messages' files, with the rows.
 - **New tables need explicit grants.** Supabase no longer auto-grants new `public`
   tables to the Data API (from Oct 30, 2026), so the migration that creates a table must
   `grant select … to authenticated` (and `anon` if signed-out visitors read it) and

@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { Alert, Platform, Text } from 'react-native';
-import { deviceChoice, errorText, linkThisDevice, signOut, takeOverHere } from '../api/connect';
+import { deviceChoice, errorText, linkThisDevice, signOutHere, takeOverHere } from '../api/connect';
 import { Button, C, Card, Field, H, P, s } from '../ui';
 
 const deviceName = (platform: string | null | undefined) =>
@@ -45,7 +45,7 @@ export function DeviceChoice({ onDone }: { onDone: () => void }) {
       <Button label={busy ? 'Linking…' : 'Link this computer'} disabled={busy || code.length !== 6} onPress={link} />
       <Text style={[s.p, { color: C.muted, marginTop: 8 }]}>No phone with you?</Text>
       <Button kind="ghost" label={`Sign in here instead (signs out your ${holder})`} disabled={busy} onPress={takeOver} />
-      <Button kind="ghost" label="Cancel" disabled={busy} onPress={() => signOut().then(onDone, onDone)} />
+      <Button kind="ghost" label="Cancel" disabled={busy} onPress={() => signOutHere().then(onDone, onDone)} />
     </Card>
   );
 }

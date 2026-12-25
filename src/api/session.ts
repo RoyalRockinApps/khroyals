@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { avatarSigned, avatarUrl, signAvatars } from './storage';
 import { toPerson } from './mappers';
 import { clearSignedUrls } from './storage';
-import { claimSession, deviceChoice } from './oneSession';
+import { claimSession, deviceChoice, leaveScope } from './oneSession';
 import { RENEW_PATIENCE, signedInAs, stillApproved, within } from './offline';
 
 export const directory = new Map<string, Person>();
@@ -246,12 +246,13 @@ export async function offlineAccount(): Promise<{ signedIn: boolean; person: Per
 
 function leave() { become(null); clearSession(); clearHomeSnapshot(); forgetDirectory(); }
 
+/** Sign out: on a phone everywhere, on a computer only there (leaveScope). */
 export async function signOut() {
-  if (live) { const { error } = await sb().auth.signOut(); if (error) throw error; }
+  if (live) { const { error } = await sb().auth.signOut({ scope: await leaveScope() }); if (error) throw error; }
   leave();
 }
 
-/** Sign out on this device only, without asking the server (once the account is deleted there). */
+/** Sign out on this device only: the account was deleted, or a computer stopped before it was linked. */
 export async function signOutHere() {
   if (live) await sb().auth.signOut({ scope: 'local' }).catch(() => {});
   leave();

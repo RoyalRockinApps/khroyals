@@ -19,7 +19,7 @@
  * Deployed with JWT verification off (scripts/supabase_setup.mjs): the sweep and sync have no caller, and the others
  * check the caller through the database.
  */
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 import { alertsOf, courseDetail, dashboardRecord, sweepItems, type Link, type SisRecord } from './record.ts';
 import { NotConnected, providerFor, readsRecords } from './providers.ts';
 import { readRoster, rosterPayload } from './oneroster.ts';

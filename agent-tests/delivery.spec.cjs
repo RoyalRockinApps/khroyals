@@ -1,7 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { fixture } = require('./support/fixture.cjs');
-const { regression } = require('./support/check.cjs');
 const { deliver } = require('../supabase/functions/send-push/delivery.ts');
 const { addLocal, cancelLocalEntry, shownLocal, notificationHref } = require('../src/comms/inbox.ts');
 
@@ -53,7 +52,7 @@ test('Only transient rejections stay queued, and only unregistered tokens are re
   ] }) });
   assert.equal(result.sent, 1);
   assert.deepEqual(result.dead, ['device-1']);
-  assert.deepEqual(result.progress, [[['device-0', 'device-1', 'device-3'], 1, 'MessageTooBig']]);
+  assert.deepEqual(result.progress.map(p => p.slice(0, 3)), [[['device-0', 'device-1', 'device-3'], 1, 'MessageTooBig']]);
   assert.deepEqual(result.releases, ['MessageRateExceeded']);
 });
 test('A lost lease stops dispatch before another batch or cleanup', async () => {
@@ -85,28 +84,31 @@ for (const [name, reply, reason] of [
   });
 }
 
-async function mail({ claimError, completionError, response = 200, configured = true } = {}) {
-  const requests = [], done = [];
-  let handler;
-  const message = { id: 'one', to_email: 'parent@example.test', sender: 'school@example.test',
+/** Runs the mail worker on one queued message. `response`: a status, or what the provider does on each try. */
+async function mail({ claimError, completionError, response = 200, configured = true, waiting = 1 } = {}) {
+  const requests = [], done = [], waits = [];
+  let handler, claims = 0;
+  const message = { id: 'one', to_email: 'parent@example.test', sender: 'school@example.test', claim: 'claim-one',
     subject: 'Exercise', body: 'Group <A> & "B"\nNew line\n\nNext paragraph' };
   const db = { async rpc(name, args) {
-    if (name === 'email_claim') return { data: [message], error: claimError };
+    if (name === 'email_claim') return { data: claims++ < waiting ? [message] : [], error: claimError };
     assert.equal(name, 'email_done');
     done.push(args);
-    return { error: completionError };
+    return { data: true, error: completionError };
   } };
   fixture('supabase/functions/send-email/index.ts', {
-    'npm:@supabase/supabase-js@2': { createClient: () => db },
+    'npm:@supabase/supabase-js@2.118.0': { createClient: () => db },
   }, {
     Deno: { env: { get: () => configured ? 'fixture' : undefined }, serve: fn => { handler = fn; } },
+    setTimeout: (fn, ms) => { waits.push(ms); fn(); }, console: { error() {} },
     fetch: async (url, init) => {
-      requests.push(JSON.parse(init.body));
+      requests.push({ ...JSON.parse(init.body), key: init.headers['Idempotency-Key'], limited: !!init.signal });
+      if (typeof response === 'function') return response(requests.length);
       return new Response('Example response', { status: response });
     },
   });
   const result = await handler();
-  return { status: result.status, body: await result.json(), requests, done, message };
+  return { status: result.status, body: await result.json(), requests, done, message, claims, waits };
 }
 test('Mail escapes HTML, preserves plain text and marks the claimed message complete', async () => {
   const { requests, message, done, body } = await mail();
@@ -115,7 +117,11 @@ test('Mail escapes HTML, preserves plain text and marks the claimed message comp
   assert.deepEqual(requests[0].to, [message.to_email]);
   assert.equal(requests[0].text, message.body);
   assert.match(requests[0].html, /&lt;A&gt; &amp; &quot;B&quot;<br>New line<\/p><p/);
-  assert.deepEqual(done, [{ p_id: 'one', p_error: null }]);
+  assert.deepEqual(done, [{ p_id: 'one', p_error: null, p_claim: 'claim-one', p_final: false }]);
+});
+test('Every try of an email carries the same message ID and a time limit', async () => {
+  const { requests } = await mail({ waiting: 3 });
+  assert.deepEqual(requests.map(r => [r.key, r.limited]), Array(3).fill(['one', true]));
 });
 test('A failed claim stops before any email is sent', async () => {
   const result = await mail({ claimError: { message: 'Queue busy' } });
@@ -128,6 +134,7 @@ test('A missing email provider setting records a delivery problem without using 
   assert.equal(result.requests.length, 0);
   assert.equal(result.body.sent, 0);
   assert.match(result.done[0].p_error, /not set/i);
+  assert.equal(result.done[0].p_final, false);
 });
 test('A provider outage is recorded against the exact email', async () => {
   const result = await mail({ response: 503 });
@@ -135,14 +142,40 @@ test('A provider outage is recorded against the exact email', async () => {
   assert.equal(result.done[0].p_id, 'one');
   assert.match(result.done[0].p_error, /503/);
 });
-regression('R11c', 'A failed email completion write must surface an error after provider acceptance',
-  'reported', [200, { claimed: 1, sent: 1 }], async () => {
-    const result = await mail({ completionError: { message: 'Write failed' } });
+for (const [name, response, final] of [
+  ['A lost connection', () => { throw new Error('socket hang up'); }, false],
+  ['A refused key', () => new Response('{"name":"restricted_api_key"}', { status: 401 }), false],
+  ['A used-up allowance', () => new Response('{"name":"daily_quota_exceeded"}', { status: 429 }), false],
+  ['A try still running elsewhere', () => new Response('{"name":"concurrent_idempotent_requests"}', { status: 409 }), false],
+  ['A wrong sender setting', () => new Response('{"message":"Invalid `from` field."}', { status: 422 }), false],
+  ['An address that cannot exist', () => new Response('{"message":"Invalid `to` field."}', { status: 422 }), true],
+]) {
+  test(name + (final ? ' is not tried again' : ' is left to be tried again'), async () => {
+    const result = await mail({ response });
     assert.equal(result.requests.length, 1);
-    assert.equal(result.done.length, 1);
-    if (result.status >= 400 || result.body.error || result.body.failed) return 'reported';
-    return [result.status, result.body];
+    assert.equal(result.body.sent, 0);
+    assert.ok(result.done[0].p_error);
+    assert.equal(result.done[0].p_final, final);
   });
+}
+test('Too many a second waits as long as the provider asks, once, then sends', async () => {
+  const slow = () => new Response('{"name":"rate_limit_exceeded"}', { status: 429, headers: { 'retry-after': '2' } });
+  const ok = await mail({ response: n => n === 1 ? slow() : new Response('{}') });
+  assert.deepEqual([ok.body.sent, ok.waits, ok.requests.length], [1, [2000], 2]);
+  const busy = await mail({ response: slow });
+  assert.deepEqual([busy.body.sent, busy.requests.length, busy.done[0].p_final], [0, 2, false]);
+});
+test('An email an earlier try already delivered counts as sent', async () => {
+  const result = await mail({ response: () => new Response('{"name":"invalid_idempotent_request"}', { status: 409 }) });
+  assert.deepEqual([result.body.sent, result.done[0].p_error], [1, null]);
+});
+test('[R11c] A failed email completion write must surface an error after provider acceptance', async () => {
+  const result = await mail({ completionError: { message: 'Write failed' }, waiting: 5 });
+  assert.equal(result.requests.length, 1, 'and stops, since the next would be lost the same way');
+  assert.equal(result.done.length, 1);
+  assert.equal(result.status, 500);
+  assert.equal(result.body.unsaved, 1);
+});
 
 test('Rescheduling and cancelling a reminder retain its earlier delivered entry', () => {
   const now = Date.parse('2026-01-01T12:00:00Z');

@@ -14,7 +14,8 @@ import {
   type Listing, type MarketLine, type Person,
 } from '../../src/api/connect';
 import { MarketGate } from '../../src/market/MarketGate';
-import { ask, conditionLabel, deleteWarning, inLine, money, nameOf, parseMoney, when } from '../../src/market/format';
+import { ask, conditionLabel, deleteWarning, inLine, money, nameOf, parseMoney, PRICE_LIMITS, when } from '../../src/market/format';
+import { amountHint } from '../../src/money';
 import { Button, C, Card, Chip, Field, H, Loading, P, s } from '../../src/ui';
 
 const GREEN = '#15803D';
@@ -155,7 +156,7 @@ function SellerLine({ l, lines, busy, act }: { l: Listing; lines: MarketLine[]; 
             {x.status === 'offered' && (counter?.lineId === x.id ? (
               <View style={s.row}>
                 <Field label="Your price ($)" placeholder="0.00" style={{ flex: 1, padding: 10 }} keyboardType="decimal-pad" autoFocus
-                  value={counter.text} onChangeText={(text) => setCounter({ lineId: x.id, text })} />
+                  value={counter.text} onChangeText={(text) => setCounter({ lineId: x.id, text })} {...amountHint(counter.text, PRICE_LIMITS)} />
                 <Button label="Send" disabled={busy} onPress={() => sendCounter(x)} />
               </View>
             ) : (
@@ -223,7 +224,7 @@ function BuyerPanel({ l, me, lines, busy, act }: { l: Listing; me: Person; lines
       {offer ? (
         <Card style={{ gap: 8 }}>
           <Field label="Your offer ($)" placeholder="0.00" keyboardType="decimal-pad" autoFocus
-            value={offer.price} onChangeText={(price) => setOffer({ ...offer, price })} />
+            value={offer.price} onChangeText={(price) => setOffer({ ...offer, price })} {...amountHint(offer.price, PRICE_LIMITS)} />
           <Field label="Note to the seller (optional)" placeholder="e.g. Can pick up Friday" maxLength={300}
             value={offer.note} onChangeText={(note) => setOffer({ ...offer, note })} />
           <View style={s.row}>

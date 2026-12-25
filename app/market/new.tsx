@@ -7,7 +7,8 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Ionicons } from '@expo/vector-icons';
 import { marketPost, uploadMarketPhoto, type Condition } from '../../src/api/connect';
 import { MarketGate } from '../../src/market/MarketGate';
-import { CONDITIONS, parseMoney } from '../../src/market/format';
+import { CONDITIONS, PRICE_LIMITS, parseMoney } from '../../src/market/format';
+import { amountHint } from '../../src/money';
 import { Button, C, Card, Field, P, s } from '../../src/ui';
 import { SCHOOL } from '../../src/school';
 
@@ -75,8 +76,8 @@ function Form() {
       </Card>
 
       <Field label="What are you selling?" placeholder="e.g. Navy polo, size M" value={title} onChangeText={setTitle} maxLength={80} />
-      <View style={s.row}>
-        <Field label="Price ($)" placeholder="0.00" style={{ flex: 1 }} keyboardType="decimal-pad" value={price} onChangeText={setPrice} />
+      <View style={[s.row, { alignItems: 'flex-start' }]}>
+        <Field label="Price ($)" placeholder="0.00" style={{ flex: 1 }} keyboardType="decimal-pad" value={price} onChangeText={setPrice} {...amountHint(price, PRICE_LIMITS)} />
         <Field label="Quantity" placeholder="1" style={{ width: 110 }} keyboardType="number-pad" value={quantity} onChangeText={setQuantity} />
       </View>
       <Text style={{ fontSize: 12, fontWeight: '700', color: C.muted }}>CONDITION</Text>

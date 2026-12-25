@@ -14,7 +14,7 @@ import { clock } from '../carline/time';
 import { C, P, PLACEHOLDER, s } from '../ui';
 import { alertAnswered } from './liveAlerts';
 import { locate, type Fix } from './locate';
-import { rollCall, type RollCallTab } from './rollCall';
+import { noAnswerHelp, phoneLine, rollCall, type RollCallTab } from './rollCall';
 import { asOf } from './watch';
 import { accuracyLine, mapsUrl, noLocationReason, placeLine, shortWhere } from './whereabouts';
 
@@ -89,11 +89,13 @@ export function AnswerButtons({ alert, answer, dark }: { alert: CriticalAlert; a
   );
 }
 
-/** For the senders: who needs help, who hasn't answered and who's safe. `tick` reloads it (live updates). */
+/** How often the roll call looks again by itself while a push is still on its way (nothing live says when it arrives). */
+const LOOK_MS = 15_000;
+
 /**
  * The senders' live roll call: Need help, No answer and Safe counts, each a tab that lists
- * its people (name, role and when they answered). Whoever needs help always shows, with
- * where they are, whichever tab is open.
+ * its people (name, role and when they answered; without an answer, how far the push got). Whoever needs help always
+ * shows, with where they are, whichever tab is open. `tick` reloads it (live updates).
  */
 export function RollCall({ alertId, tick }: { alertId: string; tick: number }) {
   const [seen, setSeen] = useState<{ rows: AlertStatusRow[]; at: number } | null>(null);
@@ -101,6 +103,7 @@ export function RollCall({ alertId, tick }: { alertId: string; tick: number }) {
   const reads = useRef({ started: 0, shown: 0 });
   const [picked, setPicked] = useState<RollCallTab | null>(null);
   const [person, setPerson] = useState<string | null>(null);
+  const [look, setLook] = useState(0);
   // The last answers stay up when a read fails, and one that comes back late never replaces a newer one.
   useEffect(() => {
     const read = ++reads.current.started, at = Date.now();
@@ -108,7 +111,13 @@ export function RollCall({ alertId, tick }: { alertId: string; tick: number }) {
       if (read <= reads.current.shown) return;
       reads.current.shown = read; setSeen({ rows: r, at }); setError(null);
     }).catch((e) => { if (read > reads.current.shown) setError(errorText(e)); });
-  }, [alertId, tick]);
+  }, [alertId, tick, look]);
+  const waiting = !!seen?.rows.some((r) => r.phone === 'waiting');
+  useEffect(() => {
+    if (!waiting) return;
+    const again = setInterval(() => setLook((n) => n + 1), LOOK_MS);
+    return () => clearInterval(again);
+  }, [waiting]);
   if (!seen) return <P muted>{error ?? 'Loading who’s answered…'}</P>;
   const rows = seen.rows;
 
@@ -132,6 +141,7 @@ export function RollCall({ alertId, tick }: { alertId: string; tick: number }) {
     </Pressable>
   );
   const open = rows.find((r) => r.id === person) ?? null;
+  const help = tab === 'none' ? noAnswerHelp(rows) : null;
 
   return (
     <View style={{ gap: 10 }}>
@@ -153,13 +163,14 @@ export function RollCall({ alertId, tick }: { alertId: string; tick: number }) {
       {tab !== 'help' && groups.help.map(helpCard)}
       <Text style={{ fontSize: 12, fontWeight: '800', letterSpacing: 1, color: current.color }}>{current.label} ({groups[tab].length})</Text>
       {groups[tab].length === 0 && <P muted>{current.empty}</P>}
+      {!!help && <Text style={{ color: C.ink }}>{help}</Text>}
       {tab === 'help' ? groups.help.map(helpCard) : groups[tab].map((r, i) => (
         <Pressable key={r.id} onPress={() => setPerson(r.id)} accessibilityRole="button"
           style={({ pressed }) => [s.row, { gap: 10, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }, pressed && { opacity: 0.6 }]}>
           <Ionicons name={tab === 'safe' ? 'checkmark-circle' : 'time-outline'} size={20} color={current.color} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: '700', color: C.ink }}>{r.name}</Text>
-            <Text style={{ color: C.muted, fontSize: 13 }}>{[role(r), tab === 'safe' ? where(r) : null].filter(Boolean).join(' · ')}</Text>
+            <Text style={{ color: C.muted, fontSize: 13 }}>{[role(r), tab === 'safe' ? where(r) : phoneLine(r)].filter(Boolean).join(' · ')}</Text>
           </View>
           {tab === 'safe' && !!r.updatedAt && <Text style={{ color: C.muted }}>{clock(r.updatedAt)}</Text>}
           <Ionicons name="chevron-forward" size={16} color={C.muted} />
@@ -210,6 +221,7 @@ function PersonDetails({ r, role, onClose }: { r: AlertStatusRow; role: string; 
                 </Pressable>
               )}
             </>)}
+            {r.status === 'none' && line('Phone', phoneLine(r))}
             {r.status === 'none' && r.consent === false && <P muted>They chose not to share their location with alert answers.</P>}
             <Pressable onPress={onClose} accessibilityRole="button" style={{ alignSelf: 'flex-end', padding: 8 }}>
               <Text style={{ color: C.primary, fontWeight: '800' }}>Close</Text>

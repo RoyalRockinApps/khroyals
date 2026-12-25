@@ -4,7 +4,7 @@
  * authenticator rule) decides who may. Only app.smore.com newsletter pages are fetched.
  * Deployed with JWT verification on (scripts/supabase_setup.mjs).
  */
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 import { parseSmore, smoreUrl } from './smore.ts';
 
 const CORS = {

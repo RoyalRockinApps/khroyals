@@ -18,7 +18,8 @@ import { GRADES } from '../../src/comms/grades';
 import { DateField } from '../../src/forms/DateTimeField';
 import { addDays } from '../../src/info/today';
 import { FormsGate } from '../../src/schoolForms/FormsGate';
-import { money, parseDollars } from '../../src/schoolForms/payments';
+import { amountHint } from '../../src/money';
+import { FEE_LIMITS, money, parseDollars } from '../../src/schoolForms/payments';
 import { SectionTitle } from '../../src/volunteer/parts';
 import { Button, C, Card, Field, Loading, P, ask, s } from '../../src/ui';
 
@@ -124,7 +125,7 @@ function Compose({ me }: { me: Person }) {
           autoCapitalize="none" keyboardType="url" maxLength={500} hint="Parents open it from the form, e.g. the venue's waiver." />
         <DateField label="Due" value={due} min={schoolToday()} onChange={setDue} />
         <Field label="Fee per child (optional)" placeholder="e.g. 25" value={fee} onChangeText={setFee} keyboardType="decimal-pad"
-          hint="Parents see it on the form. Record each payment on the form as it comes in: how much, how and where it was handed in." />
+          {...(fee.trim() ? amountHint(fee, FEE_LIMITS) : { hint: 'Parents see it on the form. Record each payment on the form as it comes in: how much, how and where it was handed in.' })} />
       </Card>
 
       <Card style={{ gap: 0 }}>

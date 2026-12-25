@@ -279,6 +279,8 @@ export type AlertStatusRow = {
   consent?: boolean | null;
   /** A substitute whose shift has ended since the alert went out: the app no longer shows them the alert. */
   offDuty?: boolean;
+  /** How far the alert's push got (src/alerts/rollCall.ts). Never proof that they saw it. None for whoever sent it. */
+  phone?: 'passed' | 'waiting' | 'unknown' | 'failed' | 'none' | null;
 };
 
 /** One of the school's Wi-Fi access points on the Alert map. */
@@ -345,7 +347,9 @@ export type MyTicket = {
   id: string; code: string; type: string; priceCents: number; admittedAt: string | null; orderId: string; eventId: string | null;
   title: string; startsAt: string; location: string | null; address: string | null; cancelled: boolean; holder: string;
 };
-export type TicketSale = { id: string; buyer: string; totalCents: number; paidAt: string; tickets: string; admitted: number; count: number };
+export type TicketSale = { id: string; buyer: string; totalCents: number; paidAt: string; tickets: string; admitted: number; count: number; refundDue?: boolean };
+/** `refund`: the payment came through after the seats were sold to someone else, so there are no tickets and the school refunds it. */
+export type TicketOrderStatus = { status: 'pending' | 'paid' | 'cancelled' | 'refund'; tickets: number; title: string };
 export type TicketSetup = { stripe: boolean; apple: boolean; google: boolean };
 export type AdmitResult = { ok: boolean; message?: string; holder?: string; type?: string; admitted?: number; sold?: number };
 

@@ -1,12 +1,12 @@
 import { getUser, type Condition, type MarketLine } from '../api/connect';
+import { dollars, readDollars, type Limits } from '../money';
 
-export const money = (cents: number) => (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+export const money = dollars;
 
+/** Marketplace prices and offers: free to $10,000, as the database allows. */
+export const PRICE_LIMITS: Limits = { max: 1_000_000 };
 /** "12", "$12.50" → cents; null if it isn't a price. */
-export const parseMoney = (text: string): number | null => {
-  const t = text.replace(/[$,\s]/g, '');
-  return /^\d+(\.\d{0,2})?$/.test(t) ? Math.round(Number(t) * 100) : null;
-};
+export const parseMoney = (text: string) => readDollars(text, PRICE_LIMITS);
 
 export const CONDITIONS: { key: Condition; label: string }[] = [
   { key: 'new', label: 'New' }, { key: 'like_new', label: 'Like new' }, { key: 'good', label: 'Good' }, { key: 'fair', label: 'Fair' },

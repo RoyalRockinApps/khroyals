@@ -42,7 +42,7 @@ npm run test:web    # every screen of each school's web app, opened in a browser
 
 No secrets are needed to run the app: each school's Supabase URL and publishable key are
 in `schools/<id>/app.json → expo.extra` (safe to ship; the database enforces permissions).
-`npm run typecheck` checks the code for both schools.
+`npm run typecheck` checks the code for both schools and every Edge Function.
 
 ## 3. Run it on a phone while developing
 
@@ -123,6 +123,21 @@ npx expo export --platform web --output-dir dist   # production build (served un
    runner: use **Re-run failed jobs**. Anything else is a real failure — read the log.
 
 The web app isn't deployed by a push any more (README → Web app).
+
+### Dependency warnings
+
+`npm audit` lists what's flagged; most of it only builds the app. Reviewed Dec 24, 2026: 20 left, none critical.
+
+| Flagged (high) | Where it runs | Decision |
+|---|---|---|
+| `decode-uri-component` (with `query-string`, `expo-router`) | In the app, reading a link's address | A deliberately broken link could freeze the app on the phone that opens it, until it's closed. The fix comes with Expo 58: take it at that upgrade. |
+| `css-select`, `domutils` (with `react-native-svg`) | Nowhere: they read CSS in pictures, which the app doesn't use, and they aren't in the web build | Leave. |
+| `@expo/cli`, `zod` | Only the computer that builds the app | Leave until Expo 57's own update. |
+
+Fixed that day: `cross-spawn` (the critical one, Windows build computers only), `ws`, `node-forge` (Wallet passes) and `fflate`
+(Download all and Wallet passes). **Don't run `npm audit fix`**, with or without `--force`: it mixes parts of Expo 58 into this
+Expo 57 app. Update one package by name (`npm update <package>`), look at what changed in `package-lock.json`, and match the
+version in `supabase/functions` (`npm test` checks). Look again before each wider release.
 
 ## 5. Backend (Supabase)
 
@@ -234,6 +249,11 @@ cancels it). They're sent by the `send-email` Edge Function through **Resend**:
    the verified domain).
 3. `node scripts/supabase_setup.mjs` deploys the function; pg_cron (`send-email` job)
    runs it every minute.
+4. A try that was cut short, or that Resend refused for now, goes again by itself: ten times at most, over about 16 hours,
+   under the same message id, so nobody gets it twice. When one can't be sent, IT, administrators and directors get a notice
+   (at most one a day) with what Resend said. Look at the queue: `select status, attempts, error, count(*) from
+   app.email_queue where status <> 'sent' group by 1, 2, 3;`. Once the cause is fixed, one from the last few hours can go
+   again: `update app.email_queue set status = 'queued', attempts = 0, first_try = null, send_after = now() where id = '…';`
 
 ### Files nobody uses
 
@@ -241,6 +261,8 @@ The `remove-files` Edge Function deletes stored files no record uses any more (a
 deleted assignment, photos whose upload was cut off). pg_cron wakes it every 10 minutes when something is due
 (`remove-files` job) and looks for uploads that were never saved once a day (`find-unused-files`). Ones it can't delete
 stay on the list with the reason: `select bucket, tries, last_error, queued_at from app.unused_files where tries > 3;`
+
+Every bucket the app uses is covered, so deleting an account takes its photo, listings' photos and messages' files with it.
 
 ### Google and Apple sign-in
 
@@ -292,7 +314,12 @@ in the repo. Until Stripe is set up, only free tickets can be issued.
    its signing secret → `STRIPE_WEBHOOK_SECRET`.
 3. Settings → Payment methods: cards, Apple Pay and Google Pay on. Going live means swapping
    both secrets for the live-mode ones (and a live webhook).
-4. Refunds are made in Stripe (Payments → Refund) for now; the ticket stays in the app.
+4. Refunds are made in Stripe (Payments → Refund) for now; the ticket stays in the app. When a payment comes through after
+   its seats were sold to someone else, no ticket is given: the buyer is told, and the activity's leaders get *Refund needed*
+   (also in the event's *Sell tickets* list). Refund that one the same way.
+5. Before selling, try it in test mode: pay; cancel, and see the seats come back; start over in a second tab; let a payment
+   page run out (31 minutes); and send a webhook again from Stripe (Webhooks → the event → Resend). Seats come back only once
+   Stripe says the payment page is closed; if a webhook is missed, the function asks Stripe itself every few minutes.
 
 **Apple Wallet** (Add to Apple Wallet in My Tickets):
 
@@ -628,6 +655,19 @@ settings or quiet hours. How loud they are on an iPhone depends on Apple:
 - The send screen shows how many of the staff an alert goes to have a phone set up for pushes (`alert_reach`), and
   Profile → Emergency alerts tells each person whether theirs is. With none set up, an alert reaches only people with
   the app open.
+- **Did it get there?** `send-push` keeps every push's Expo ticket (`app.push_receipts`) and asks what Apple or Google did
+  with it: within a minute or so for an alert, after 15 minutes for the rest. The roll call shows it beside everyone who
+  hasn't answered: *Push sent* (Apple or Google took it for the phone, not that it rang or that anyone saw it), *Push on its
+  way*, *Push not confirmed*, *Push didn't get through*, or *No phone set up for alerts*. An alert that failed for a passing
+  reason goes out again by itself for its first 15 minutes. A phone that dropped the app stops counting, and when Apple or
+  Google refuses the school's push key (revoked, or replaced in Expo), IT, administrators and directors get a notice once a
+  day and the send screen stops counting those phones: replace the key in Expo (§7).
+- **No answer?** The app is never the only way to check on someone. The roll call says to go by radio, by phone or in person,
+  as the school's emergency plan says; settle with the school who does that, and from which list, before relying on alerts.
+- **Drill it** on real phones before relying on it, telling staff first that it's a drill (an alert goes to every teacher and
+  staff member): one iPhone and one Android with the app closed (*Push sent*, and it rings), one with notifications turned
+  off for the app (*No phone set up*), one in airplane mode (*Push sent*, no answer, and it shows once back online), and one
+  that answers. Compare what each phone did with what the roll call said, then practice the no-answer steps.
 - **Web:** no pushes. While the app is open in a tab, an alert covers the page, beeps, flashes the tab's title and shows
   as the browser's notification once allowed (Profile → Emergency alerts). A closed tab gets nothing.
 - Phones only get any of this after the push setup in §7; until then alerts still fill
