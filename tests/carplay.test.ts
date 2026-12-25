@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import appJson from '../app.json';
 import { carScreen, names, parseAction, type CarState, type KidPickup } from '../src/carplay/screen';
+import { clock } from '../src/carline/time';
 import { addCarPlayDelegate, addCarPlayScene, ENTITLEMENT, setEntitlement, useSimulatorEntitlements } from '../plugins/withCarPlay';
 import { addSceneManifest, transformAppDelegate } from '../plugins/withSceneLifecycle';
 
@@ -69,7 +70,9 @@ test('on the way: said for everyone not in line yet, then the time to update and
   const eta = '2026-10-16T20:05:00Z';
   const said = carScreen({ ...ready, onWay: [{ studentId: 's1', eta }, { studentId: 's2', eta }] } as CarState).sections[0].items;
   assert.deepEqual(said.map((i) => i.id), ['checkin:s1,s2', 'onway:s1,s2', 'notcoming:s1,s2']);
-  assert.equal(said[1].detail, 'Arriving about 3:05 PM. Tap to update the time.');
+  // On the phone's own clock, like the rest of the car line (3:05 PM in Texas).
+  assert.equal(said[1].detail, `Arriving about ${clock(eta)}. Tap to update the time.`);
+  assert.match(clock(eta), /^\d{1,2}:05\s[AP]M$/);
   assert.ok(said[2].confirm);
   // Once Emma is in line, it's about Noah only; with both in, nothing is left to say.
   const one = carScreen({ ...ready, pickups: [pickup('s1', 'waiting')], onWay: [{ studentId: 's2', eta }] } as CarState).sections[0].items;
