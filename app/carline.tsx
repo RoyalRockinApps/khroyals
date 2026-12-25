@@ -140,7 +140,7 @@ export default function CarLine() {
       {staffView && parent && (
         <View style={[s.row, { alignSelf: 'center' }]}>
           {(['staff', 'parent'] as const).map((v) => (
-            <Text key={v} onPress={() => setView(v)}
+            <Text accessibilityRole="button" accessibilityState={{ selected: shown === v }} key={v} onPress={() => setView(v)}
               style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
                 backgroundColor: shown === v ? C.primary : '#fff', color: shown === v ? '#fff' : C.ink, fontWeight: '600' }}>
               {v === 'staff' ? 'Car line' : 'My children'}
@@ -149,7 +149,7 @@ export default function CarLine() {
         </View>
       )}
       {shown === 'staff' && staffView
-        ? <DutyView board={board} coming={coming} fresh={freshness(line)} onSaved={settle} onFailed={reload} />
+        ? <DutyView board={board} coming={coming} fresh={freshness(line)} inside={staff} onSaved={settle} onFailed={reload} />
         // Someone with no children of their own who was asked to pick up only needs the ask.
         : (parent || !transfers.asked.length) && (
           <ParentView kids={kids} family={isFamily(person)} vehicles={vehicles} numbers={numbers} config={config} onChange={reload}

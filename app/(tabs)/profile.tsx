@@ -23,7 +23,7 @@ import { Group, Row, useMe } from '../../src/profile/SettingsList';
 import { SCHOOL } from '../../src/school';
 import { startTour } from '../../src/tour/tour';
 import { minutesLeft } from '../../src/support/time';
-import { Avatar, Button, C, Card, Loading, P, s } from '../../src/ui';
+import { Avatar, Button, C, Card, Loading, P, s, HEADING_GROWS } from '../../src/ui';
 
 // The iPhone app is always version 1.0, so its build number tells builds apart.
 const ios = Constants.expoConfig?.ios;
@@ -81,7 +81,7 @@ export default function Profile() {
             <Ionicons name="camera" size={16} color="#fff" />
           </View>
         </View>
-        <Text style={{ fontSize: 24, fontWeight: '800', color: C.ink, marginTop: 4 }}>{me.firstName} {me.lastName}</Text>
+        <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 24, fontWeight: '800', color: C.ink, marginTop: 4 }}>{me.firstName} {me.lastName}</Text>
         <Text style={{ fontSize: 15, fontWeight: '700', color: C.primary }}>{role}</Text>
         {!!me.email && <Text style={{ color: C.muted }}>{me.email}</Text>}
       </Pressable>

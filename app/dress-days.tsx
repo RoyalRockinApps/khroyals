@@ -75,7 +75,7 @@ function Editor() {
   const split = splitPast(days, (d) => isPastDay(d.date));
   const list = (shown: DressDay[], isPast: boolean) => shown.map((d) => (
     <Card key={d.id} style={{ gap: 4, ...(isPast ? PAST_STYLE : null) }}>
-      <Text style={{ fontSize: 12, fontWeight: '800', letterSpacing: 1, color: C.accent }}>
+      <Text style={{ fontSize: 12, fontWeight: '800', letterSpacing: 1, color: C.accentText }}>
         {(d.week ?? 'Dress-up day').toUpperCase()} · {longDate(d.date).toUpperCase()}
       </Text>
       <Text style={{ fontSize: 16, fontWeight: '800', color: C.ink }}>
@@ -114,7 +114,7 @@ function Editor() {
         )}
         <Button label={busy ? 'Saving…' : draft.id ? 'Save changes' : 'Add dress-up day'} onPress={save}
           disabled={busy || !draft.date || !draft.title.trim()} />
-        {draft.id && <Text style={{ color: C.muted, textAlign: 'center' }} onPress={() => setDraft(blank(draft.week))}>Cancel</Text>}
+        {draft.id && <Text accessibilityRole="button" style={{ color: C.muted, textAlign: 'center' }} onPress={() => setDraft(blank(draft.week))}>Cancel</Text>}
       </Card>
 
       <PastToggle count={split.past.length} shown={past.shown} onToggle={past.toggle} />

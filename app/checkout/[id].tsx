@@ -1,6 +1,7 @@
 /**
  * One check-out list: who's still waiting (on top) and who's gone home, with whom and when. Tap a
  * waiting student to pick who is taking them from their pickup list; their parents are notified.
+ * Scan their code checks who has come; for a child the office marked, that's the only way.
  * Undo takes back a mis-tap. "Everyone's checked out" shows once nobody is left.
  */
 import { useCallback, useState } from 'react';
@@ -12,6 +13,8 @@ import { PAST_STYLE } from '../../src/calendar/PastToggle';
 import { clock } from '../../src/carline/format';
 import { dayLabel, progressLine } from '../../src/checkin/labels';
 import { PeoplePicker } from '../../src/checkin/PeoplePicker';
+import { ReleaseCheck } from '../../src/checkin/ReleaseCheck';
+import { useFlags } from '../../src/checkin/useFlags';
 import { gradeLabel } from '../../src/comms/grades';
 import { Button, C, Card, Loading, P, ask, s } from '../../src/ui';
 
@@ -23,6 +26,9 @@ export default function CheckoutRoster() {
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);   // the waiting student whose pickup list is showing
 
+  const [scan, setScan] = useState(false);
+  const [flags, loadFlags] = useFlags(list?.students.length);
+
   const load = useCallback(() => { checkoutList(id).then((l) => { setList(l); setError(null); }).catch((e) => setError(errorText(e))); }, [id]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -32,10 +38,12 @@ export default function CheckoutRoster() {
 
   const waiting = list.students.filter((x) => !x.releasedTo), gone = list.students.filter((x) => !!x.releasedTo);
   const all = list.students.length > 0 && waiting.length === 0;
+  const releaseNow = (studentId: string, personId: string) => releaseStudent(list.id, studentId, personId).then(() => { setOpen(null); load(); })
+    .catch((e) => { loadFlags(); Alert.alert('Check-out', errorText(e)); });
   const release = (studentId: string, name: string, personId: string, personName: string) => {
     const first = name.split(' ')[0];
     ask(`Check ${first} out?`, `${first} goes with ${personName}. ${first}'s parents get a notification.`, 'Check out',
-      () => releaseStudent(list.id, studentId, personId).then(() => { setOpen(null); load(); }).catch((e) => Alert.alert('Check-out', errorText(e))));
+      () => releaseNow(studentId, personId));
   };
 
   return (
@@ -48,21 +56,24 @@ export default function CheckoutRoster() {
 
       {waiting.map((st) => (
         <Card key={st.id}>
-          <Pressable onPress={() => setOpen(open === st.id ? null : st.id)} accessibilityRole="button" accessibilityState={{ expanded: open === st.id }}
+          <Pressable onPress={() => { setOpen(open === st.id ? null : st.id); setScan(false); }} accessibilityRole="button" accessibilityState={{ expanded: open === st.id }}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Ionicons name="time-outline" size={22} color={C.primary} />
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 17, fontWeight: '800', color: C.ink }}>{st.name}</Text>
-              <Text style={{ fontSize: 13, color: C.muted }}>{[gradeLabel(st.grade), 'Waiting'].filter(Boolean).join(' · ')}</Text>
+              <Text style={{ fontSize: 13, color: C.muted }}>{[gradeLabel(st.grade), flags[st.id] ? 'Check who is taking them' : 'Waiting'].filter(Boolean).join(' · ')}</Text>
             </View>
             <Text style={{ color: C.primary, fontWeight: '700' }}>{open === st.id ? 'Close' : 'Check out'}</Text>
           </Pressable>
-          {open === st.id && (
+          {open === st.id && (flags[st.id] || scan ? (
+            <ReleaseCheck key={st.id} child={st} note={flags[st.id]} onRelease={(p) => releaseNow(st.id, p.id)} />
+          ) : (
             <>
               <P muted>Who is taking {st.name.split(' ')[0]}?</P>
               <PeoplePicker key={st.id} studentId={st.id} chosen={null} onChoose={(p) => release(st.id, st.name, p.id, p.name)} />
+              <Button kind="ghost" label="Scan their pickup code" onPress={() => setScan(true)} />
             </>
-          )}
+          ))}
         </Card>
       ))}
 

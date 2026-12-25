@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { isSchoolStaff, live, onAuthChange, session } from '../src/api/connect';
 import { useAccountTurn, watchAccounts } from '../src/accountCleanup';
 import { AccountGate, useAccountGate, WaitingBar } from '../src/AccountGate';
-import { browsable, type Gate } from '../src/gate';
+import { browsable, isTvPage, type Gate } from '../src/gate';
 import { AlertTakeover } from '../src/alerts/AlertTakeover';
 import { SplashGate } from '../src/announcements/SplashGate';
 import { TourOverlay } from '../src/tour/TourOverlay';
@@ -81,11 +81,14 @@ export default function Root() {
   const looking = gate === 'waiting' && !leaving && browsing && browsable(path);
   useEffect(() => { if (!browsable(path)) setBrowsing(false); }, [path]);
   const browse = (to: string) => { router.push(to as never); setBrowsing(true); };
-  // The car line board is for a big screen: dark and the full width of the monitor.
-  const board = useSegments()[0] === 'carline-board';
+  // A TV showing the car line has nobody signed in (src/gate.ts).
+  const tv = isTvPage(path, Platform.OS === 'web');
+  // The car line board and the display inside are for a big screen: dark and the full width of the monitor.
+  const segment = useSegments()[0];
+  const board = tv || segment === 'carline-board' || segment === 'carline-inside';
   // The app tour covers the app (screen readers read only the tour while it's up).
   const touring = useTourRunning();
-  const reachable = (open || looking) && !touring;
+  const reachable = (open || looking || tv) && !touring;
   const stack = (
     <Stack screenOptions={{
       headerStyle: { backgroundColor: C.primary }, headerTintColor: '#fff', headerTitleStyle: FONT_STYLE.title,
@@ -94,9 +97,10 @@ export default function Root() {
       // The page color around the centered content column on iPads and tablets.
       contentStyle: { backgroundColor: C.bg },
     }}
-      // The red edge line under the header; the tabs draw their own, and the video player and car line board are dark.
-      screenLayout={edgeLayout({ bottom: true, skip: ['(tabs)', 'video', 'carline-board'] })}>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      // The red edge line under the header; the tabs draw their own, and the video player and the car line's big screens are dark.
+      screenLayout={edgeLayout({ bottom: true, skip: ['(tabs)', 'video', 'carline-board', 'carline-inside', 'tv'] })}>
+      {/* Its title is what a screen reader calls the back button on the screens above it. */}
+      <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
     </Stack>
   );
   return (
@@ -125,7 +129,7 @@ export default function Root() {
       {/* Which apps people open, for the Admin portal's App usage (counts only). */}
       <UsageTracker />
       </Fragment>
-      {(!open || leaving) && !looking && <AccountGate gate={leaving ?? gate} recheck={recheck} linking={path === '/auth'}
+      {(!open || leaving) && !looking && !tv && <AccountGate gate={leaving ?? gate} recheck={recheck} linking={path === '/auth'}
         leaving={!!leaving} onGone={() => setLeaving(null)} onBrowse={browse} />}
       {looking && <WaitingBar onBack={() => setBrowsing(false)} />}
     </View>

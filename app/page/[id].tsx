@@ -21,7 +21,7 @@ export default function Page() {
     <ReadingScroll doneLabel="Done">
       <Stack.Screen options={{ title: titleCase(data.page.title) }} />
       <Sections sections={data.sections} />
-      <Text style={{ color: C.primary, fontWeight: '600', marginTop: 8 }} onPress={() => Linking.openURL(data.page.sourceUrl)}>View on {SCHOOL.website.label} ›</Text>
+      <Text accessibilityRole="link" style={{ color: C.primary, fontWeight: '600', marginTop: 8 }} onPress={() => Linking.openURL(data.page.sourceUrl)}>View on {SCHOOL.website.label} ›</Text>
     </ReadingScroll>
   );
 }

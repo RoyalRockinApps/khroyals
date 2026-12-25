@@ -152,7 +152,7 @@ after the shared migrations to that school's project only.
 2. If seed data changes: `python3 scripts/gen_seed.py` (rewrites `supabase/seed.sql` and `supabase/setup_all.sql`).
 3. `npm test` until green.
 4. Push to `main`. The **Supabase** GitHub Action (`.github/workflows/supabase.yml`) runs the
-   tests, then applies the new migrations to each school's live project and redeploys the Edge
+   tests and the rehearsal (below), then applies the new migrations to each school's live project and redeploys the Edge
    Functions (`SCHOOL=<id> node scripts/supabase_setup.mjs --deploy`). It needs a repository
    secret per school (Settings → Secrets and variables → Actions), a personal access token
    from the Supabase account that owns that school's project: `SUPABASE_ACCESS_TOKEN` for
@@ -177,6 +177,41 @@ after the shared migrations to that school's project only.
    ```
    The smoke test posts a few rows marked `[smoke test]`; delete them afterwards.
 
+**Who lets a change go live.** A push that touches the database, the Edge Functions or a school's `app.json` runs three steps,
+each only after the one before passed: **checks** (type checks and every test, and a list of what it changes, on the run's
+summary page), a **rehearsal** of the same deploy on a staging project, then **live**, one school at a time. Every deploy ends
+by checking that each function is on and starts. Two of the steps wait for settings only an owner of the GitHub repository can make:
+
+1. *Someone's approval before live* (Settings → Environments; the run makes `staging`, `live-khroyals` and `live-wca` the first
+   time). In `live-khroyals`: Required reviewers → the person who approves, Prevent self-review if it must be someone else,
+   Deployment branches → `main` only, and under Environment secrets add `SUPABASE_ACCESS_TOKEN`; then delete the repository's
+   secret of that name, so only an approved live job can read it. The same for `live-wca` with its token. From then on a push waits
+   under Actions → the run → Review deployments, and a rejected one changes nothing.
+   **This works only while the repository is public:** GitHub gives required reviewers to private repositories on its Enterprise
+   plan only. In a private repository on Team, take `push:` out of `supabase.yml` instead, so a person starts each live deploy
+   by hand (Actions → Supabase → Run workflow).
+2. *A staging project* (its own Supabase project, with made-up people only): `STAGING_SUPABASE_URL` under Variables and
+   `SUPABASE_ACCESS_TOKEN_STAGING` under Secrets, in the `staging` environment. Until then the rehearsal says it was skipped.
+   The script refuses a school's own project as staging.
+3. *Protect `main`* (Settings → Rules → Rulesets): block force pushes and deletion, which costs nothing. Requiring the checks too
+   means every change comes through a pull request instead of a push to `main`.
+
+Then prove it once: reject a run, and check that live didn't change (`select max(name) from app.applied_migrations`).
+
+### Load test (car line)
+
+`scripts/carline_load.ts` replays a busy dismissal on the **staging** project with made-up families, then takes them out again. It
+refuses a school's own project. Ask the school how many cars and staff its busiest day has:
+
+```bash
+SUPABASE_URL=… SUPABASE_PUBLISHABLE_KEY=… SUPABASE_SERVICE_ROLE_KEY=… npx tsx scripts/carline_load.ts --cars=150 --staff=8
+```
+
+It takes 15 minutes plus the setup (Supabase limits sign-ins, so 150 families take a while). It ends with the times and either
+*It held up* or what went wrong: a child in line twice or never picked up, two confirmations counted, boards that disagree, or
+changes taking over 5 seconds to reach them. If it's cut off, `--remove` takes the made-up people out. The boards run the app's own
+code, not phones: still do a real drill, with the paper backup in `schools/khroyals/guides/car-line-team.md`.
+
 **Admins:** `patguettler@gmail.com` is a director. Directors manage everything in
 Admin portal → **People & access**: tap a person to add/remove a director (several allowed, never
 zero — add the replacement before stepping down) or give them a role or single permissions
@@ -198,10 +233,11 @@ Rate Limits. Emailed links still work as a fallback (`app/+native-intent.tsx`,
 ### Android Auto (car line)
 
 Parents see the car line on the car's screen: each child's status (not checked
-in, waiting with their place in line, picked up) and an **I'm here** button.
+in, waiting with their place in line, picked up), an **I'm here** button and an
+**On my way** one (then **Not coming**).
 It's an Android-only local module, `modules/car-line` (car app library, IOT
 category); the phone app gives it a car pass at sign-in (`src/carline/carPass.ts`)
-that can only show and check in that parent's children.
+that can only show and check in that parent's children, and say when they'll arrive.
 
 - **Sideloaded APKs:** Android Auto hides apps that didn't come from the Play
   Store. On the phone: Android Auto settings → scroll down → tap **Version** 10
@@ -209,9 +245,7 @@ that can only show and check in that parent's children.
 - **Try it without a car:** Android SDK Manager → SDK Tools → *Android Auto Desktop
   Head Unit Emulator*; in Android Auto's developer settings choose **Start head unit
   server**, then `adb forward tcp:5277 tcp:5277` and run `desktop-head-unit`.
-- **CarPlay** needs Apple to grant the *CarPlay Driving Task* entitlement first
-  (developer.apple.com/contact/carplay). The server calls (`car_carline_status`,
-  `car_carline_check_in`) are ready for it; the iPhone app has no CarPlay code yet.
+- **CarPlay** is its own part ([§8](#8-carplay)); it doesn't use the car pass.
 
 ### Sign-in safety
 
@@ -236,6 +270,14 @@ without signing the phone out. End every link for someone: `update app.linked_se
 - Turn it off at once (something's wrong): `update app.settings set value = 'off' where key = 'one_session';`
 - Refuse apps that never claim (after everyone has updated): set `one_session_strict` to `'true'`.
 - Sign someone out everywhere: `delete from app.active_sessions where user_id = '<id>'; delete from auth.sessions where user_id = '<id>';`
+
+### What a phone keeps
+
+The sign-in and what the app keeps for when there's no signal are encrypted on the phone (`src/api/vault.ts`; the rules are in
+AGENTS.md). The tests stand in for the phone's own encryption, so **try it on a phone or emulator** after changing `vault.ts` or
+updating `expo-crypto`, `expo-secure-store` or AsyncStorage: install the new build over the last one without signing out, open it,
+close it completely and open it again. It must still be signed in, with a connection and in airplane mode. The first start proves
+little, since what was just encrypted is still in memory; the second one reads it back.
 
 ### Emails from the app (car line pickups)
 
@@ -310,15 +352,18 @@ in the repo. Until Stripe is set up, only free tickets can be issued.
 2. Developers → Webhooks → Add endpoint
    `https://<project>.supabase.co/functions/v1/tickets/stripe` for the events
    `checkout.session.completed`, `checkout.session.expired`,
-   `checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed`;
+   `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `charge.refunded` and `refund.failed`;
    its signing secret → `STRIPE_WEBHOOK_SECRET`.
 3. Settings → Payment methods: cards, Apple Pay and Google Pay on. Going live means swapping
    both secrets for the live-mode ones (and a live webhook).
-4. Refunds are made in Stripe (Payments → Refund) for now; the ticket stays in the app. When a payment comes through after
-   its seats were sold to someone else, no ticket is given: the buyer is told, and the activity's leaders get *Refund needed*
-   (also in the event's *Sell tickets* list). Refund that one the same way.
+4. Refunds are made in the app: Sell tickets → an order → *Refund* (some tickets or all), or *Refund everyone* once the event is
+   cancelled. The tickets stop working at once and the money goes back to the card through Stripe; if Stripe can't be reached,
+   the function tries again every few minutes. Refunding a whole payment in Stripe's dashboard voids its tickets too, but part of
+   one doesn't, so use the app for that. When a payment comes through after its seats were sold to someone else, no ticket is
+   given: the buyer is told, and the activity's leaders get *Refund needed* in the same list.
 5. Before selling, try it in test mode: pay; cancel, and see the seats come back; start over in a second tab; let a payment
-   page run out (31 minutes); and send a webhook again from Stripe (Webhooks → the event → Resend). Seats come back only once
+   page run out (31 minutes); send a webhook again from Stripe (Webhooks → the event → Resend); then refund one ticket, a whole
+   order, and one in Stripe's dashboard, and see each stop working at the door. Seats come back only once
    Stripe says the payment page is closed; if a webhook is missed, the function asks Stripe itself every few minutes.
 
 **Apple Wallet** (Add to Apple Wallet in My Tickets):
@@ -515,7 +560,7 @@ page, but not delivered to phones. On the simulator, see a push with
 
 The iPhone app is a CarPlay **driving task** app: on the car's screen, a parent
 sees today's car line for their children, with pickup numbers, and taps *I'm here*
-(or checks in one child, or cancels a check-in). The car line notifications ("You're checked
+(or checks in one child, or cancels a check-in), or *I'm on my way* before that. The car line notifications ("You're checked
 in", "The car line is open") show on CarPlay too. Parts:
 
 - `modules/carplay/`: a local Expo module (Swift). It owns the CarPlay scene and
@@ -629,6 +674,30 @@ APPLE_TEAM_ID=NH4U6X4G8C scripts/testflight.sh "What to test in this build"
   up. New accounts wait until an admin approves them in the admin portal.
 - Push notifications reach TestFlight installs only after the Expo push setup in §7.
   CarPlay stays off until Apple grants the entitlement (§8).
+
+### Google Play (Android)
+
+Play takes an App Bundle (`.aab`) signed with an **upload key**; the APKs from CI carry React Native's development key, which
+anyone has, so they're for testers only. **Once per school**, on the computer of whoever keeps its Play account:
+
+```bash
+keytool -genkeypair -keystore khroyals-upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Keep the file and its password with the school's other keys (a password manager and one offline copy), never in the repo (git
+ignores `*.jks`). In the Play Console choose **Play App Signing** with a key Google makes: Google then signs what people install,
+a lost upload key can be replaced, and the app can move to another account later.
+
+Build it either way; neither uploads anything:
+
+- **On GitHub:** add the key to the `google-play-khroyals` environment (Settings → Environments), as
+  `ANDROID_UPLOAD_STORE_BASE64` (`base64 -i khroyals-upload.jks | pbcopy`), `ANDROID_UPLOAD_STORE_PASSWORD` and
+  `ANDROID_UPLOAD_KEY_ALIAS` (`upload`); then Actions → **Google Play build** → Run workflow, and download the `.aab` from the run.
+- **On a Mac:** the environment variables at the top of `scripts/play_build.sh`, with an `APP_BUILD_NUMBER` higher than any
+  Play has. It checks the finished file isn't signed with the development key.
+
+**Android testers uninstall the APK first:** Android refuses an update signed with a different key. They sign in again after.
+Push notifications need nothing new (Firebase goes by the package name).
 
 ## 10. Critical alerts (loud on staff phones)
 

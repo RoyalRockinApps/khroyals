@@ -115,7 +115,7 @@ export default function StudentSchedules() {
           {result.missed.slice(0, 30).map((m) => (
             <Text key={`${m.line}`} style={{ color: AMBER }}>Row {m.line}{m.student ? ` (${m.student})` : ''}: {m.reason}</Text>
           ))}
-          <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => setResult(null)}>Done</Text>
+          <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => setResult(null)}>Done</Text>
         </Card>
       )}
 

@@ -20,7 +20,7 @@ import { mayHave } from '../../src/comms/mfa';
 import { reasonsText } from '../../src/hallPass/nurse';
 import { Band, GoldButton, Heading, Stat, Stats } from '../../src/hub';
 import { minutesLabel, timerLabel } from '../../src/hallPass/timer';
-import { Button, C, Card, Loading, P, ask, s } from '../../src/ui';
+import { Button, C, Card, Loading, P, ask, s, HEADING_GROWS } from '../../src/ui';
 
 const AMBER = '#B45309';
 const GREEN = '#15803D';
@@ -103,7 +103,7 @@ export default function HallPassScreen() {
                 {!!p.note && <Text style={{ color: C.muted, fontStyle: 'italic' }}>“{p.note}”</Text>}
               </View>
               <View style={{ alignItems: 'flex-end' }} accessible accessibilityLabel={`On the way ${minutesLabel(ms)}${over ? ', longer than expected' : ''}`}>
-                <Text style={{ fontSize: 30, fontWeight: '800', color, fontVariant: ['tabular-nums'] }}>{timerLabel(ms)}</Text>
+                <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 30, fontWeight: '800', color, fontVariant: ['tabular-nums'] }}>{timerLabel(ms)}</Text>
                 <Text style={{ color: over ? AMBER : C.muted, fontWeight: over ? '800' : '500', fontSize: 13 }}>
                   {over ? `Over ${p.minutes} min` : `of about ${p.minutes} min`}
                 </Text>

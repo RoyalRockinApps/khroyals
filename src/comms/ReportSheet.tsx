@@ -6,7 +6,7 @@
 import { useRef, useState } from 'react';
 import { Alert, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { blockPerson, errorText, REPORT_REASONS, reportMessage, type ReportKind, type ReportReason } from '../api/connect';
-import { Button, C, Field, H, P } from '../ui';
+import { Button, C, Field, H, P, SheetBack } from '../ui';
 import { MenuSheet, type MenuItem } from './MenuSheet';
 
 export type Reportable = { kind: ReportKind; id: string; authorId: string | null; authorName: string };
@@ -49,8 +49,8 @@ export function ReportSheet({ m, onClose }: { m: Reportable; onClose: () => void
   };
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }} onPress={onClose} accessibilityLabel="Close">
-        <Pressable style={{ backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, maxHeight: '90%' }}>
+      <SheetBack onClose={onClose}>
+        <View style={{ backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, maxHeight: '90%' }}>
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 36, gap: 10 }} keyboardShouldPersistTaps="handled">
             {sent ? (
               <>
@@ -79,8 +79,8 @@ export function ReportSheet({ m, onClose }: { m: Reportable; onClose: () => void
               </>
             )}
           </ScrollView>
-        </Pressable>
-      </Pressable>
+        </View>
+      </SheetBack>
     </Modal>
   );
 }

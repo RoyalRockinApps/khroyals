@@ -20,7 +20,7 @@ import { RemovePhoto } from '../../src/gallery/RemovePhoto';
 import { schoolYearLabel } from '../../src/gallery/years';
 import { gradeLabel } from '../../src/comms/grades';
 import { pickGalleryPhotos } from '../../src/photos';
-import { Button, C, Card, Loading, P, s } from '../../src/ui';
+import { Button, C, Card, Loading, P, s, HEADING_GROWS } from '../../src/ui';
 
 const confirm = (title: string, msg: string, onYes: () => void, yes = 'Delete') => {
   if (Platform.OS === 'web') { if (globalThis.confirm?.(`${title}\n\n${msg}`)) onYes(); return; }
@@ -117,8 +117,8 @@ export default function Album() {
           onSaved={() => { setEditing(false); load(); }} onCancel={() => setEditing(false)} />
       ) : (
         <View style={{ gap: 2 }}>
-          {!!cat && <Text style={{ color: C.accent, fontSize: 12, fontWeight: '800' }}>{`${cat.icon} ${cat.name}`.toUpperCase()}</Text>}
-          <Text style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>{album.title}</Text>
+          {!!cat && <Text style={{ color: C.accentText, fontSize: 12, fontWeight: '800' }}>{`${cat.icon} ${cat.name}`.toUpperCase()}</Text>}
+          <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>{album.title}</Text>
           <P muted>{albumDate(album.takenOn)} · {photos.length} photo{photos.length === 1 ? '' : 's'}</P>
           {!!album.description && <P>{album.description}</P>}
         </View>

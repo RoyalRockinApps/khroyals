@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Rect } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import type { Announcement } from '../api/types';
-import { FONT_STYLE } from '../ui';
+import { FONT_STYLE, HEADING_GROWS } from '../ui';
 import { splashMediaOf, templateOf, type SplashMedia } from './kinds';
 import { SplashVideo } from './SplashVideo';
 
@@ -99,7 +99,7 @@ export function SplashView({ a, onClose, onTap, preview, media }: Props) {
             style={{ alignSelf: 'center', width: Math.min(width - 56, 420), aspectRatio: 4 / 3, borderRadius: 22, borderWidth: 4, borderColor: '#FFFFFF' }} />
         )}
         <View style={{ height: 4, width: 56, borderRadius: 2, backgroundColor: t.accent, alignSelf: 'center' }} />
-        <Text style={{ ...FONT_STYLE.heading, fontSize: 34, lineHeight: 40, color: ink, textAlign: 'center' }}>{a.splashHeadline || a.title}</Text>
+        <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ ...FONT_STYLE.heading, fontSize: 34, lineHeight: 40, color: ink, textAlign: 'center' }}>{a.splashHeadline || a.title}</Text>
         {!!a.splashText && <Text style={{ fontSize: 18, lineHeight: 26, color: ink, textAlign: 'center', opacity: 0.92 }}>{a.splashText}</Text>}
         <View style={{ gap: 6, marginTop: 10 }}>
           {button}

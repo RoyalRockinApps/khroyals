@@ -22,7 +22,7 @@ import { addDays, greeting, headerDate, nextTwoWeeks, schoolHour, twoWeeks } fro
 import { TodaySection } from '../../src/info/TodaySection';
 import { RoyalNewsCard } from '../../src/news/RoyalNewsCard';
 import { ArticleCard } from '../../src/site/Blocks';
-import { C, Card, FONT_STYLE, H, Loading, P, s, useLoad } from '../../src/ui';
+import { C, Card, FONT_STYLE, H, HEADING_GROWS, Loading, P, s, useLoad } from '../../src/ui';
 import { dateRange } from '../../src/site/calendar';
 
 /**
@@ -75,7 +75,7 @@ export default function Home() {
     <ScrollView style={s.screen} contentContainerStyle={[s.pad, { gap: 22 }]} scrollEventThrottle={250}
       onLayout={(e) => news.viewed(e.nativeEvent.layout.height)}
       onScroll={(e) => news.viewed(e.nativeEvent.contentOffset.y + e.nativeEvent.layoutMeasurement.height)}>
-      <Text style={{ fontSize: 28, ...FONT_STYLE.heading, color: C.primary }} accessibilityRole="header">{greeting(schoolHour(now), person)}</Text>
+      <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 28, ...FONT_STYLE.heading, color: C.primary }} accessibilityRole="header">{greeting(schoolHour(now), person)}</Text>
 
       {person?.schoolRole === 'student' && !person.pending && <VerseCard />}
       {person?.schoolRole === 'student' && !person.pending && <NextClassCard />}
@@ -103,7 +103,7 @@ export default function Home() {
             <View style={{ flex: 1 }}><Text style={{ fontWeight: '600', color: C.ink }}>{e.title}</Text><P muted>{e.category}</P></View>
           </Card>
         ))}
-        <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => router.navigate('/calendar')}>Full calendar ›</Text>
+        <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => router.navigate('/calendar')}>Full calendar ›</Text>
       </View>
 
       {photos.length > 0 && (
@@ -112,7 +112,7 @@ export default function Home() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
             {photos.map((a) => <AlbumCard key={a.id} a={a} width={220} />)}
           </ScrollView>
-          <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => router.navigate('/photos')}>All photos ›</Text>
+          <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => router.navigate('/photos')}>All photos ›</Text>
         </View>
       )}
 
@@ -120,7 +120,7 @@ export default function Home() {
         <View style={{ gap: 8 }}>
           <H>Latest News</H>
           {data.news.articles.slice(0, 3).map((a) => <ArticleCard key={a.id} a={a} compact />)}
-          <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => router.navigate('/news')}>All news ›</Text>
+          <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => router.navigate('/news')}>All news ›</Text>
         </View>
       )}
     </ScrollView>

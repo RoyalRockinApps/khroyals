@@ -22,7 +22,7 @@ import { schoolToday } from '../../src/calendar/past';
 import { DateField, TimeField } from '../../src/forms/DateTimeField';
 import { Pills } from '../../src/feedback/ui';
 import { addDays } from '../../src/info/today';
-import { Button, C, Card, Chip, Field, H, Loading, P, ask, s } from '../../src/ui';
+import { Button, C, Card, Chip, Field, H, Loading, P, ask, s, HEADING_GROWS } from '../../src/ui';
 
 const dayLabel = (d: string) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 /** How long after an absence its doctor's note can still be added (the database's limit too). */
@@ -86,9 +86,9 @@ export default function ExcusedAbsence() {
         <View style={{ gap: 8, marginTop: 8 }}>
           <H>{office ? 'Reported by parents' : 'Your students'}</H>
           <View style={[s.row, { alignItems: 'center', justifyContent: 'space-between' }]}>
-            <Text onPress={() => setDay(addDays(day, -1))} accessibilityRole="button" style={{ fontSize: 22, color: C.primary, paddingHorizontal: 8 }}>‹</Text>
-            <Pressable onPress={() => setDay(schoolToday())}><Text style={{ fontWeight: '800', color: C.ink }}>{day === schoolToday() ? 'Today' : dayLabel(day)}</Text></Pressable>
-            <Text onPress={() => setDay(addDays(day, 1))} accessibilityRole="button" style={{ fontSize: 22, color: C.primary, paddingHorizontal: 8 }}>›</Text>
+            <Text maxFontSizeMultiplier={HEADING_GROWS} onPress={() => setDay(addDays(day, -1))} accessibilityRole="button" style={{ fontSize: 22, color: C.primary, paddingHorizontal: 8 }}>‹</Text>
+            <Pressable accessibilityRole="button" onPress={() => setDay(schoolToday())}><Text style={{ fontWeight: '800', color: C.ink }}>{day === schoolToday() ? 'Today' : dayLabel(day)}</Text></Pressable>
+            <Text maxFontSizeMultiplier={HEADING_GROWS} onPress={() => setDay(addDays(day, 1))} accessibilityRole="button" style={{ fontSize: 22, color: C.primary, paddingHorizontal: 8 }}>›</Text>
           </View>
           {!list ? <Loading /> : theirs.length === 0 ? <Card><P muted>Nothing reported for {day === schoolToday() ? 'today' : dayLabel(day)}.</P></Card>
             : theirs.map((r) => (

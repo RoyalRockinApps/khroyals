@@ -2,8 +2,8 @@
  * Car line settings, for car line leads and the office: the pickup spot
  * (stand there and tap "Use my location"), how close parents must be to
  * announce, the hours, "Open now" for drills, demos or early dismissal, and
- * the big screen's festive touches (holiday scenes and birthdays), all off or
- * one by one, for every screen at once.
+ * the TVs showing the line (src/carline/TvCard.tsx), and the big screen's festive
+ * touches (holiday scenes and birthdays), all off or one by one, for every screen at once.
  */
 import { useCallback, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
@@ -13,6 +13,7 @@ import { carlineConfig, carlineOpenNow, carlineSetConfig, carlineSetFestive, typ
 import { ALL_ON, FESTIVE } from '../src/carline/festive';
 import { hoursLabel } from '../src/carline/format';
 import { currentSpot, distanceLabel } from '../src/carline/location';
+import { TvCard } from '../src/carline/TvCard';
 import { Button, C, Card, Field, H, Loading, P, s } from '../src/ui';
 import { TimeField } from '../src/forms/DateTimeField';
 
@@ -78,7 +79,7 @@ export default function CarlineSettings() {
           <Field label="Latitude" keyboardType="numbers-and-punctuation" value={lat} onChangeText={setLat} style={{ flex: 1, minWidth: 0 }} />
           <Field label="Longitude" keyboardType="numbers-and-punctuation" value={lng} onChangeText={setLng} style={{ flex: 1, minWidth: 0 }} />
         </View>
-        <Text style={{ color: C.primary, fontWeight: '600' }}
+        <Text accessibilityRole="link" style={{ color: C.primary, fontWeight: '600' }}
           onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`)}>Check it on a map ↗</Text>
       </Card>
 
@@ -120,6 +121,8 @@ export default function CarlineSettings() {
             onValueChange={(v) => step(() => carlineOpenNow(v))} />
         </View>
       </Card>
+
+      <TvCard />
 
       <Card>
         <View style={[s.row, { justifyContent: 'space-between', gap: 12 }]}>

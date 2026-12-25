@@ -257,6 +257,86 @@ test('The regular check settles every overdue page and reports one it could not'
   assert.equal((await tickets({ due, page, failing: ['ticket_order_expired'] }).run('/settle', {})).status, 500);
   assert.deepEqual((await (await tickets({ setup: false, due }).run('/settle', {})).json()), { settled: 0 });
 });
+// Refunds: Stripe's side is `had` (what it already has) and `answer` (what it says to a new one).
+function refunds({ all = ['r1'], again = false, had = [], answer = () => Response.json({ id: 're', status: 'succeeded' }), denied = null, failing = [], listing = 200, setup = true } = {}) {
+  const calls = [], asked = [];
+  const db = { rpc: async (name, args) => {
+    calls.push([name, args]);
+    if (failing.includes(name)) return { error: { message: 'Save failed' } };
+    if (/^ticket_refund_(start|event)$/.test(name)) return denied ? { error: { message: denied } } : { data: name === 'ticket_refund_start' ? all[0] ?? null : all };
+    if (name === 'ticket_refunds_due') return { data: (args.p_refunds ?? all).map(id => ({ refund_id: id, payment: 'pi_' + id, amount_cents: 750, again })) };
+    return { data: name === 'ticket_orders_unsettled' ? [] : null };
+  } };
+  const run = handler('tickets', { imports: { './pkpass.ts': {}, './stripe.ts': stripe, './wallet.ts': {} }, db, env: setup ? { STRIPE_SECRET_KEY: 'example', STRIPE_WEBHOOK_SECRET: 'example' } : {},
+    fetch: async (url, init) => {
+      const u = new URL(url);
+      asked.push([init.method ?? 'GET', u.pathname, init.body ? Object.fromEntries(init.body) : Object.fromEntries(u.searchParams), init.headers['Idempotency-Key']]);
+      return init.method === 'POST' ? answer(init.body.get('metadata[refund_id]')) : Response.json({ data: had }, { status: listing });
+    } });
+  return { run, asked, calls, wrote: () => calls.filter(c => /_(sent|refused)$/.test(c[0])).map(c => [c[0], c[1].p_refund]) };
+}
+const no = (status, error) => () => Response.json({ error }, { status });
+test('A leader refunds an order: written down first, sent once under its own id, then recorded', async () => {
+  const flow = refunds();
+  assert.deepEqual(await (await flow.run('/refund', { orderId: 'o', ticketIds: ['t'] })).json(), { sent: 1, refused: 0, waiting: 0 });
+  assert.deepEqual(flow.calls.map(c => c[0]), ['ticket_refund_start', 'ticket_refunds_due', 'ticket_refund_sent']);
+  assert.deepEqual(flow.calls[0][1], { p_order: 'o', p_tickets: ['t'] });
+  assert.deepEqual(flow.asked, [['POST', '/v1/refunds', { payment_intent: 'pi_r1', amount: '750', reason: 'requested_by_customer', 'metadata[refund_id]': 'r1' }, 'refund-r1']]);
+});
+test('No refund is sent without the database allowing it, or without choosing what', async () => {
+  const flow = refunds({ denied: 'Only the activity\'s coaches and directors can refund its tickets.' });
+  assert.equal((await flow.run('/refund', { orderId: 'o' })).status, 400);
+  for (const body of [{}, { orderId: 'o', ticketIds: [] }, { orderId: 'o', ticketIds: 'all' }]) assert.equal((await flow.run('/refund', body)).status, 400);
+  assert.deepEqual([flow.asked, flow.calls.length], [[], 1]);
+});
+test('Free tickets are cancelled without the payment provider', async () => {
+  const flow = refunds({ all: [] });
+  for (const body of [{ orderId: 'o' }, { eventId: 'e' }]) assert.deepEqual(await (await flow.run('/refund', body)).json(), { sent: 0, refused: 0, waiting: 0 });
+  assert.deepEqual(flow.asked, []);
+});
+for (const [name, answer, result, wrote] of [
+  ['a plain no', no(400, { message: 'Insufficient funds' }), { sent: 0, refused: 1, waiting: 0 }, [['ticket_refund_refused', 'r1']]],
+  ['one that failed at once', () => Response.json({ id: 're', status: 'failed', failure_reason: 'declined' }), { sent: 0, refused: 1, waiting: 0 }, [['ticket_refund_refused', 'r1']]],
+  ['refunded in its dashboard already', no(400, { code: 'charge_already_refunded' }), { sent: 1, refused: 0, waiting: 0 }, [['ticket_refund_sent', 'r1']]],
+  ['an outage', no(503, { message: 'Down' }), { sent: 0, refused: 0, waiting: 1 }, []],
+  ['another try under way', no(409, { message: 'Busy' }), { sent: 0, refused: 0, waiting: 1 }, []],
+  ['a key that stopped working', no(401, { message: 'Key' }), { sent: 0, refused: 0, waiting: 1 }, []],
+  ['no answer', () => { throw new Error('timeout'); }, { sent: 0, refused: 0, waiting: 1 }, []]]) {
+  test('The payment provider says ' + name + ' to a refund', async () => {
+    const flow = refunds({ answer });
+    assert.deepEqual(await (await flow.run('/refund', { orderId: 'o' })).json(), result);
+    assert.deepEqual(flow.wrote(), wrote);
+  });
+}
+test('A refund tried before is looked for first, and never sent twice', async () => {
+  const sent = refunds({ again: true, had: [{ id: 're_old', status: 'succeeded', metadata: { refund_id: 'r1' } }] });
+  assert.equal((await sent.run('/settle', {})).status, 200);
+  assert.deepEqual([sent.asked.map(a => a[0]), sent.calls.at(-1)[1]], [['GET'], { p_refund: 'r1', p_stripe: 're_old' }]);
+  const not = refunds({ again: true, had: [{ id: 'other', metadata: { refund_id: 'r9' } }, { id: 'dashboard' }] });
+  await not.run('/settle', {});
+  assert.deepEqual(not.asked.map(a => a[0]), ['GET', 'POST']);
+  const unsure = refunds({ again: true, listing: 500 });
+  assert.equal((await unsure.run('/settle', {})).status, 500);
+  assert.deepEqual([unsure.asked.map(a => a[0]), unsure.wrote()], [['GET'], []]);
+});
+test('A cancelled event refunds the first forty now and leaves the rest to the regular check', async () => {
+  const flow = refunds({ all: Array.from({ length: 45 }, (_, i) => 'r' + i) });
+  assert.deepEqual(await (await flow.run('/refund', { eventId: 'e' })).json(), { sent: 40, refused: 0, waiting: 5 });
+  assert.equal(new Set(flow.asked.map(a => a[3])).size, 40);
+});
+test('A refund that went out but could not be saved stays open, to be looked up again', async () => {
+  const flow = refunds({ failing: ['ticket_refund_sent'] });
+  assert.deepEqual(await (await flow.run('/refund', { orderId: 'o' })).json(), { sent: 0, refused: 0, waiting: 1 });
+});
+for (const [name, type, object, wrote] of [
+  ['a payment refunded whole in the dashboard', 'charge.refunded', { refunded: true, payment_intent: 'pi' }, ['ticket_refunded_outside']],
+  ['a payment refunded in part', 'charge.refunded', { refunded: false, payment_intent: 'pi' }, []],
+  ['a refund the bank sent back', 'refund.failed', { metadata: { refund_id: 'r1' }, failure_reason: 'lost_or_stolen_card' }, ['ticket_refund_failed']],
+  ['a refund made elsewhere that failed', 'refund.failed', { metadata: {} }, []]]) {
+  test('A webhook about ' + name + ' writes ' + (wrote[0] ?? 'nothing'), async () => {
+    assert.deepEqual(await webhook({ type, data: { object } }), { status: 200, names: wrote });
+  });
+}
 async function webhook(event, opts) {
   const flow = tickets(opts), body = JSON.stringify(event), t = Math.floor(Date.now() / 1000);
   const result = await flow.run('/stripe', body, { 'Stripe-Signature': 't=' + t + ',v1=' + await stripe.hmacHex('example', t + '.' + body) });

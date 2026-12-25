@@ -72,7 +72,7 @@ export default function Handbook() {
           <TextInput style={{ flex: 1, fontSize: 15, color: C.ink }} placeholder="Search the handbook" value={query} onChangeText={search}
             autoCorrect={false} autoCapitalize="none" returnKeyType="search" clearButtonMode="never" accessibilityLabel="Search the handbook" />
           {!!query && (
-            <Pressable onPress={() => search('')} accessibilityLabel="Clear search" hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={() => search('')} accessibilityLabel="Clear search" hitSlop={8}>
               <Ionicons name="close-circle" size={18} color={C.muted} />
             </Pressable>
           )}
@@ -103,7 +103,7 @@ export default function Handbook() {
               <View style={{ flex: 1 }}>
                 <Text style={{ fontWeight: '800', color: C.ink }}>Student / Parent Handbook</Text>
                 {!!EDITION && <Text style={{ color: C.muted, fontSize: 13 }}>{EDITION}</Text>}
-                <Text style={{ color: BLUE, fontWeight: '600' }} onPress={() => Linking.openURL(HANDBOOK_SOURCE)}>Open the original PDF ↗</Text>
+                <Text accessibilityRole="link" style={{ color: BLUE, fontWeight: '600' }} onPress={() => Linking.openURL(HANDBOOK_SOURCE)}>Open the original PDF ↗</Text>
               </View>
             </Card>
             {!!re && !total && <Card><P muted>{`Nothing in the handbook matches "${query.trim()}". Try a shorter word, or ask the school.`}</P></Card>}

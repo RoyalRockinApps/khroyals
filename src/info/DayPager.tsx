@@ -5,7 +5,7 @@
  * neighbors are drawn, and the pager takes the height of the day shown.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { C, H } from '../ui';
 import type { DayPlan } from './plan';
 
@@ -16,6 +16,7 @@ const noon = (iso: string) => new Date(`${iso}T12:00:00`);
 export function DayPager({ plans, index, onIndex, render }: {
   plans: DayPlan[]; index: number; onIndex: (i: number) => void; render: (p: DayPlan) => ReactNode;
 }) {
+  const chip = Math.round(CHIP * Math.max(1, useWindowDimensions().fontScale));   // wider with the phone's text size, so TODAY stays on a line
   const [width, setWidth] = useState(0);
   const [heights, setHeights] = useState<Record<string, number>>({});
   const pager = useRef<ScrollView>(null);
@@ -35,7 +36,7 @@ export function DayPager({ plans, index, onIndex, render }: {
   }, [index, width]);
   useEffect(() => () => { if (settle.current) clearTimeout(settle.current); }, []);
   useEffect(() => {
-    if (stripWidth) strip.current?.scrollTo({ x: Math.max(0, index * (CHIP + GAP) - (stripWidth - CHIP) / 2), animated: true });
+    if (stripWidth) strip.current?.scrollTo({ x: Math.max(0, index * (chip + GAP) - (stripWidth - chip) / 2), animated: true });
   }, [index, stripWidth]);
 
   // The day changes once a swipe has come to rest (changing it mid-swipe would resize the
@@ -65,13 +66,13 @@ export function DayPager({ plans, index, onIndex, render }: {
             <Pressable key={p.day} onPress={() => onIndex(i)} accessibilityRole="button" accessibilityState={{ selected: on }}
               accessibilityLabel={`${d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}${p.busy ? ', something on' : ''}`}
               style={({ pressed }) => [{
-                width: CHIP, paddingVertical: 8, borderRadius: 14, alignItems: 'center', gap: 2,
+                width: chip, paddingVertical: 8, borderRadius: 14, alignItems: 'center', gap: 2,
                 backgroundColor: on ? C.primary : '#fff', borderWidth: 1.5, borderColor: on || i === 0 ? C.primary : C.line,
               }, pressed && { opacity: 0.7 }]}>
               <Text style={{ fontSize: 11, fontWeight: '700', color: on ? '#fff' : C.muted }}>
                 {i === 0 ? 'TODAY' : d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()}
               </Text>
-              <Text style={{ fontSize: 18, fontWeight: '800', color: ink, opacity: p.dayOff && !on ? 0.6 : 1 }}>{d.getDate()}</Text>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: p.dayOff && !on ? C.muted : ink }}>{d.getDate()}</Text>
               <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: p.busy ? (on ? '#fff' : C.accent) : 'transparent' }} />
             </Pressable>
           );

@@ -37,7 +37,7 @@ import { TeamPhotos } from '../../src/sports/team/TeamPhotos';
 import { useTeamFeed } from '../../src/sports/team/useTeamFeed';
 import { EventRow, GOLD, GOLD_LIGHT, NAVY, StarButton, Tag } from '../../src/sports/ui';
 import { TicketButtons, useTicketsOnSale } from '../../src/tickets/parts';
-import { Button, C, Card, H, Loading, P, s } from '../../src/ui';
+import { Button, C, Card, H, Loading, P, s, HEADING_GROWS } from '../../src/ui';
 
 const name = (id: string | null) => { const p = id ? getUser(id) : undefined; return p ? `${p.firstName} ${p.lastName}` : 'Someone'; };
 const confirm = (title: string, ok: string, go: () => void) => {
@@ -162,7 +162,7 @@ export default function SportPage() {
           <View style={[s.row, { gap: 14 }]}>
             <SportAvatar sport={sport} size={72} />
             <View style={{ flex: 1, gap: 3 }}>
-              <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }} numberOfLines={2}>{sport.name}</Text>
+              <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ color: '#fff', fontSize: 22, fontWeight: '800' }} numberOfLines={2}>{sport.name}</Text>
               <Text style={{ color: GOLD_LIGHT, fontSize: 13, fontWeight: '700' }}>{category.emoji} {category.label}</Text>
               {sport.coachIds.length > 0 && (
                 <Text style={{ color: '#fff', opacity: 0.85, fontSize: 13 }} numberOfLines={2}>
@@ -309,7 +309,7 @@ function SeasonCard({ season, today, kids, regs, approved, manage, leader, onCha
       <P muted>{[dateRange(season.startsOn, season.endsOn), grades].filter(Boolean).join(' · ')}</P>
       {!!season.details && <P>{season.details}</P>}
       {!!season.infoUrl && (
-        <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => Linking.openURL(season.infoUrl!)}>Season information ↗</Text>
+        <Text accessibilityRole="link" style={{ color: C.primary, fontWeight: '700' }} onPress={() => Linking.openURL(season.infoUrl!)}>Season information ↗</Text>
       )}
       {state !== 'none' && (
         <Text style={{ fontWeight: '700', color: state === 'open' ? '#15803D' : C.muted }}>
@@ -322,7 +322,7 @@ function SeasonCard({ season, today, kids, regs, approved, manage, leader, onCha
       ))}
       {state === 'open' && approved && kids.length === 0 && !manage && <P muted>Parents sign their children up here.</P>}
       {manage && (
-        <Text style={{ color: C.primary, fontWeight: '700' }}
+        <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }}
           onPress={() => router.push({ pathname: '/activities/season', params: { sport: season.sportId, id: season.id } })}>Edit season</Text>
       )}
     </Card>
@@ -353,12 +353,12 @@ function ChildSignUp({ kid, season, reg, open, leader, onChange }: {
           {!!status && <Text style={{ color: reg?.status === 'registered' ? '#15803D' : C.muted }}>{status}</Text>}
         </View>
         {active ? (
-          <Text style={{ color: C.danger, fontWeight: '700' }}
+          <Text accessibilityRole="button" style={{ color: C.danger, fontWeight: '700' }}
             onPress={() => confirm(`Withdraw ${kid.firstName} from ${season.name}?`, 'Withdraw', () => withdrawSportRegistration(reg!.id).then(onChange).catch(fail))}>
             Withdraw
           </Text>
         ) : open && can && !writing ? (
-          <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => setWriting(true)}>Sign up</Text>
+          <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => setWriting(true)}>Sign up</Text>
         ) : null}
       </View>
       {writing && (

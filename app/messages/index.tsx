@@ -14,7 +14,7 @@ import { KIND_ICON, KIND_LABEL, conversationHref, newMessageChoices, whenLabel }
 import { markRead } from '../../src/comms/markRead';
 import { MenuSheet } from '../../src/comms/MenuSheet';
 import { loadMessages, useConversations } from '../../src/comms/messages';
-import { C, Card, H, Loading, P, s } from '../../src/ui';
+import { C, Card, H, Loading, P, s, HEADING_GROWS } from '../../src/ui';
 
 /** Mark conversations read, saying so if it didn't work. */
 const markAndTell = (items: Conversation[]) =>
@@ -37,7 +37,7 @@ function Row({ c, onMenu }: { c: Conversation; onMenu: (c: Conversation) => void
       }, pressed && { opacity: 0.7 }]}>
       <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.bg, borderWidth: 1, borderColor: C.line,
         alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ fontSize: 22 }} accessible={false}>{c.icon || KIND_ICON[c.kind]}</Text>
+        <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 22 }} accessible={false}>{c.icon || KIND_ICON[c.kind]}</Text>
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

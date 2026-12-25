@@ -13,7 +13,7 @@ import appJson from '@school/app.json';
 import { cancelTicketOrder, errorText, startTicketCheckout, ticketEvent, ticketOrderStatus, type TicketEvent } from '../../src/api/connect';
 import { NAVY, GOLD, Place, when } from '../../src/sports/ui';
 import { money, SOLD_OUT_REFUND, ticketCount } from '../../src/tickets/labels';
-import { Button, C, Card, Loading, P, s } from '../../src/ui';
+import { Button, C, Card, Loading, P, s, HEADING_GROWS } from '../../src/ui';
 
 /** Where the payment page sends them back to: this school's own app (the tickets function's APP_SCHEME). */
 const APP_RETURN = `${appJson.expo.scheme}://tickets`;
@@ -113,7 +113,7 @@ export default function BuyTickets() {
             {n >= ev.maxPerOrder && <P muted>Up to {ev.maxPerOrder} tickets at a time.</P>}
             <View style={[s.row, { justifyContent: 'space-between', paddingHorizontal: 4 }]}>
               <Text style={{ fontSize: 16, color: C.muted }}>{ticketCount(n)}</Text>
-              <Text style={{ fontSize: 22, fontWeight: '900', color: C.ink }}>{n === 0 ? '$0' : money(total)}</Text>
+              <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 22, fontWeight: '900', color: C.ink }}>{n === 0 ? '$0' : money(total)}</Text>
             </View>
             {note && <Text accessibilityLiveRegion="polite" style={{ color: C.danger, fontWeight: '700' }}>{note}</Text>}
             <Button label={busy ?? (n === 0 ? 'Choose your tickets' : total ? `Pay ${money(total)}` : 'Get my tickets')} disabled={!!busy || n === 0} onPress={pay} />

@@ -37,7 +37,7 @@ function Paragraph({ text, links = [] }: { text: string; links?: Link[] }) {
     const at = rest.indexOf(l.label);
     if (at < 0) return;
     parts.push(rest.slice(0, at));
-    parts.push(<Text key={i} style={{ color: linkColor(color), textDecorationLine: 'underline', fontWeight: '600' }} onPress={() => openLink(l.url)}>{l.label}</Text>);
+    parts.push(<Text accessibilityRole="link" key={i} style={{ color: linkColor(color), textDecorationLine: 'underline', fontWeight: '600' }} onPress={() => openLink(l.url)}>{l.label}</Text>);
     rest = rest.slice(at + l.label.length);
   });
   parts.push(rest);
@@ -46,7 +46,7 @@ function Paragraph({ text, links = [] }: { text: string; links?: Link[] }) {
 const linkColor = (ink: string) => (ink === '#fff' ? '#fff' : C.primary);
 
 /** Image that keeps its natural aspect ratio (logos and photos vary a lot). */
-export function AutoImage({ uri, maxHeight, contain, radius = 10 }: { uri: string; maxHeight?: number; contain?: boolean; radius?: number }) {
+export function AutoImage({ uri, maxHeight, contain, radius = 10, label }: { uri: string; maxHeight?: number; contain?: boolean; radius?: number; label?: string }) {
   const [ratio, setRatio] = useState<number | null>(null);
   useEffect(() => {
     let live = true;
@@ -54,7 +54,7 @@ export function AutoImage({ uri, maxHeight, contain, radius = 10 }: { uri: strin
     return () => { live = false; };
   }, [uri]);
   return (
-    <Image source={{ uri }} resizeMode={contain ? 'contain' : 'cover'}
+    <Image source={{ uri }} accessible={!!label} accessibilityLabel={label} resizeMode={contain ? 'contain' : 'cover'}
       style={{ width: '100%', aspectRatio: ratio ?? 16 / 9, maxHeight, borderRadius: radius, backgroundColor: contain ? 'transparent' : C.line }} />
   );
 }
@@ -65,7 +65,7 @@ function RotatingText({ words, intervalMs, level }: { words: string[]; intervalM
     const t = setInterval(() => setI((x) => (x + 1) % words.length), intervalMs);
     return () => clearInterval(t);
   }, [words.length, intervalMs]);
-  return <Text style={{ fontSize: H_SIZE[level] ?? 19, fontWeight: '800', color: C.accent }}>{words[i]}</Text>;
+  return <Text style={{ fontSize: H_SIZE[level] ?? 19, fontWeight: '800', color: C.accentText }}>{words[i]}</Text>;
 }
 
 function Accordion({ items }: { items: { title: string; blocks: Block[] }[] }) {
@@ -170,7 +170,7 @@ export function BlockView({ b }: { b: Block }) {
           {b.button && <Button kind="ghost" label={b.button.label} onPress={() => openLink(b.button!.url)} />}
         </View>
       );
-      return b.url && !b.button ? <Pressable onPress={() => openLink(b.url!)}>{img}</Pressable> : img;
+      return b.url && !b.button ? <Pressable accessibilityRole="link" accessibilityLabel={[b.title, b.subtitle, b.caption].filter(Boolean).join('. ') || 'Picture that opens a page'} onPress={() => openLink(b.url!)}>{img}</Pressable> : img;
     }
     case 'gallery':
       return (

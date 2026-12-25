@@ -8,7 +8,7 @@ import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { C, s } from './ui';
+import { C, SheetBack, s } from './ui';
 
 export type ManageItem = {
   icon: ComponentProps<typeof Ionicons>['name'];
@@ -43,8 +43,8 @@ export function ManageButton({ app, items, inRow }: { app: string; items: Manage
       </Pressable>
       {!one && (
         <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-          <Pressable style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }} onPress={() => setOpen(false)} accessibilityLabel="Close">
-            <Pressable style={[s.sheet, { backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, paddingBottom: 36, gap: 4 }]}>
+          <SheetBack onClose={() => setOpen(false)}>
+            <View style={[s.sheet, { backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, paddingBottom: 36, gap: 4 }]}>
               <Text style={{ fontSize: 13, fontWeight: '800', letterSpacing: 1, color: C.muted, marginBottom: 6 }}>MANAGE {app.toUpperCase()}</Text>
               {items.map((item) => (
                 <Pressable key={item.label} onPress={() => { setOpen(false); go(item); }} accessibilityRole="button" accessibilityLabel={item.label}
@@ -59,8 +59,8 @@ export function ManageButton({ app, items, inRow }: { app: string; items: Manage
                   <Ionicons name="chevron-forward" size={18} color={C.muted} />
                 </Pressable>
               ))}
-            </Pressable>
-          </Pressable>
+            </View>
+          </SheetBack>
         </Modal>
       )}
     </>

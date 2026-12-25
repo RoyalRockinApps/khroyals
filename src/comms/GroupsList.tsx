@@ -16,7 +16,7 @@ import { useConversations } from './messages';
 import { MODE_LABELS } from './presets';
 import { canCreateGroup } from './permissions';
 import type { Group } from './types';
-import { Button, C, Card, Chip, P, s } from '../ui';
+import { Button, C, Card, Chip, P, s, HEADING_GROWS } from '../ui';
 
 const markAndTell = (ids: string[]) =>
   markRead(ids.map((id) => ({ kind: 'group' as const, id }))).catch((e) => Alert.alert('Could not mark it read', errorText(e)));
@@ -27,7 +27,7 @@ function GroupRow({ g, onPress, onLongPress, action, fresh = 0 }: {
   return (
     <Card onPress={onPress} onLongPress={onLongPress} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
       <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: g.color + '22', alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ fontSize: 22 }}>{g.icon}</Text>
+        <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 22 }}>{g.icon}</Text>
       </View>
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={{ fontWeight: '700', color: C.ink }}>{g.name}{g.settings.locked ? '  🔒' : ''}</Text>
@@ -91,7 +91,7 @@ export function GroupsList({ person, lists, onChange }: { person: Person; lists:
             <GroupRow key={g.id} g={g}
               onPress={g.settings.visibility === 'public' || g.settings.visibility === 'school' ? () => router.push(`/group/${g.id}`) : undefined}
               action={g.settings.joinPolicy === 'open'
-                ? <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => joinGroup(g.id).then(onChange).catch((e) => Alert.alert('Not allowed', e.message))}>Join</Text>
+                ? <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => joinGroup(g.id).then(onChange).catch((e) => Alert.alert('Not allowed', e.message))}>Join</Text>
                 : <Text style={{ color: C.muted, fontSize: 12 }}>{g.settings.joinPolicy === 'request' ? 'Ask a moderator' : 'By invitation'}</Text>} />
           ))}
         </>
@@ -111,7 +111,7 @@ export function GroupsList({ person, lists, onChange }: { person: Person; lists:
             {more === key && list.map((g) => (
               <GroupRow key={g.id} g={g} onPress={() => router.push(`/group/${g.id}`)}
                 action={key === 'hidden'
-                  ? <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => hideGroup(g.id, false).then(onChange).catch((e) => Alert.alert('Not allowed', e.message))}>Show</Text>
+                  ? <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => hideGroup(g.id, false).then(onChange).catch((e) => Alert.alert('Not allowed', e.message))}>Show</Text>
                   : key === 'archived' ? <Text style={{ color: C.muted, fontSize: 12 }}>Restore or delete in its settings</Text> : undefined} />
             ))}
           </View>

@@ -94,12 +94,12 @@ function PickerField({ mode, label, value, onChange, placeholder, hint, error, o
 
       {Platform.OS === 'ios' && (
         <Modal visible={!!sheet} transparent animationType="slide" onRequestClose={() => setSheet(null)}>
-          <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }} onPress={() => setSheet(null)} accessibilityLabel="Close" />
+          <Pressable accessibilityRole="button" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }} onPress={() => setSheet(null)} accessibilityLabel="Close" />
           <View style={[s.sheet, { backgroundColor: '#fff', paddingBottom: 28, borderTopLeftRadius: 16, borderTopRightRadius: 16 }]}>
             <View style={[s.row, { justifyContent: 'space-between', padding: 14, borderBottomWidth: 1, borderBottomColor: C.line }]}>
-              <Text style={{ color: C.muted, fontSize: 16 }} onPress={() => setSheet(null)}>Cancel</Text>
+              <Text accessibilityRole="button" style={{ color: C.muted, fontSize: 16 }} onPress={() => setSheet(null)}>Cancel</Text>
               <Text style={{ color: C.ink, fontWeight: '700', fontSize: 16 }}>{label}</Text>
-              <Text style={{ color: C.primary, fontWeight: '700', fontSize: 16 }}
+              <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700', fontSize: 16 }}
                 onPress={() => { if (sheet) onChange(format(sheet)); setSheet(null); }}>Done</Text>
             </View>
             {sheet && (

@@ -3,7 +3,7 @@ import * as mock from './mockApi';
 import type { Person } from './types';
 import { clearHomeSnapshot } from '../homeSnapshot';
 import { live, renewSignIn, run, sb, signInKey } from './client';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import vault from './vault';
 import { avatarSigned, avatarUrl, signAvatars } from './storage';
 import { toPerson } from './mappers';
 import { clearSignedUrls } from './storage';
@@ -35,7 +35,8 @@ function become(uid: string | null) {
 
 /**
  * The directory of everyone's profile (names, roles, grades, photo paths: what every screen shows for a person) is kept
- * on this phone, per account, with the photos' signed links, so the app starts with it and nothing waits for it. The
+ * on this phone (encrypted: vault.ts), per account, with the photos' signed links, so the app starts with it and nothing
+ * waits for it. Only what screens show is asked for and kept (PROFILE), for as long as it counts offline. The
  * server's copy loads in the background a page at a time, each page shown as it arrives, when the app starts and again
  * every 15 minutes. Forgotten on sign-out. Your own profile is read on its own (one small request).
  */
@@ -43,6 +44,7 @@ const DIRECTORY_KEY = 'khroyals.directory.v1';
 const DIRECTORY_MAX_AGE = 15 * 60_000;
 const ME_MAX_AGE = 60_000;
 const PAGE = 500;
+const PROFILE = 'id, first_name, last_name, school_role, grade, avatar_url, carline_duty, volunteer_lead, extended_care_duty';
 let directoryAt = 0;     // when the server's directory last finished loading (0: not this run)
 let meAt = 0;
 let confirmedAt = 0;     // when the server last gave this account's own profile, this run or an earlier one (offline.ts)
@@ -70,13 +72,18 @@ let rowsById = new Map<string, Row>();
 function restoreDirectory(uid: string): Promise<void> {
   restored ??= (async () => {
     const gen = generation;
-    const raw = await AsyncStorage.getItem(DIRECTORY_KEY).catch(() => null);
+    const raw = await vault.getItem(DIRECTORY_KEY).catch(() => null);
     if (!raw || gen !== generation || accountId !== uid) return;
     try {
       const kept = JSON.parse(raw) as Stored;
       if (kept.uid !== uid) return;
       const now = Date.now();
       confirmedAt ||= kept.confirmedAt ?? 0;
+      if (!stillApproved(kept.confirmedAt ?? 0, now) && kept.rows.some((r) => r.id !== uid)) {   // too old to count: everyone else's goes
+        kept.rows = kept.rows.filter((r) => r.id === uid); kept.signed = [];
+        await vault.setItem(DIRECTORY_KEY, JSON.stringify(kept));
+        if (gen !== generation || accountId !== uid) return;
+      }
       for (const [path, s] of kept.signed) if (s.until > now && !avatarSigned.has(path)) avatarSigned.set(path, s);
       rowsById = new Map(kept.rows.map((r) => [r.id, r]));
       for (const r of kept.rows) if (!directory.has(r.id)) directory.set(r.id, personOf(r));
@@ -89,7 +96,7 @@ function keepDirectory(uid: string) {
   if (deviceChoice()) return;   // a computer that hasn't linked or taken over yet keeps nothing
   const rows = [...rowsById.values()];
   const signed = rows.map((r) => r.avatar_url).filter((p): p is string => !!p && avatarSigned.has(p)).map((p) => [p, avatarSigned.get(p)!] as [string, { url: string; until: number }]);
-  AsyncStorage.setItem(DIRECTORY_KEY, JSON.stringify({ uid, rows, signed, confirmedAt } satisfies Stored)).catch(() => {});
+  vault.setItem(DIRECTORY_KEY, JSON.stringify({ uid, rows, signed, confirmedAt } satisfies Stored)).catch(() => {});
 }
 
 /** The server's directory in the background, a page at a time; people no longer there drop off at the end. */
@@ -99,7 +106,7 @@ function loadDirectory(uid: string): Promise<void> {
   const p = (async () => {
     const seen = new Set<string>();
     for (let offset = 0; ; offset += PAGE) {
-      const page = await run(sb().from('profiles').select('*').order('id').range(offset, offset + PAGE - 1));
+      const page = await run(sb().from('profiles').select(PROFILE).order('id').range(offset, offset + PAGE - 1));
       await signAvatars(page.map((r) => r.avatar_url)).catch(() => {});
       if (gen !== generation || accountId !== uid) return;
       for (const r of page) {
@@ -130,7 +137,7 @@ function loadMe(uid: string): Promise<void> {
 }
 async function readMe(uid: string): Promise<void> {
   const gen = generation;
-  const row = await run(sb().from('profiles').select('*').eq('id', uid).single());
+  const row = await run(sb().from('profiles').select(PROFILE).eq('id', uid).single());
   await signAvatars([row.avatar_url]).catch(() => {});
   if (gen !== generation || accountId !== uid) return;
   const before = rowsById.get(uid);
@@ -187,7 +194,7 @@ export async function session(opts: { refresh?: boolean | 'all' } = {}): Promise
 /** Signing out: the phone's copy of the directory goes too. */
 function forgetDirectory() { rowsById = new Map(); dropKeptDirectory().catch(() => {}); }
 /** Just the copy on the phone: of someone whose sign-in ended while the app was closed (src/accountCleanup.ts). */
-export const dropKeptDirectory = () => AsyncStorage.removeItem(DIRECTORY_KEY);
+export const dropKeptDirectory = () => vault.removeItem(DIRECTORY_KEY);
 
 export const me = (): Person | null => (live ? current : mock.me());
 
@@ -202,7 +209,7 @@ export async function peopleById(ids: string[]): Promise<Person[]> {
   const missing = [...new Set(ids)].filter((id) => !directory.has(id));
   if (missing.length) {
     const gen = generation;
-    const rows = await run(sb().from('profiles').select('*').in('id', missing));
+    const rows = await run(sb().from('profiles').select(PROFILE).in('id', missing));
     await signAvatars(rows.map((r) => r.avatar_url)).catch(() => {});
     if (gen !== generation) return [];   // that account has left this phone
     for (const r of rows) { rowsById.set(r.id, r); directory.set(r.id, personOf(r)); }
@@ -231,7 +238,7 @@ export async function storedAccount(): Promise<string | null | undefined> {
 export async function offlineAccount(): Promise<{ signedIn: boolean; person: Person | null }> {
   if (!live) return { signedIn: true, person: mock.me() };
   let kept: ReturnType<typeof signedInAs>;
-  try { kept = signedInAs(await AsyncStorage.getItem(signInKey)); } catch { return { signedIn: true, person: null }; }
+  try { kept = signedInAs(await vault.getItem(signInKey)); } catch { return { signedIn: true, person: null }; }
   if (!kept) return { signedIn: false, person: null };
   if (accountId && accountId !== kept.id) return { signedIn: true, person: null };   // changing accounts right now
   become(kept.id);

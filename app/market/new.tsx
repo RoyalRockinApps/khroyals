@@ -66,12 +66,12 @@ function Form() {
 
       <Card style={{ alignItems: 'center', gap: 10 }}>
         {photo
-          ? <Image source={{ uri: photo.uri }} style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 10 }} />
+          ? <Image source={{ uri: photo.uri }} accessible accessibilityLabel="The photo you chose" style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 10 }} />
           : <Ionicons name="camera-outline" size={40} color={C.muted} />}
         <View style={[s.row, { gap: 16 }]}>
-          {Platform.OS !== 'web' && <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => pick(true)}>Take photo</Text>}
-          <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => pick(false)}>{photo ? 'Choose another' : 'Choose photo'}</Text>
-          {photo && <Text style={{ color: C.danger, fontWeight: '600' }} onPress={() => setPhoto(null)}>Remove</Text>}
+          {Platform.OS !== 'web' && <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => pick(true)}>Take photo</Text>}
+          <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => pick(false)}>{photo ? 'Choose another' : 'Choose photo'}</Text>
+          {photo && <Text accessibilityRole="button" style={{ color: C.danger, fontWeight: '600' }} onPress={() => setPhoto(null)}>Remove</Text>}
         </View>
       </Card>
 
@@ -83,7 +83,7 @@ function Form() {
       <Text style={{ fontSize: 12, fontWeight: '700', color: C.muted }}>CONDITION</Text>
       <View style={[s.row, { flexWrap: 'wrap', gap: 6 }]}>
         {CONDITIONS.map((c) => (
-          <Text key={c.key} onPress={() => setCondition(c.key)}
+          <Text accessibilityRole="button" accessibilityState={{ selected: condition === c.key }} key={c.key} onPress={() => setCondition(c.key)}
             style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
               backgroundColor: condition === c.key ? C.primary : '#fff', color: condition === c.key ? '#fff' : C.ink, fontWeight: '600' }}>
             {c.label}

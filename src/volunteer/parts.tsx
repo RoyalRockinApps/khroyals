@@ -8,7 +8,7 @@ import { Pressable, StyleProp, Text, View, ViewStyle } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import type { Opportunity, VolunteerEvent } from '../api/connect';
 import { GOLD, NAVY } from '../sports/ui';
-import { C, s } from '../ui';
+import { C, s, HEADING_GROWS } from '../ui';
 import { PhotoBackdrop } from './CoverPhoto';
 import { dateTile, durationLabel, themeOf } from './details';
 
@@ -72,7 +72,7 @@ export function OpportunityBanner({ o, hero, leader, style }: {
 function DateTile({ tile }: { tile: { month: string; days: string } }) {
   return (
     <View style={{ width: 60, paddingVertical: 6, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center' }}>
-      <Text style={{ fontSize: 11, fontWeight: '800', letterSpacing: 1, color: C.accent }}>{tile.month}</Text>
+      <Text style={{ fontSize: 11, fontWeight: '800', letterSpacing: 1, color: C.accentText }}>{tile.month}</Text>
       <Text style={{ fontSize: tile.days.length > 2 ? 17 : 24, fontWeight: '900', color: NAVY }} numberOfLines={1}>{tile.days}</Text>
     </View>
   );
@@ -212,7 +212,7 @@ export function QuantityStepper({ value, max, onChange }: { value: number; max: 
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}>
       {round('remove', -1, value <= 1)}
-      <Text style={{ fontSize: 34, fontWeight: '900', color: C.ink, minWidth: 56, textAlign: 'center', fontVariant: ['tabular-nums'] }}>{value}</Text>
+      <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 34, fontWeight: '900', color: C.ink, minWidth: 56, textAlign: 'center', fontVariant: ['tabular-nums'] }}>{value}</Text>
       {round('add', 1, value >= max)}
     </View>
   );

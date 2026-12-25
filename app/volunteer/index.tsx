@@ -132,7 +132,7 @@ function Opportunities({ me }: { me: Person }) {
           )}
           <View style={[s.row, { gap: 6, flexWrap: 'wrap' }]}>
             {tabs.map((t) => (
-              <Text key={t} onPress={() => { setTab(t); showPast.hide(); }}
+              <Text accessibilityRole="button" accessibilityState={{ selected: tab === t }} key={t} onPress={() => { setTab(t); showPast.hide(); }}
                 style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
                   backgroundColor: tab === t ? C.primary : '#fff', color: tab === t ? '#fff' : C.ink, fontWeight: '600' }}>
                 {{ open: 'Opportunities', mine: 'My sign-ups', leading: 'Leading' }[t]} ({grouped(t, lists[t]).length})

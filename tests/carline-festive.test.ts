@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ART, artSvg, type ArtName } from '../src/carline/festiveArt';
 import { FESTIVE, christmasBreak, easter, festiveScene, holidayDate, isSchoolDay, schoolDayBefore, thanksgiving } from '../src/carline/festive';
 
 /** The school's No School days for 2026-27, as on its calendar. */
@@ -131,4 +132,23 @@ test('the festive switches are the same list in the app and the database', () =>
   const keys = [...listed[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
   assert.deepEqual([...keys].sort(), FESTIVE.map((f) => f.key).sort());
   assert.equal(new Set(FESTIVE.map((f) => f.key)).size, FESTIVE.length, 'no repeats');
+});
+
+test('every scene is drawn, in the school\'s colors, with no emoji left to look different on each TV', () => {
+  const scene = readFileSync(join(__dirname, '../src/carline/SeasonScene.tsx'), 'utf8');
+  const themes = scene.slice(scene.indexOf('const THEMES'), scene.indexOf('/** A drawing, in the school'));
+  for (const f of FESTIVE.filter((x) => x.key !== 'birthdays')) assert.ok(new RegExp(`['\\s]${f.key}'?: \\{ who: '(\\w+)'`).exec(themes), `${f.key} has a character`);
+  const used = [...themes.matchAll(/who: '(\w+)'|on: '(\w+)'|(?:puff|items): \[([^\]]+)\]/g)].flatMap((m) => m[1] ?? m[2] ?? [...m[3].matchAll(/'(\w+)'/g)].map((x) => x[1]));
+  assert.ok(used.length > 40);
+  for (const name of [...new Set(used)]) assert.ok(name in ART, `${name} is drawn`);
+  assert.deepEqual(Object.keys(ART).filter((n) => !used.includes(n)), [], 'nothing drawn for nothing');
+  assert.doesNotMatch(scene, /\p{Extended_Pictographic}/u);
+  for (const name of Object.keys(ART) as ArtName[]) {
+    const svg = artSvg(name, '#111111', '#222222');
+    assert.doesNotMatch(svg, /DARK|GOLD|NaN|undefined/, name);
+    for (const tag of ['g', 'path', 'circle', 'ellipse', 'rect']) {
+      const open = svg.match(new RegExp(`<${tag}[ >]`, 'g'))?.length ?? 0, shut = (svg.match(new RegExp(`</${tag}>`, 'g'))?.length ?? 0) + (svg.match(new RegExp(`<${tag} [^>]*/>`, 'g'))?.length ?? 0);
+      assert.equal(open, shut, `${name}: every <${tag}> is closed`);
+    }
+  }
 });

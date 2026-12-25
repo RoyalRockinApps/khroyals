@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { answerRsvp, type Sport, type SportAttendance, type SportEvent, type SportRsvp } from '../api/connect';
-import { C, P, s } from '../ui';
+import { C, P, s, HEADING_GROWS } from '../ui';
 import { categoryInfo, KIND_LABELS } from './categories';
 import { countdown, two } from './events';
 import { GOLD, NAVY, Place, SportAvatar, when } from './ui';
@@ -98,7 +98,7 @@ export function RsvpButton({ e, people, answers, onChange }: {
         </Text>
       </Pressable>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={() => setOpen(false)} accessibilityLabel="Close" />
+        <Pressable accessibilityRole="button" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={() => setOpen(false)} accessibilityLabel="Close" />
         <View style={[s.sheet, { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 36, gap: 14 }]}>
           <View style={{ gap: 2 }}>
             <Text style={{ fontSize: 20, fontWeight: '800', color: C.ink }}>Are you going?</Text>
@@ -190,7 +190,7 @@ export function EventCard({ e, sport, now, footer, onPress }: {
                 <View style={[s.row, { gap: 22 }]}>
                   {[[t.days, 'Days'], [t.hours, 'Hours'], [t.minutes, 'Minutes']].map(([n, label]) => (
                     <View key={label} style={{ alignItems: 'center' }}>
-                      <Text style={{ fontSize: 34, fontWeight: '900', color: C.primary, fontVariant: ['tabular-nums'] }}>{two(n as number)}</Text>
+                      <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 34, fontWeight: '900', color: C.primary, fontVariant: ['tabular-nums'] }}>{two(n as number)}</Text>
                       <Text style={{ color: C.muted, fontSize: 13 }}>{label}</Text>
                     </View>
                   ))}

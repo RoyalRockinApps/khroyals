@@ -5,7 +5,7 @@
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NAVY } from '../sports/ui';
-import { C, s } from '../ui';
+import { C, SheetBack, s } from '../ui';
 import { DESTINATIONS } from './kinds';
 
 type Icon = React.ComponentProps<typeof Ionicons>['name'];
@@ -19,8 +19,8 @@ export function DestinationSheet({ visible, value, label, onPick, onClose }: {
   ];
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }} onPress={onClose} accessibilityLabel="Close">
-        <Pressable style={[s.sheet, { backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 10, maxHeight: '80%' }]}>
+      <SheetBack onClose={onClose}>
+        <View style={[s.sheet, { backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 10, maxHeight: '80%' }]}>
           <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 10 }} />
           <Text style={{ fontSize: 18, fontWeight: '800', color: C.ink, paddingHorizontal: 18 }}>Tapping it opens</Text>
           <Text style={{ color: C.muted, paddingHorizontal: 18, marginTop: 2 }}>The screen people land on from the notification or the splash page’s button.</Text>
@@ -40,8 +40,8 @@ export function DestinationSheet({ visible, value, label, onPick, onClose }: {
               );
             })}
           </ScrollView>
-        </Pressable>
-      </Pressable>
+        </View>
+      </SheetBack>
     </Modal>
   );
 }

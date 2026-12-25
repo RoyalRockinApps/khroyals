@@ -65,7 +65,7 @@ export function AutoCheckInCard() {
       {problem && (
         <>
           <P>{problem.text}</P>
-          {problem.settings && <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => Linking.openSettings()}>Open Settings</Text>}
+          {problem.settings && <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => Linking.openSettings()}>Open Settings</Text>}
         </>
       )}
     </Card>

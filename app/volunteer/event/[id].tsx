@@ -172,7 +172,7 @@ function EventDetail({ id, me }: { id: string; me: Person }) {
       {started && !order && (
         <View style={{ gap: 12, marginTop: 8 }}>
           <Button kind="ghost" label="Change event details" onPress={() => router.push(`/volunteer/event/new?id=${e.id}`)} />
-          <Text style={{ color: C.danger, fontWeight: '600', opacity: busy ? 0.5 : 1 }} onPress={busy ? undefined : remove}>Remove this event</Text>
+          <Text accessibilityRole="button" style={{ color: C.danger, fontWeight: '600', opacity: busy ? 0.5 : 1 }} onPress={busy ? undefined : remove}>Remove this event</Text>
         </View>
       )}
     </ScrollView>

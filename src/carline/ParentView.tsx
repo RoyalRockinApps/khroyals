@@ -18,7 +18,7 @@ import {
   type Vehicle,
 } from '../api/connect';
 import { schoolToday } from '../calendar/past';
-import { C, Card, H, P, s, useBottomInset } from '../ui';
+import { C, Card, H, P, s, useBottomInset, HEADING_GROWS } from '../ui';
 import { VehicleIcon } from './VehicleIcon';
 import { vehicleLabel } from './vehicles';
 import { AutoCheckInCard } from './AutoCheckInCard';
@@ -66,7 +66,7 @@ function VehicleButton({ vehicles, value, inLine, onChoose }: {
         <Ionicons name="chevron-forward" size={18} color={C.primary} />
       </Pressable>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={() => setOpen(false)} accessibilityLabel="Close" />
+        <Pressable accessibilityRole="button" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={() => setOpen(false)} accessibilityLabel="Close" />
         <View style={[s.sheet, { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20,
           paddingBottom: 20 + Math.max(bottom, 16), gap: 14 }]}>
           <View style={{ gap: 2 }}>
@@ -195,7 +195,8 @@ export function ParentView({ kids, family, vehicles, pickups, numbers, config, t
         const on = selectable && !skip.has(k.id);
         const way = selectable ? wayOf(k.id) : undefined;
         return (
-          <Card key={k.id} onPress={selectable ? () => toggle(k.id) : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Card key={k.id} onPress={selectable ? () => toggle(k.id) : undefined} accessibilityRole={selectable ? 'checkbox' : undefined}
+            accessibilityState={selectable ? { checked: on } : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             {p ? <Ionicons name={p.status === 'picked_up' ? 'checkmark-done-circle' : 'car'} size={28} color={p.status === 'picked_up' ? '#15803D' : C.accent} />
               : away ? <Ionicons name="swap-horizontal" size={28} color={C.muted} />
               : <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={28} color={on ? C.primary : C.muted} />}
@@ -216,7 +217,7 @@ export function ParentView({ kids, family, vehicles, pickups, numbers, config, t
                 </View>
               )}
               {p?.status === 'waiting' && (
-                <Text style={{ color: C.danger, fontWeight: '600' }} onPress={() => carlineCancel(p.id).then(onChange).catch((e) => Alert.alert('Car line', e.message))}>
+                <Text accessibilityRole="button" style={{ color: C.danger, fontWeight: '600' }} onPress={() => carlineCancel(p.id).then(onChange).catch((e) => Alert.alert('Car line', e.message))}>
                   Cancel
                 </Text>
               )}
@@ -233,7 +234,7 @@ export function ParentView({ kids, family, vehicles, pickups, numbers, config, t
             <View style={{ alignItems: 'center', minWidth: 64, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 10, backgroundColor: C.primary }}
               accessibilityLabel={`Pickup number ${numbers[k.id] ?? 'not set'}`}>
               <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>PICKUP #</Text>
-              <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{numbers[k.id] ?? '—'}</Text>
+              <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{numbers[k.id] ?? '—'}</Text>
             </View>
           </Card>
         );
@@ -248,6 +249,17 @@ export function ParentView({ kids, family, vehicles, pickups, numbers, config, t
       <VehicleButton vehicles={vehicles} value={vehicle} onChoose={chooseToday}
         inLine={pickups.some((p) => p.status === 'waiting' && p.guardianId === myId)} />
       {canTransfer && <TransferPickup transfers={transfers} onChange={onChange} />}
+      {kids.length > 0 && (
+        <Pressable onPress={() => router.push('/carline-code')} accessibilityRole="button" accessibilityLabel="My pickup code"
+          style={({ pressed }) => [s.card, { flexDirection: 'row', alignItems: 'center', gap: 12 }, pressed && { opacity: 0.85 }]}>
+          <Ionicons name="qr-code" size={24} color={C.primary} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: C.ink }}>My pickup code</Text>
+            <P muted>Show it if staff ask who is picking up.</P>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={C.muted} />
+        </Pressable>
+      )}
       <AutoCheckInCard />
     </View>
   );

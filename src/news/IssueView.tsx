@@ -115,7 +115,7 @@ function Picture({ src, compact }: { src: string; compact: boolean }) {
   const [ratio, setRatio] = useState(4 / 3);
   // The picture's real shape (the web doesn't report it when it loads).
   useEffect(() => { Image.getSize(src, (w, h) => { if (w && h) setRatio(w / h); }, () => {}); }, [src]);
-  if (compact) return <Image source={{ uri: src }} style={{ width: '100%', aspectRatio: ratio, borderRadius: 2, marginTop: 12 }} resizeMode="contain" />;
+  if (compact) return <Image source={{ uri: src }} accessible accessibilityLabel="Newsletter picture" style={{ width: '100%', aspectRatio: ratio, borderRadius: 2, marginTop: 12 }} resizeMode="contain" />;
   return (
     <Pressable onPress={() => Linking.openURL(src)} accessibilityRole="imagebutton" accessibilityLabel="Newsletter picture, open full size"
       style={{ marginTop: 18 }}>

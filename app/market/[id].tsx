@@ -16,7 +16,7 @@ import {
 import { MarketGate } from '../../src/market/MarketGate';
 import { ask, conditionLabel, deleteWarning, inLine, money, nameOf, parseMoney, PRICE_LIMITS, when } from '../../src/market/format';
 import { amountHint } from '../../src/money';
-import { Button, C, Card, Chip, Field, H, Loading, P, s } from '../../src/ui';
+import { Button, C, Card, Chip, Field, H, Loading, P, s, HEADING_GROWS } from '../../src/ui';
 
 const GREEN = '#15803D';
 
@@ -57,12 +57,12 @@ function ItemView({ id, me }: { id: string; me: Person }) {
     <ScrollView style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: l.title }} />
       {photo
-        ? <Image source={{ uri: photo }} style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 14 }} />
+        ? <Image source={{ uri: photo }} accessible accessibilityLabel={`Photo of ${l.title}`} style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 14 }} />
         : <View style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 14, backgroundColor: C.primary + '14', alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="pricetag" size={56} color={C.primary} />
           </View>}
-      <Text style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>{l.title}</Text>
-      <Text style={{ fontSize: 22, fontWeight: '800', color: C.primary }}>{money(l.priceCents)}</Text>
+      <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>{l.title}</Text>
+      <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 22, fontWeight: '800', color: C.primary }}>{money(l.priceCents)}</Text>
       <View style={[s.row, { flexWrap: 'wrap', gap: 6 }]}>
         <Chip label={conditionLabel(l.condition)} />
         <Chip label={l.quantity > 1 ? `${l.quantity} items` : '1 item'} color={C.muted} />
@@ -83,7 +83,7 @@ function ItemView({ id, me }: { id: string; me: Person }) {
         </Text>
       )}
       {isAdmin && !seller && (
-        <Text style={{ color: C.danger, fontWeight: '600', marginTop: 8 }}
+        <Text accessibilityRole="button" style={{ color: C.danger, fontWeight: '600', marginTop: 8 }}
           onPress={() => ask('Remove this post?', "It comes down because it isn't a uniform or school-related item, and the seller is told why.", 'Remove',
             () => act(() => marketRemove(l.id), () => router.back()))}>
           Remove post (admin)
@@ -109,7 +109,7 @@ function Deal({ l, seller, busy, act }: { l: Listing; seller: boolean; busy: boo
         <Button label="Mark as sold" disabled={busy}
           onPress={() => ask('Mark as sold?', `${nameOf(l.buyerId)} has the item and you've been paid.`, 'Sold', () => act(() => marketComplete(l.id)))} />
       )}
-      <Text style={{ color: C.danger, fontWeight: '600' }}
+      <Text accessibilityRole="button" style={{ color: C.danger, fontWeight: '600' }}
         onPress={() => ask('Cancel this sale?', 'The post opens again for everyone in line.', 'Cancel sale', () => act(() => marketCancelSale(l.id)))}>
         Cancel sale
       </Text>
@@ -140,7 +140,7 @@ function SellerLine({ l, lines, busy, act }: { l: Listing; lines: MarketLine[]; 
           : x.status === 'offered' ? `Offered ${money(x.offerCents!)}`
           : `You countered at ${money(x.counterCents!)}. Waiting for ${nameOf(x.buyerId).split(' ')[0]}`;
         return (
-          <Card key={x.id} onPress={x.status === 'agreed' ? () => setPicked(on ? null : x.id) : undefined}
+          <Card key={x.id} onPress={x.status === 'agreed' ? () => setPicked(on ? null : x.id) : undefined} accessible={x.status === 'agreed' && !on}
             style={on ? { borderColor: C.primary, borderWidth: 2 } : undefined}>
             <View style={s.row}>
               <Text style={{ width: 30, fontSize: 16, fontWeight: '800', color: C.muted }}>#{i + 1}</Text>
@@ -201,7 +201,7 @@ function BuyerPanel({ l, me, lines, busy, act }: { l: Listing; me: Person; lines
             <View style={{ flex: 1 }}><Button kind="ghost" label="Decline" disabled={busy} onPress={() => act(() => marketAnswerCounter(mine.id, false))} /></View>
           </View>
         )}
-        <Text style={{ color: C.danger, fontWeight: '600' }}
+        <Text accessibilityRole="button" style={{ color: C.danger, fontWeight: '600' }}
           onPress={() => ask('Leave the line?', `${sellerFirst} won't be able to choose you for this item.`, 'Leave', () => act(() => marketWithdraw(mine.id)))}>
           Leave the line
         </Text>

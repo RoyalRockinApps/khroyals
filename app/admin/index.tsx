@@ -20,7 +20,7 @@ import { ELSEWHERE, NEEDS, SECTIONS, actionLabel, personName } from '../../src/a
 import { MfaGate } from '../../src/comms/MfaGate';
 import { OnSiteCard } from '../../src/onsite/OnSiteCard';
 import { onSiteTitle } from '../../src/onsite/labels';
-import { C, Card, Loading, P, s, useContentWidth } from '../../src/ui';
+import { C, Card, Loading, P, s, useContentWidth, HEADING_GROWS } from '../../src/ui';
 
 type Icon = ComponentProps<typeof Ionicons>['name'];
 const AMBER = '#B45309';
@@ -75,7 +75,7 @@ function NeedTile({ value, label, href }: { value: number; label: string; href: 
   return (
     <Pressable onPress={() => router.push(href)} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`}
       style={({ pressed }) => [s.card, { gap: 4, borderColor: waiting ? `${AMBER}55` : C.line }, pressed && { opacity: 0.8 }]}>
-      <Text style={{ fontSize: 32, fontWeight: '700', color: C.ink }}>{value.toLocaleString()}</Text>
+      <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 32, fontWeight: '700', color: C.ink }}>{value.toLocaleString()}</Text>
       <Text numberOfLines={2} style={{ fontSize: 14, lineHeight: 19, minHeight: 38, fontWeight: '600', color: C.ink }}>{label}</Text>
       <View style={[s.row, { gap: 4 }]}>
         <Ionicons name={waiting ? 'alert-circle' : 'checkmark-circle'} size={15} color={waiting ? AMBER : GOOD} />

@@ -11,6 +11,7 @@
       }
     },
     "android": {
+      "allowBackup": false,
       "permissions": [
         "android.permission.ACCESS_NOTIFICATION_POLICY"
       ],
@@ -52,10 +53,12 @@
           "recordAudioAndroid": false
         }
       ],
-      ["expo-secure-store", { "faceIDPermission": false }],
+      ["expo-secure-store", { "faceIDPermission": false, "configureAndroidBackup": false }],
       "./plugins/withSceneLifecycle",
       "./plugins/withCarPlay",
-      "./plugins/withGradleMemory"
+      "./plugins/withGradleMemory",
+      "./plugins/withUploadKey",
+      "./plugins/withoutBackups"
     ],
     "experiments": {
       "typedRoutes": false,

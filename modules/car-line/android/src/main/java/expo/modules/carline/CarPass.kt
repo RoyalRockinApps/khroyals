@@ -6,16 +6,19 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** The parent's car pass (kept in the app's private storage) and the two calls it allows. */
+/** The parent's car pass (kept in the app's private storage) and the calls it allows: today's line, "I'm here" and "I'm on my way". */
 object CarPass {
   private const val PREFS = "khroyals_car_line"
 
   data class Pass(val url: String, val key: String, val token: String)
 
-  data class Child(val name: String, val number: String?, val status: String, val position: Int?)
+  /** `eta`: when you said you'd get there, as the school reads it ("3:05 PM"). */
+  data class Child(val name: String, val number: String?, val status: String, val position: Int?, val eta: String?)
 
-  /** Today's car line for the parent's children; line is "open", "early" or "closed". */
-  data class Status(val line: String, val children: List<Child>)
+  data class Spot(val lat: Double, val lng: Double)
+
+  /** Today's car line for the parent's children; line is "open", "early" or "closed"; `canSay`: "I'm on my way" can be said now. */
+  data class Status(val line: String, val children: List<Child>, val canSay: Boolean, val spot: Spot?)
 
   class CarLineException(message: String) : Exception(message)
 
@@ -43,6 +46,11 @@ object CarPass {
     parse(call(pass, "car_carline_check_in", JSONObject().put("p_lat", lat).put("p_lng", lng)
       .put("p_accuracy", accuracy?.toDouble() ?: JSONObject.NULL)))
 
+  /** "I'm on my way", there in this many minutes; saying it again updates the time. */
+  fun onMyWay(pass: Pass, minutes: Int): Status = parse(call(pass, "car_carline_on_my_way", JSONObject().put("p_minutes", minutes)))
+
+  fun notComing(pass: Pass): Status = parse(call(pass, "car_carline_not_coming"))
+
   private fun parse(body: String): Status {
     val o = JSONObject(body)
     val kids = o.optJSONArray("children") ?: JSONArray()
@@ -51,8 +59,10 @@ object CarPass {
       children = (0 until kids.length()).map { i ->
         val c = kids.getJSONObject(i)
         Child(c.optString("name"), if (c.isNull("number")) null else c.optString("number"), c.optString("status", "none"),
-          if (c.isNull("position")) null else c.optInt("position"))
+          if (c.isNull("position")) null else c.optInt("position"), if (c.isNull("eta")) null else c.optString("eta"))
       },
+      canSay = o.optBoolean("canSay"),
+      spot = o.optJSONObject("spot")?.let { Spot(it.optDouble("lat"), it.optDouble("lng")) },
     )
   }
 

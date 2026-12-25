@@ -16,7 +16,7 @@ function phone(store = memoryStore()) {
   // Supabase keeps the sign-in in the phone's storage too: read from there without the network.
   const kept = { ...store, getItem: async key => (key === 'sign-in' ? uid && JSON.stringify(session()) : store.getItem(key)) };
   const imports = {
-    '@react-native-async-storage/async-storage': kept,
+    './vault': kept, './api/vault': kept,
     './client': { live: true, signInKey: 'sign-in', sb: () => ({ auth }) },
   };
   const home = fixture('src/homeSnapshot.ts', { ...imports, './api/client': imports['./client'], './api/offline': require('../../src/api/offline.ts'), react: require('react') });

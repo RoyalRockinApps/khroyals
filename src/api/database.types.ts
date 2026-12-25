@@ -3794,7 +3794,32 @@ export type Database = {
       }
       announcement_view: { Args: { p_id: string }; Returns: Json }
       announcements_list: { Args: never; Returns: Json }
+      car_carline_not_coming: { Args: { p_token: string }; Returns: Json }
+      car_carline_on_my_way: {
+        Args: { p_minutes: number; p_token: string }
+        Returns: Json
+      }
+      carline_inside: {
+        Args: { p_grades?: number[]; p_section?: string }
+        Returns: Json
+      }
       my_splash: { Args: never; Returns: Json }
+      pickup_code: { Args: never; Returns: Json }
+      pickup_flag_set: {
+        Args: { p_note: string; p_student: string }
+        Returns: undefined
+      }
+      pickup_flags: { Args: never; Returns: Json }
+      pickup_record: { Args: { p_student: string }; Returns: Json }
+      release_check: {
+        Args: {
+          p_code?: string
+          p_how: string
+          p_person?: string
+          p_student: string
+        }
+        Returns: Json
+      }
       splash_mark: { Args: { p_action: string; p_id: string }; Returns: undefined }
       board_chat_delete: { Args: { p_id: string }; Returns: undefined }
       board_chat_send: {
@@ -4441,6 +4466,14 @@ export type Database = {
       school_app_name: { Args: never; Returns: string }
       school_check: { Args: { p_kind: string; p_note?: string; p_person?: string | null; p_reason?: string; p_student: string }; Returns: string }
       school_check_undo: { Args: { p_id: string }; Returns: undefined }
+      carline_screen_end: { Args: { p_id: string }; Returns: Json }
+      carline_screen_pair: {
+        Args: { p_code: string; p_name?: string }
+        Returns: Json
+      }
+      carline_screen_start: { Args: never; Returns: Json }
+      carline_screen_view: { Args: { p_key: string }; Returns: Json }
+      carline_screens: { Args: never; Returns: Json }
       carline_set_config: {
         Args: {
           p_end: string
@@ -5792,6 +5825,33 @@ export type Database = {
       ticket_order_cancel: { Args: { p_order: string }; Returns: undefined }
       ticket_order_status: { Args: { p_order: string }; Returns: Json }
       ticket_orders_let_go: { Args: { p_event: string }; Returns: string[] }
+      ticket_refund_event: { Args: { p_event: string }; Returns: string[] }
+      ticket_refund_failed: {
+        Args: { p_refund: string; p_why: string }
+        Returns: undefined
+      }
+      ticket_refund_refused: {
+        Args: { p_refund: string; p_why: string }
+        Returns: undefined
+      }
+      ticket_refund_sent: {
+        Args: { p_refund: string; p_stripe: string }
+        Returns: undefined
+      }
+      ticket_refund_start: {
+        Args: { p_order: string; p_tickets?: string[] }
+        Returns: string
+      }
+      ticket_refunded_outside: { Args: { p_payment: string }; Returns: undefined }
+      ticket_refunds_due: {
+        Args: { p_refunds?: string[] }
+        Returns: {
+          again: boolean
+          amount_cents: number
+          payment: string
+          refund_id: string
+        }[]
+      }
       ticket_sales: { Args: { p_event: string }; Returns: Json }
       tickets_on_sale: { Args: never; Returns: Json }
       toggle_reaction: {

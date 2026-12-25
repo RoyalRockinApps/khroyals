@@ -19,7 +19,10 @@
  *
  * --deploy (what the "Supabase" GitHub Action runs for each school on every push to
  * main): only steps 1 and the Edge Functions; needs just SUPABASE_ACCESS_TOKEN (the
- * project comes from the school's app.json).
+ * project comes from the school's app.json). It ends by asking Supabase and each function whether they started, and
+ * fails when one didn't.
+ * --staging (with --deploy; SUPABASE_URL=… of the staging project): the rehearsal before live. It refuses a school's own
+ * project.
  *
  * Without SUPABASE_ACCESS_TOKEN, steps 1 and 3 print the SQL files to paste
  * into the dashboard's SQL editor instead.
@@ -40,6 +43,16 @@ const deployOnly = process.argv.includes('--deploy');
 const SCHOOL = createRequire(import.meta.url)('../schools/index.js').schoolId();
 const app = JSON.parse(readFileSync(join(ROOT, 'schools', SCHOOL, 'app.json'), 'utf8')).expo;
 const URL = (env('SUPABASE_URL', false) ?? app.extra.supabaseUrl).replace(/\/$/, '');
+const LIVE = readdirSync(join(ROOT, 'schools'), { withFileTypes: true }).filter((d) => d.isDirectory())
+  .map((d) => JSON.parse(readFileSync(join(ROOT, 'schools', d.name, 'app.json'), 'utf8')).expo.extra.supabaseUrl).filter(Boolean)
+  .map((u) => new globalThis.URL(u).hostname);
+if (process.argv.includes('--staging')) {
+  const ref = process.env.SUPABASE_PROJECT_REF;
+  if (!process.env.SUPABASE_URL || LIVE.includes(new globalThis.URL(URL).hostname) || LIVE.some((h) => h.split('.')[0] === ref)) {
+    console.error('--staging needs the staging project in SUPABASE_URL, never a school\'s own project.');
+    process.exit(1);
+  }
+}
 if (!URL) { console.error(`No Supabase project for ${SCHOOL} (schools/${SCHOOL}/app.json → extra.supabaseUrl)`); process.exit(1); }
 console.log(`School: ${app.name} (${SCHOOL}) → ${URL}`);
 const WEB_APP = `https://royalrockinapps.github.io${app.experiments.baseUrl}`;   // schools/<id>/school.ts → webApp
@@ -105,6 +118,8 @@ async function createDemoUsers() {
   }
 }
 
+const deployed = [];
+
 /** Deploy every .ts file in supabase/functions/<slug> as one Edge Function (index.ts is the entry point). */
 async function deployFunction(slug, { verifyJwt }) {
   const dir = join(ROOT, 'supabase/functions', slug);
@@ -117,6 +132,7 @@ async function deployFunction(slug, { verifyJwt }) {
     method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: form,
   });
   if (!r.ok) throw new Error(`Deploying ${slug} failed (${r.status}): ${await r.text()}`);
+  deployed.push(slug);
   console.log(`✓ ${slug} function deployed`);
 }
 
@@ -151,6 +167,28 @@ async function deployPush() {
   await deployFunction('remove-files', { verifyJwt: false });
   await sql(`create extension if not exists pg_net with schema extensions;
              update app.settings set value = '${URL}/functions/v1' where key = 'functions_url';`);
+}
+
+/**
+ * Every function just deployed is switched on and starts: a missing import or a bad file only shows when one is first
+ * asked. Asking changes nothing: OPTIONS is a browser's own question, and the senders do what cron asks of them each
+ * minute. Anything it answers counts, an error of its own too; only never having started doesn't.
+ */
+async function checkFunctions() {
+  const r = await fetch(`https://api.supabase.com/v1/projects/${REF}/functions`, { headers: { Authorization: `Bearer ${TOKEN}` } });
+  if (!r.ok) throw new Error(`Listing the functions failed (${r.status}): ${await r.text()}`);
+  const on = new Set((await r.json()).filter((f) => f.status === 'ACTIVE').map((f) => f.slug));
+  const start = async (slug, tries = 3) => {
+    const answer = await fetch(`${URL}/functions/v1/${slug}`, { method: 'OPTIONS', signal: AbortSignal.timeout(20_000) }).catch((e) => ({ status: 0, text: async () => String(e) }));
+    const failed = answer.status === 0 || /BOOT_ERROR|WORKER_|"NOT_FOUND"/.test(await answer.text());
+    if (!failed) return null;
+    if (tries > 1) { await new Promise((go) => setTimeout(go, 3000)); return start(slug, tries - 1); }
+    return `${slug} (${answer.status})`;
+  };
+  const off = deployed.filter((slug) => !on.has(slug));
+  const broken = (await Promise.all(deployed.filter((slug) => on.has(slug)).map((slug) => start(slug)))).filter(Boolean);
+  if (off.length || broken.length) throw new Error(`Not running: ${[...off, ...broken].join(', ')}`);
+  console.log(`✓ all ${deployed.length} functions are on and start`);
 }
 
 // Where sign-in links may send people back to: the app (deep link) and the web portal.
@@ -247,6 +285,7 @@ if (deployOnly) {
   // A new account's code comes in the "Confirm signup" email, which confirmation (below) makes the one they get.
   await setEmailTemplates();
   await setSessionLimits();
+  await checkFunctions();
 } else if (TOKEN) {
   await configureAuthEmail();
   await setSessionLimits();

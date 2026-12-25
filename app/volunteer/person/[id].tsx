@@ -14,7 +14,7 @@ import { clock, dayLabel, duration, hours } from '../../../src/volunteer/attenda
 import { nameOf } from '../../../src/volunteer/format';
 import { GREEN, SectionTitle } from '../../../src/volunteer/parts';
 import { VolunteerGate } from '../../../src/volunteer/VolunteerGate';
-import { Button, C, Card, H, Loading, P, s, useBottomInset } from '../../../src/ui';
+import { Button, C, Card, H, Loading, P, s, useBottomInset, HEADING_GROWS } from '../../../src/ui';
 
 export default function VolunteerPerson() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -89,7 +89,7 @@ function History({ id, me }: { id: string; me: Person }) {
 function Tile({ value, label, color }: { value: string; label: string; color: string }) {
   return (
     <View style={[s.card, { flexBasis: '47%', flexGrow: 1, padding: 14, gap: 2 }]} accessible accessibilityLabel={`${value} ${label}`}>
-      <Text style={{ fontSize: 26, fontWeight: '900', color, fontVariant: ['tabular-nums'] }}>{value}</Text>
+      <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 26, fontWeight: '900', color, fontVariant: ['tabular-nums'] }}>{value}</Text>
       <Text style={{ color: C.muted, fontWeight: '600' }}>{label}</Text>
     </View>
   );

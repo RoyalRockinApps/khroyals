@@ -21,7 +21,7 @@ import { MfaGate } from '../src/comms/MfaGate';
 import { TimeField } from '../src/forms/DateTimeField';
 import { OnSiteCard } from '../src/onsite/OnSiteCard';
 import { STUDENT_GROUPS, groupLabel, homeLine, onSiteTitle, stayingLine } from '../src/onsite/labels';
-import { Button, C, Card, Field, Input, Loading, P, ask, s } from '../src/ui';
+import { Button, C, Card, Field, Input, Loading, P, SheetBack, ask, s } from '../src/ui';
 
 const AMBER = '#B45309';
 const GREEN = '#15803D';
@@ -279,15 +279,15 @@ function DismissalSheet({ open, time, onClose, onSaved }: { open: boolean; time:
   };
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} onShow={() => setValue(time)}>
-      <Pressable style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }} onPress={onClose} accessibilityLabel="Close">
-        <Pressable style={[s.sheet, { backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, paddingBottom: 36, gap: 12 }]}>
+      <SheetBack onClose={onClose}>
+        <View style={[s.sheet, { backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, paddingBottom: 36, gap: 12 }]}>
           <Text style={{ fontSize: 18, fontWeight: '800', color: C.ink }}>Dismissal time</Text>
           <P muted>When the school day ends. After it, students still at school show as at an activity, in extended care, or not sent home yet.</P>
           <TimeField label="School ends at" value={value} onChange={setValue} />
           <Button label={busy ? 'Saving…' : 'Save'} disabled={busy || !value} onPress={save} />
           <Button kind="ghost" label="Cancel" onPress={onClose} />
-        </Pressable>
-      </Pressable>
+        </View>
+      </SheetBack>
     </Modal>
   );
 }

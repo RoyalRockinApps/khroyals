@@ -12,7 +12,7 @@ import { clock } from '../../src/absences/labels';
 import { TimeField } from '../../src/forms/DateTimeField';
 import { WEEKDAYS, daysLabel } from '../../src/schedule/week';
 import { GOLD, NAVY } from '../../src/sports/ui';
-import { Button, C, Card, Field, H, Loading, P, ask, s } from '../../src/ui';
+import { Button, C, Card, Field, H, Loading, P, ask, rowActions, s } from '../../src/ui';
 
 type Form = { id: string | null; weekdays: number[]; startTime: string; endTime: string; room: string };
 const EMPTY: Form = { id: null, weekdays: [1, 2, 3, 4, 5], startTime: '08:00', endTime: '08:50', room: '' };
@@ -45,6 +45,7 @@ export default function ClassTimes() {
       {list.map((m) => (
         <Pressable key={m.id} onPress={() => setForm({ id: m.id, weekdays: m.weekdays, startTime: m.startTime, endTime: m.endTime, room: m.room })}
           accessibilityRole="button" accessibilityLabel={`${daysLabel(m.weekdays)}, ${clock(m.startTime)} to ${clock(m.endTime)}${m.room ? `, ${m.room}` : ''}. Change`}
+          {...rowActions({ label: 'Remove this class time', run: () => remove(m) })}
           style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1,
             borderColor: C.line, padding: 12, borderLeftWidth: 4, borderLeftColor: GOLD }, pressed && { opacity: 0.85 }]}>
           <View style={{ flex: 1 }}>

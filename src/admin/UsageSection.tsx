@@ -9,7 +9,7 @@ import { Pressable, Text, View } from 'react-native';
 import { errorText, usageSummary, type UsageSummary } from '../api/connect';
 import { SCHOOL } from '../school';
 import { USAGE_APPS, usageLabel } from '../usage/apps';
-import { C, Card, Loading, P, s } from '../ui';
+import { C, Card, Loading, P, s, HEADING_GROWS } from '../ui';
 
 const PERIODS = [7, 30, 90];
 const ROLES: [string, string][] = [
@@ -61,7 +61,7 @@ export function UsageReport({ u }: { u: UsageSummary }) {
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {([['Today', u.active.today], ['Last 7 days', u.active.week], ['Last 30 days', u.active.month]] as const).map(([label, n]) => (
           <Card key={label} style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontSize: 26, fontWeight: '700', color: C.ink }}>{n.toLocaleString()}</Text>
+            <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 26, fontWeight: '700', color: C.ink }}>{n.toLocaleString()}</Text>
             <Text style={{ color: C.muted, fontWeight: '600' }}>{label}</Text>
           </Card>
         ))}

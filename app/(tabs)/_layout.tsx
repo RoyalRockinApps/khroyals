@@ -58,7 +58,7 @@ function MessagesButton() {
         <Ionicons name={fresh ? 'chatbubbles' : 'chatbubbles-outline'} size={20} color="#fff" />
         {fresh > 0 && (
           <View style={hs.badge} pointerEvents="none">
-            <Text style={hs.badgeText} accessible={false}>{fresh > 9 ? '9+' : fresh}</Text>
+            <Text style={hs.badgeText} accessible={false} allowFontScaling={false}>{fresh > 9 ? '9+' : fresh}</Text>
           </View>
         )}
       </Pressable>
@@ -78,7 +78,7 @@ function NotificationsButton() {
         <Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={20} color="#fff" />
         {unread > 0 && (
           <View style={hs.badge} pointerEvents="none">
-            <Text style={hs.badgeText} accessible={false}>{unread > 9 ? '9+' : unread}</Text>
+            <Text style={hs.badgeText} accessible={false} allowFontScaling={false}>{unread > 9 ? '9+' : unread}</Text>
           </View>
         )}
       </Pressable>
@@ -103,6 +103,7 @@ export default function TabsLayout() {
     <Tabs screenOptions={{
       headerStyle: { backgroundColor: C.primary }, headerTintColor: '#fff', headerTitleStyle: { ...FONT_STYLE.title, fontSize: 20 },
       headerTitleAlign: 'left',
+      headerTitleAllowFontScaling: false,   // the bar's height is fixed; the phone's own bar titles stay put too
       headerRight: () => <HeaderButtons />,
       tabBarActiveTintColor: TAB_ACTIVE, tabBarInactiveTintColor: TAB_INACTIVE,
       tabBarLabelStyle: { fontWeight: '600', letterSpacing: 0.2 },

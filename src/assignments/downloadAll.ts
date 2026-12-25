@@ -6,9 +6,9 @@
  */
 import { Platform } from 'react-native';
 import { zipSync, type Zippable } from 'fflate';
-import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { workFileUrls, type StudentWork } from '../api/connect';
+import { fileToShare } from '../tempFiles';
 import { ZIP_MAX_MB, totalMb, zipEntries, zipName } from './zipNames';
 
 /** How many files download at once. */
@@ -46,8 +46,7 @@ export async function downloadAllWork(title: string, className: string | null, w
     return;
   }
   if (!(await Sharing.isAvailableAsync())) throw new Error('This phone can’t save or share files from here.');
-  const file = new File(Paths.cache, name);
-  file.create({ overwrite: true });
+  const file = fileToShare(name);
   file.write(zip);
   await Sharing.shareAsync(file.uri, { mimeType: 'application/zip', UTI: 'public.zip-archive', dialogTitle: name });
 }

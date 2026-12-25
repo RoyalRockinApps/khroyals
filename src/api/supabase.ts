@@ -5,17 +5,17 @@
  * database functions in supabase/migrations decide what each user can do.
  * Reads are tried again after a dropped connection (retryFetch.ts), and on phones the
  * sign-in is kept fresh only while the app is in front, as Supabase advises. One sign-in per account, held by
- * this device: oneSession.ts.
+ * this device: oneSession.ts. On a phone the sign-in is kept encrypted (vault.ts).
  */
 import 'react-native-url-polyfill/auto';
 import { AppState, Platform } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
 import { retryingFetch } from './retryFetch';
 import { attachClient, withDeviceProof } from './oneSession';
 import { signedInAs, signInKeyFor, within } from './offline';
 import { signInRenewer } from './renew';
+import vault from './vault';
 // Read straight from app.json so web, Android and iOS builds all get it.
 import appJson from '@school/app.json';
 
@@ -34,7 +34,7 @@ export const signInKey = url ? signInKeyFor(url) : '';
 const { renew, asMe } = signInRenewer({
   auth: () => supabase!.auth,
   // Storage that can't be read may well hold one.
-  holds: () => AsyncStorage.getItem(signInKey).then((kept) => !!signedInAs(kept), () => true),
+  holds: () => vault.getItem(signInKey).then((kept) => !!signedInAs(kept), () => true),
   reachable: async () => !!(await within(fetch(`${url}/auth/v1/settings`, { headers: { apikey: key! } }), 5_000).catch(() => null))?.ok,
 });
 export const renewSignIn = renew;
@@ -42,7 +42,7 @@ export const renewSignIn = renew;
 export const supabase = url && key
   ? createClient<Database>(url, key, {
       // PKCE: a sign-in link or a Google sign-in comes back with a code only the device that asked can redeem.
-      auth: { storage: AsyncStorage, storageKey: signInKey, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: 'pkce' },
+      auth: { storage: vault, storageKey: signInKey, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: 'pkce' },
       // Each request carries this device's proof of its sign-in (oneSession.ts).
       global: { fetch: asMe(withDeviceProof(retryingFetch((input, init) => fetch(input, init)))) },
       // A background browser tab slows its timers, and a late heartbeat drops the live connection (a critical alert

@@ -6,9 +6,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import appJson from '../app.json';
 import makeConfig from '../app.config';
 import { JVM_ARGS, setJvmArgs } from '../plugins/withGradleMemory';
+import { signWithUploadKey } from '../plugins/withUploadKey';
 
 const withArgs = (args: string[], env: Record<string, string> = {}) => {
   const [argv, saved] = [process.argv, { ...process.env }];
@@ -64,6 +67,20 @@ test('the Android build gets 4 GB for Gradle', () => {
   assert.equal(out.filter((i: any) => i.key === 'org.gradle.jvmargs').length, 1, 'replaced, not duplicated');
   assert.match(out[0].value, /-Xmx4096m/);
   assert.equal(setJvmArgs([]).find((i: any) => i.key === 'org.gradle.jvmargs')?.value, JVM_ARGS, 'added when missing');
+});
+
+test('a build for Google Play is signed with the upload key, named only while building; every other build as before', () => {
+  assert.ok(appJson.expo.plugins.includes('./plugins/withUploadKey'));
+  const template = readFileSync(join(__dirname, 'fixtures/app-build.sdk57.gradle'), 'utf8');
+  const out = signWithUploadKey(template);
+  const release = /\n {8}release \{[\s\S]*?\n {8}\}/.exec(out.slice(out.indexOf('buildTypes {')))![0];
+  assert.match(release, /signingConfig System\.getenv\('ANDROID_UPLOAD_STORE'\) \? signingConfigs\.upload : signingConfigs\.debug/);
+  assert.match(out, /\n {8}debug \{\n {12}signingConfig signingConfigs\.debug/, 'development builds keep their key');
+  assert.equal(signWithUploadKey(out), out, 'once');
+  assert.throws(() => signWithUploadKey(template.replace('signingConfigs {', 'signing {')), /development key/, 'a new template is noticed, not shipped');
+  const script = readFileSync(join(__dirname, '../scripts/play_build.sh'), 'utf8');
+  assert.match(script, /grep -q "CN=Android Debug"/, 'the finished bundle is looked at too');
+  assert.match(readFileSync(join(__dirname, '../.gitignore'), 'utf8'), /\n\*\.jks\n\*\.keystore\n/);
 });
 
 test('automatic car line check-in has background location on iPhone and Android', () => {

@@ -25,7 +25,7 @@ Keep using the school's existing dismissal and emergency procedures until the cr
 
 ## Production readiness review
 
-Finished items leave these tables: 9 (keep active alerts visible, with the audit's A3 and A5) was built Dec 23, 2026, and its R9 baseline is now a permanent check. Items 4, 6, 7 and 16 were built Dec 23, 2026 too, and R4, R6, R7 and R16 are permanent checks now. Items 11 to 15 and 18 to 20 followed on Dec 24, 2026, with R10, R11, R12, R15, R18, R19 and R20. The rest are open. Claim an item by replacing the dash in Owner. Record the build,
+Finished items leave these tables: 9 (keep active alerts visible, with the audit's A3 and A5) was built Dec 23, 2026, and its R9 baseline is now a permanent check. Items 4, 6, 7 and 16 were built Dec 23, 2026 too, and R4, R6, R7 and R16 are permanent checks now. Items 11 to 15 and 18 to 20 followed on Dec 24, 2026, with R10, R11, R12, R15, R18, R19 and R20, and item 5 the same day (the `phone-storage` suite, and the update tried on an emulator and a simulator). The rest are open. Claim an item by replacing the dash in Owner. Record the build,
 school, reviewer, date and result privately. Close an item after its tests and release checks pass.
 Use only synthetic accounts and data in this repository.
 
@@ -34,8 +34,7 @@ Use only synthetic accounts and data in this repository.
 | Item | Owner | Status | Finding and work needed | How to close it |
 |---|---|---|---|---|
 | **1. Protect onboarding records**<a name="onboarding-records"></a> | — | Not started | The setup process relies on records in a public document. | Work with the school to restrict access and review prior exposure. Move onboarding to a private school-specific source. Test setup with synthetic fixtures and reconcile approvals before another import. |
-| **2. Review releases**<a name="deployment-controls"></a> | — | Not started | An unreviewed change can reach school services. | Require independent review, passing checks and a staging rehearsal. Verify a rejected change leaves each school untouched. Limit deployment permissions to the approved operation. |
-| **5. Protect device data** | — | Not started | Offline copies include identity and school information. | Minimize cached fields and use protected storage for sensitive values. Verify migration, backup behavior, expiry and cleanup on both native platforms. |
+| **2. Review releases**<a name="deployment-controls"></a> | — | In progress | The deploy now checks before it changes anything, can run against a staging project and waits for an approver, once those are set up on GitHub. Until then an unreviewed change can still reach school services. | Require independent review, passing checks and a staging rehearsal. Verify a rejected change leaves each school untouched. Limit deployment permissions to the approved operation. |
 
 ### Before using pickup or emergency features
 

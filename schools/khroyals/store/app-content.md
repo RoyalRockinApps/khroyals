@@ -26,7 +26,7 @@ Apple works out the rating from these answers. The user content and messaging an
 
 | Question | Answer |
 |---|---|
-| Export compliance (encryption) | Standard HTTPS only, so it's exempt. `ITSAppUsesNonExemptEncryption` is already false in the build, so Apple doesn't ask each time |
+| Export compliance (encryption) | HTTPS, and what's kept on the phone is encrypted by the phone's own system, so it's exempt. `ITSAppUsesNonExemptEncryption` is already false in the build, so Apple doesn't ask each time |
 | Content rights | No third-party content without rights |
 | Sign in with Apple (guideline 4.8) | Only needed if Google sign-in is offered. Both are built; switch on Apple's with Google's |
 | Account deletion (guideline 5.1.1(v)) | In the app: My profile → Delete my account, also on the Waiting for approval screen |
@@ -69,10 +69,11 @@ The release build asks for these, and Google asks about them:
 
 | Permission | Why | What Google needs |
 |---|---|---|
-| `ACCESS_BACKGROUND_LOCATION` | Automatic car line check-in (a geofence around the car line notices arrival with the app closed) | **Location permissions declaration**: the feature's description (below), a 30-second video of turning on automatic check-in and arriving, and an in-app prominent disclosure shown before Android's permission prompt. **Blocker:** the app doesn't show one yet (see README) |
-| `FOREGROUND_SERVICE_LOCATION` | Not used: geofencing needs no foreground service. It comes in with expo-location | **Remove it** (`android.blockedPermissions`) so no foreground-service declaration is needed |
-| `SYSTEM_ALERT_WINDOW` | Not used by the app's features; added by a library | Remove it the same way, then check emergency alerts still take over the screen |
+| `ACCESS_BACKGROUND_LOCATION` | Automatic car line check-in (a geofence around the car line notices arrival with the app closed) | **Location permissions declaration**: the feature's description (below), a 30-second video of turning on automatic check-in and arriving, and an in-app prominent disclosure shown before Android's permission prompt (built: Car Line → Check in automatically shows it first) |
 | `ACCESS_FINE_LOCATION`, `CAMERA`, `POST_NOTIFICATIONS`, `ACCESS_NOTIFICATION_POLICY` | Car line, photos and scanning, notifications, emergency alerts through Do Not Disturb | Nothing beyond the Data safety form |
+
+`FOREGROUND_SERVICE_LOCATION` and `SYSTEM_ALERT_WINDOW` came in with libraries and aren't used, so the build leaves them out
+(`android.blockedPermissions`) and Google asks nothing about them.
 
 Feature description for the location declaration:
 

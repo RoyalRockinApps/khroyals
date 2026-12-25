@@ -9,7 +9,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { deleteVehicle, live, myVehicles, saveVehicle, session, chooseVehicle, type Person } from '../src/api/connect';
 import { COMMON_MAKES, VEHICLE_COLORS, VEHICLE_KINDS, vehicleLabel, type VehicleColor, type VehicleKind } from '../src/carline/vehicles';
-import { Button, C, Card, Field, Loading, P, s } from '../src/ui';
+import { Button, C, Card, Field, Loading, P, s, HEADING_GROWS } from '../src/ui';
 
 const Section = ({ eyebrow, title, children }: { eyebrow: string; title: string; children: React.ReactNode }) => (
   <Card style={{ gap: 12 }}>
@@ -75,7 +75,7 @@ export default function VehicleScreen() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
       {header}
-      <Text style={{ fontSize: 22, fontWeight: '800', color: C.ink, textAlign: 'center', marginVertical: 4 }}>What vehicle will you be driving?</Text>
+      <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 22, fontWeight: '800', color: C.ink, textAlign: 'center', marginVertical: 4 }}>What vehicle will you be driving?</Text>
 
       <Section eyebrow="VEHICLE MAKE" title="Add your vehicle make">
         <Field label="Make" placeholder="Toyota, Honda, Ford…" value={make} onChangeText={setMake} maxLength={40} autoCapitalize="words" />

@@ -38,7 +38,7 @@ import { detailSections, durationLabel, pledgedTotal, sectionIcon, spotsLeft, st
 import { countLabel, isPast, longDayLabel, nameOf, timeLabel } from '../../src/volunteer/format';
 import { EventChips, GREEN, OpportunityBanner, Pill, QuantityStepper, Section, SectionTitle, SpotsBar } from '../../src/volunteer/parts';
 import { VolunteerGate } from '../../src/volunteer/VolunteerGate';
-import { Button, C, Card, Chip, Field, H, Loading, P, s, ask, useBottomInset } from '../../src/ui';
+import { Button, C, Card, Chip, Field, H, Loading, P, s, ask, useBottomInset, HEADING_GROWS } from '../../src/ui';
 
 export default function OpportunityScreen() {
   const { id, invite, chat } = useLocalSearchParams<{ id: string; invite?: string; chat?: string }>();
@@ -158,7 +158,7 @@ function Detail({ id, me, startPicking, toChat }: { id: string; me: Person; star
             style={({ pressed }) => [s.card, s.row, { padding: 14, gap: 12, borderColor: GOLD, borderWidth: 2 }, pressed && { opacity: 0.85 }]}>
             <MaterialCommunityIcons name="calendar-star" size={26} color={C.accent} />
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 12, fontWeight: '800', letterSpacing: 1.2, color: C.accent }}>PART OF</Text>
+              <Text style={{ fontSize: 12, fontWeight: '800', letterSpacing: 1.2, color: C.accentText }}>PART OF</Text>
               <Text style={{ fontSize: 17, fontWeight: '800', color: NAVY }} numberOfLines={1}>{event.title}</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={C.muted} />
@@ -208,7 +208,7 @@ function Detail({ id, me, startPicking, toChat }: { id: string; me: Person; star
         {/* Who's volunteering (or bringing what): everyone can see the names and the count. */}
         <Section icon={items ? 'gift-outline' : 'people-outline'} title={items ? 'Pledged' : 'Volunteers'} tint={GREEN}>
           <View style={[s.row, { alignItems: 'baseline', gap: 8 }]}>
-            <Text style={{ fontSize: 26, fontWeight: '900', color: C.ink }}>{items ? `${n} of ${o.quantity}` : countLabel(n, o.spots)}</Text>
+            <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 26, fontWeight: '900', color: C.ink }}>{items ? `${n} of ${o.quantity}` : countLabel(n, o.spots)}</Text>
             <Text style={{ flex: 1, fontSize: 16, color: C.muted, fontWeight: '600' }}>
               {items ? o.item : o.spots ? 'spots filled' : n === 1 ? 'volunteer' : 'volunteers'}
             </Text>
@@ -273,11 +273,11 @@ function Detail({ id, me, startPicking, toChat }: { id: string; me: Person; star
           </Card>
         ) : leading ? (
           people === 0 ? (
-            <Text style={{ color: C.danger, fontWeight: '600' }} onPress={busy ? undefined : deleteNow}>
+            <Text accessibilityRole="button" style={{ color: C.danger, fontWeight: '600' }} onPress={busy ? undefined : deleteNow}>
               {o.inviteOnly ? 'Delete this draft' : 'Delete this opportunity'}
             </Text>
           ) : deleting === null ? (
-            <Text style={{ color: C.danger, fontWeight: '600' }} onPress={() => setDeleting('')}>Delete this opportunity</Text>
+            <Text accessibilityRole="button" style={{ color: C.danger, fontWeight: '600' }} onPress={() => setDeleting('')}>Delete this opportunity</Text>
           ) : (
             <Card style={{ gap: 8 }}>
               <H>Delete this opportunity</H>
@@ -304,7 +304,7 @@ function Detail({ id, me, startPicking, toChat }: { id: string; me: Person; star
               <>
                 <QuantityStepper value={pick} max={Math.max(room, 1)} onChange={setAmount} />
                 {pick !== myRow.quantity && <Button label={busy ? 'Saving…' : `Change to ${pick}`} disabled={busy} onPress={() => pledge(pick)} />}
-                <Text style={{ color: C.danger, fontWeight: '600' }}
+                <Text accessibilityRole="button" style={{ color: C.danger, fontWeight: '600' }}
                   onPress={() => ask('Take back your pledge?', `${nameOf(o.leadId)} will be told you won't bring them.`, 'Take it back',
                     () => act(() => volunteerWithdraw(o.id), () => setAmount(null)))}>
                   Take back my pledge
@@ -319,7 +319,7 @@ function Detail({ id, me, startPicking, toChat }: { id: string; me: Person; star
               <Text style={{ flex: 1, fontSize: 17, fontWeight: '800', color: GREEN }}>You said yes!</Text>
             </View>
             {!past && (
-              <Text style={{ color: C.danger, fontWeight: '600' }}
+              <Text accessibilityRole="button" style={{ color: C.danger, fontWeight: '600' }}
                 onPress={() => ask('Remove yourself?', `${nameOf(o.leadId)} will be told you can't make it.`, 'Remove me', () => act(() => volunteerWithdraw(o.id)))}>
                 Remove me
               </Text>

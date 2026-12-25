@@ -15,6 +15,8 @@ import {
 import { clock } from '../src/carline/format';
 import { IN_REASONS, OUT_REASONS, reasonLabel } from '../src/checkin/labels';
 import { PeoplePicker } from '../src/checkin/PeoplePicker';
+import { ReleaseCheck } from '../src/checkin/ReleaseCheck';
+import { useFlags } from '../src/checkin/useFlags';
 import { gradeLabel } from '../src/comms/grades';
 import { MfaGate } from '../src/comms/MfaGate';
 import { Button, C, Card, H, Loading, P, ask, s } from '../src/ui';
@@ -102,10 +104,12 @@ function Record({ student, onDone, onCancel }: { student: CheckinStudent; onDone
   const [reason, setReason] = useState(kind === 'in' ? 'late' : 'appointment');
   const [person, setPerson] = useState<CheckoutPerson | null>(null);
   const [note, setNote] = useState('');
+  const [scan, setScan] = useState(false);
+  const flag = useFlags(student.id)[0][student.id];   // the office's mark: only out through the check
   const [busy, setBusy] = useState(false);
   const switchTo = (k: 'in' | 'out') => { setKind(k); setReason(k === 'in' ? 'late' : 'appointment'); setPerson(null); };
 
-  const save = async () => {
+  const save = async (person: CheckoutPerson | null) => {
     if (kind === 'out' && !person) return Alert.alert('Check out', `Choose who is taking ${student.name}.`);
     setBusy(true);
     try {
@@ -130,7 +134,8 @@ function Record({ student, onDone, onCancel }: { student: CheckinStudent; onDone
       {kind === 'out' && (
         <>
           <Text style={{ fontSize: 12, fontWeight: '700', color: C.muted, marginTop: 4 }}>WHO IS TAKING THEM</Text>
-          <PeoplePicker studentId={student.id} chosen={person?.id ?? null} onChoose={setPerson} />
+          {!flag && !scan && <PeoplePicker studentId={student.id} chosen={person?.id ?? null} onChoose={setPerson} />}
+          {!flag && !scan && <Button kind="ghost" label="Scan their pickup code" onPress={() => setScan(true)} />}
         </>
       )}
       <Text style={{ fontSize: 12, fontWeight: '700', color: C.muted, marginTop: 4 }}>REASON</Text>
@@ -138,8 +143,9 @@ function Record({ student, onDone, onCancel }: { student: CheckinStudent; onDone
         {(kind === 'in' ? IN_REASONS : OUT_REASONS).map((r) => pill(reasonLabel(r), reason === r, () => setReason(r)))}
       </View>
       <TextInput style={s.input} placeholder="Note (optional)" accessibilityLabel="Note" value={note} onChangeText={setNote} maxLength={300} />
-      <Button label={busy ? 'Saving…' : kind === 'in' ? `Check in ${student.name.split(' ')[0]}` : person ? `Check out with ${person.name}` : 'Check out'}
-        disabled={busy || (kind === 'out' && !person)} onPress={save} />
+      {kind === 'out' && (flag || scan) ? <ReleaseCheck child={student} note={flag} onRelease={save} />
+        : <Button label={busy ? 'Saving…' : kind === 'in' ? `Check in ${student.name.split(' ')[0]}` : person ? `Check out with ${person.name}` : 'Check out'}
+        disabled={busy || (kind === 'out' && !person)} onPress={() => save(person)} />}
       <P muted>{`${student.name.split(' ')[0]}'s parents get a notification.`}</P>
     </Card>
   );

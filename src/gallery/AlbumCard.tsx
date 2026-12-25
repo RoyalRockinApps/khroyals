@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import type { GalleryAlbum } from '../api/connect';
 import { gradeLabel } from '../comms/grades';
-import { C, useContentWidth } from '../ui';
+import { C, useContentWidth, HEADING_GROWS } from '../ui';
 
 export const albumDate = (iso: string) => new Date(`${iso}T12:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
@@ -22,7 +22,7 @@ export function AlbumCard({ a, width, category }: { a: GalleryAlbum; width?: num
           paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' }}>🔒 Staff only</Text>
       )}
       <View style={{ padding: 10, gap: 2 }}>
-        {!!category && <Text style={{ color: C.accent, fontSize: 12, fontWeight: '800' }}>{category.toUpperCase()}</Text>}
+        {!!category && <Text style={{ color: C.accentText, fontSize: 12, fontWeight: '800' }}>{category.toUpperCase()}</Text>}
         <Text style={{ fontWeight: '800', color: C.ink }} numberOfLines={2}>{a.title}</Text>
         <Text style={{ color: C.muted, fontSize: 13 }}>{albumDate(a.takenOn)} · {a.count} photo{a.count === 1 ? '' : 's'}</Text>
       </View>
@@ -41,7 +41,7 @@ export function GradeTile({ a }: { a: GalleryAlbum }) {
         borderColor: C.line, overflow: 'hidden' }, pressed && { opacity: 0.8 }]}>
       <View style={{ width: '100%', aspectRatio: 4 / 3, backgroundColor: C.bg }}>
         {a.cover ? <Image source={{ uri: a.cover }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} resizeMode="cover" />
-          : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 24 }}>🎒</Text></View>}
+          : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 24 }}>🎒</Text></View>}
       </View>
       <View style={{ paddingHorizontal: 8, paddingVertical: 6 }}>
         <Text style={{ fontWeight: '800', color: C.ink }} numberOfLines={1}>{name}</Text>

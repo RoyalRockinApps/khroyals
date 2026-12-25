@@ -13,11 +13,8 @@ import {
 import { DateField, dateLabel, toDateString } from '../forms/DateTimeField';
 import { Button, C, Field, H, P, s } from '../ui';
 import { SCHOOL } from '../school';
+import { RELATIONSHIPS } from '../checkin/labels';
 
-export const RELATIONSHIPS: [PickupRelationship, string][] = [
-  ['grandparent', 'Grandparent'], ['aunt_uncle', 'Aunt or uncle'], ['sibling', 'Older sibling'], ['stepparent', 'Stepparent'],
-  ['family_friend', 'Family friend'], ['nanny', 'Nanny or sitter'], ['carpool', 'Carpool'], ['other', 'Other'],
-];
 type Span = 'today' | 'until' | 'ongoing';
 
 const pill = (label: string, on: boolean, onPress: () => void) => (
@@ -84,7 +81,7 @@ export function PickupPeople({ studentId, childName, office = false }: { student
             <Text style={{ color: C.ink }}>🚗 {a.name} · {a.label}{a.pending ? ' (account waiting for approval)' : ''}</Text>
             <Text style={{ color: C.muted, fontSize: 13 }}>{when(a)}{a.grantedBy ? ` · added by ${a.grantedBy}` : ''}</Text>
           </View>
-          <Text style={{ color: C.danger, fontWeight: '600' }}
+          <Text accessibilityRole="button" style={{ color: C.danger, fontWeight: '600' }}
             onPress={() => ask(`Remove ${a.name}?`, `They won't be able to pick up ${childName} anymore.`,
               () => removePickupPerson(a.id).then(load).catch(fail))}>Remove</Text>
         </View>
@@ -106,7 +103,7 @@ export function PickupPeople({ studentId, childName, office = false }: { student
           </View>
           {span === 'until' && <DateField label="Last day" value={until} onChange={setUntil} min={today} />}
           <Button label={busy ? 'Adding…' : 'Add'} disabled={busy || !email.includes('@') || !rel} onPress={add} />
-          <Text style={{ color: C.muted }} onPress={() => setAdding(false)}>Cancel</Text>
+          <Text accessibilityRole="button" style={{ color: C.muted }} onPress={() => setAdding(false)}>Cancel</Text>
         </View>
       ) : (
         <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => setAdding(true)} accessibilityRole="button">

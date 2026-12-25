@@ -36,16 +36,16 @@ function Form() {
       <Text style={{ fontSize: 12, fontWeight: '700', color: C.muted }}>TOPIC</Text>
       <View style={[s.row, { flexWrap: 'wrap', gap: 6 }]}>
         {QUESTION_TOPICS.map((t) => (
-          <Text key={t} onPress={() => setTopic(t)}
+          <Text accessibilityRole="button" accessibilityState={{ selected: topic === t }} key={t} onPress={() => setTopic(t)}
             style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
               backgroundColor: topic === t ? C.primary : '#fff', color: topic === t ? '#fff' : C.ink, fontWeight: '600' }}>
             {t}
           </Text>
         ))}
       </View>
-      <TextInput style={s.input} placeholder="Subject (e.g. Spirit shirts on Fridays?)" value={subject} onChangeText={setSubject} maxLength={120} />
+      <TextInput style={s.input} accessibilityLabel="Subject" placeholder="Subject (e.g. Spirit shirts on Fridays?)" value={subject} onChangeText={setSubject} maxLength={120} />
       <TextInput style={[s.input, { minHeight: 140, textAlignVertical: 'top' }]} multiline maxLength={4000}
-        placeholder="Your question" value={body} onChangeText={setBody} />
+        placeholder="Your question" accessibilityLabel="Your question" value={body} onChangeText={setBody} />
       <Button label={busy ? 'Sending…' : 'Send to the school'} disabled={busy} onPress={send} />
     </ScrollView>
   );

@@ -8,7 +8,7 @@
  * the switch, the Folder, the Admin portal and each tile, so this page tells it which tiles this person sees.
  */
 import { useCallback, useEffect, useState, type ComponentProps } from 'react';
-import { Image, Pressable, ScrollView, Text, View, type ImageSourcePropType } from 'react-native';
+import { Image, Pressable, ScrollView, Text, View, type ImageSourcePropType, useWindowDimensions } from 'react-native';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -30,7 +30,7 @@ import { homeSaver, useHomeSnapshot, type HomeSnapshot } from '../../src/homeSna
 import { useStaffViewSetting } from '../../src/staffView';
 import { setTourPage, useTourScroller } from '../../src/tour/tour';
 import { TourSpot } from '../../src/tour/TourSpot';
-import { C, s, useContentWidth } from '../../src/ui';
+import { C, HEADING_GROWS, s, useContentWidth } from '../../src/ui';
 
 /**
  * A tile shows the school's artwork for it (schools/<id>/tiles.ts) or else an Ionicons glyph;
@@ -146,8 +146,9 @@ export default function Apps() {
     grade: person?.grade, parent });
   const apps = student ? inStudentOrder(tiles) : tiles;
   // Three tiles across on phones, up to five on iPads and tablets; students' always three.
-  const width = useContentWidth();
-  const columns = student ? 3 : Math.max(3, Math.min(5, Math.floor(width / 140)));
+  const width = useContentWidth(), { fontScale } = useWindowDimensions();
+  // Two across once the phone's text size is large, so the names fit under their pictures.
+  const columns = fontScale > 1.5 && width < 600 ? 2 : student ? 3 : Math.max(3, Math.min(5, Math.floor(width / 140)));
   // The app tour: who's looking and which tiles they see, and this page's scroll view to bring a tile into view.
   const tour = useTourScroller();
   useEffect(() => {
@@ -206,11 +207,11 @@ export default function Apps() {
               {a.elevated && (
                 <View style={{ position: 'absolute', bottom: -8, alignSelf: 'center', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999,
                   backgroundColor: GOLD, borderWidth: 2, borderColor: C.bg }}>
-                  <Text style={{ fontSize: 10, fontWeight: '900', letterSpacing: 1, color: '#fff' }}>STAFF</Text>
+                  <Text allowFontScaling={false} style={{ fontSize: 10, fontWeight: '900', letterSpacing: 1, color: '#0B1220' }}>STAFF</Text>
                 </View>
               )}
             </View>
-            <Text style={{ fontSize: 15, fontWeight: '700', color: C.ink }}>{a.label}</Text>
+            <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 15, fontWeight: '700', color: C.ink, textAlign: 'center' }}>{a.label}</Text>
             </TourSpot>
           </Pressable>
         ))}
@@ -239,7 +240,7 @@ function ViewSwitch({ staffView, onChange }: { staffView: boolean; onChange: (st
         style={{ flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', paddingVertical: 9, borderRadius: 999,
           backgroundColor: on ? (value ? NAVY : C.primary) : 'transparent' }}>
         <Ionicons name={icon} size={16} color={on ? (value ? GOLD : '#fff') : C.muted} />
-        <Text style={{ fontWeight: '800', color: on ? '#fff' : C.muted, lineHeight: 18 }}>{label}</Text>
+        <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontWeight: '800', color: on ? '#fff' : C.muted, lineHeight: 18, flexShrink: 1 }}>{label}</Text>
       </Pressable>
     );
   };

@@ -11,7 +11,7 @@ import { QrCode } from '../../src/share/QrCode';
 import { checkInQr, shortCheckInCode } from '../../src/volunteer/attendance';
 import { GREEN } from '../../src/volunteer/parts';
 import { VolunteerGate } from '../../src/volunteer/VolunteerGate';
-import { Button, C, Card, H, Loading, P, ask, s, useBottomInset } from '../../src/ui';
+import { Button, C, Card, H, Loading, P, ask, s, useBottomInset, HEADING_GROWS } from '../../src/ui';
 import { SCHOOL } from '../../src/school';
 
 export default function CheckInCode() {
@@ -43,10 +43,10 @@ function Code({ kind, id, title }: { kind: 'opportunity' | 'event'; id: string; 
     <ScrollView style={s.screen} contentContainerStyle={[s.pad, { alignItems: 'center', paddingBottom: 16 + bottom }]}>
       <Stack.Screen options={{ title: 'Check-in QR code' }} />
       <Text style={{ fontSize: 13, fontWeight: '800', letterSpacing: 1.2, color: GREEN }}>VOLUNTEER CHECK-IN</Text>
-      {!!title && <Text style={{ fontSize: 24, fontWeight: '900', color: C.ink, textAlign: 'center' }}>{title}</Text>}
+      {!!title && <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 24, fontWeight: '900', color: C.ink, textAlign: 'center' }}>{title}</Text>}
       <QrCode value={checkInQr(code)} size={Math.min(width - 64, 360)} label={`Check-in QR code for ${title}`} />
       <Text style={{ color: C.muted, fontWeight: '600' }}>Or type this code in the app</Text>
-      <Text selectable style={{ fontSize: 30, fontWeight: '900', letterSpacing: 4, color: C.ink, fontVariant: ['tabular-nums'] }}>{shortCheckInCode(code)}</Text>
+      <Text maxFontSizeMultiplier={HEADING_GROWS} selectable style={{ fontSize: 30, fontWeight: '900', letterSpacing: 4, color: C.ink, fontVariant: ['tabular-nums'] }}>{shortCheckInCode(code)}</Text>
       <Card style={{ alignSelf: 'stretch', gap: 6 }}>
         <Text style={{ fontWeight: '800', color: C.ink }}>Volunteers</Text>
         <P muted>{`Open Volunteer in the ${SCHOOL.appName} app and tap "I'm here: scan to check in" when you arrive. Scan again when you're done to check out, so your time counts.`}</P>

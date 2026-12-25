@@ -18,7 +18,7 @@ import {
 } from '../api/connect';
 import { previewText } from '../chat/files';
 import { confirmThen } from '../sports/team/parts';
-import { C, Chip, P, s, useBottomInset } from '../ui';
+import { C, Chip, P, s, useBottomInset, HEADING_GROWS } from '../ui';
 import { CHAT_STRIPE, ChatBubbles, ChatComposer, ChatRowView, useStickToBottom, type ChatLook } from './ChatBubbles';
 import { MenuSheet, type MenuItem } from './MenuSheet';
 import { afterSheet, ReportSheet, reportItems, type Reportable } from './ReportSheet';
@@ -244,7 +244,7 @@ function MessageMenu({ p, view, replies, following, onClose, onReact, onAct, onF
                 accessibilityLabel={yours ? `Take back ${emoji}` : `React ${emoji}`}
                 style={({ pressed }) => ({ width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center',
                   backgroundColor: yours ? `${C.primary}22` : C.bg, opacity: pressed ? 0.7 : 1 })}>
-                <Text style={{ fontSize: 24 }}>{emoji}</Text>
+                <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 24 }}>{emoji}</Text>
               </Pressable>
             );
           })}
@@ -275,7 +275,7 @@ function RepliesSheet({ p, view, onClose, onChange }: { p: ChatPost; view: Group
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#0008' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={{ flex: 1, minHeight: 60 }} onPress={onClose} accessibilityLabel="Close" />
+        <Pressable accessibilityRole="button" style={{ flex: 1, minHeight: 60 }} onPress={onClose} accessibilityLabel="Close" />
         <View style={[s.sheet, { maxHeight: '85%', backgroundColor: C.bg, borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden' }]}>
           <View style={[s.row, { justifyContent: 'space-between', padding: 14, paddingBottom: 8 }]}>
             <Text style={{ fontSize: 18, fontWeight: '800', color: C.ink }} accessibilityRole="header">{answers ? 'Answers' : 'Replies'}</Text>

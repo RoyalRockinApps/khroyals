@@ -106,7 +106,7 @@ function Verify({ step, factorId: linked, why, onDone }: { step: Step; factorId?
     <Card>
       <H>Link your authenticator app</H>
       {Platform.OS === 'web'
-        ? <><P>Scan this with your authenticator app:</P><Image source={{ uri: enroll.qr }} style={{ width: 200, height: 200, alignSelf: 'center' }} /></>
+        ? <><P>Scan this with your authenticator app:</P><Image source={{ uri: enroll.qr }} accessible accessibilityLabel="QR code for your authenticator app. Below it is the key to type instead." style={{ width: 200, height: 200, alignSelf: 'center' }} /></>
         : <Button kind="ghost" label="Open in authenticator app" onPress={() => Linking.openURL(enroll.uri).catch(() => Alert.alert('No authenticator app found', 'Install one, or enter the key below by hand.'))} />}
       <P muted>Or add it by hand with this key:</P>
       <Text selectable style={{ fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', fontSize: 16, color: C.ink, textAlign: 'center' }}>

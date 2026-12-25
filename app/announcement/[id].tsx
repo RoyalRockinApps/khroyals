@@ -9,7 +9,7 @@ import { errorText, viewAnnouncement, type Announcement } from '../../src/api/co
 import { DESTINATIONS } from '../../src/announcements/kinds';
 import { SplashView } from '../../src/announcements/Splash';
 import { NAVY } from '../../src/sports/ui';
-import { Button, C, Card, Loading, P, s } from '../../src/ui';
+import { Button, C, Card, Loading, P, s, HEADING_GROWS } from '../../src/ui';
 
 export default function AnnouncementView() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -34,7 +34,7 @@ export default function AnnouncementView() {
     <ScrollView style={s.screen} contentContainerStyle={s.pad}>
       <Stack.Screen options={{ title: 'Announcement' }} />
       <Card style={{ gap: 10, borderTopWidth: 5, borderTopColor: NAVY }}>
-        <Text style={{ fontSize: 22, fontWeight: '900', color: C.ink }}>{a.title}</Text>
+        <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 22, fontWeight: '900', color: C.ink }}>{a.title}</Text>
         <Text style={{ fontSize: 16, lineHeight: 24, color: C.ink }}>{a.body}</Text>
         {a.sentAt && <P muted>{new Date(a.sentAt).toLocaleString('en-US', { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</P>}
         {a.link && goes && <Button label={`Open ${goes}`} onPress={() => router.replace(a.link as Href)} />}

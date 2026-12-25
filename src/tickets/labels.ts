@@ -2,6 +2,7 @@
  * Event tickets as the app shows them: prices, what a leader types as a price, ticket counts, and the
  * QR code and short code (the same as the Wallet passes in supabase/functions/tickets/wallet.ts). No app imports.
  */
+import type { RefundResult, TicketSale } from '../api/types';
 import { readDollars, type Limits } from '../money';
 
 /** "Free", "$10", "$7.50". */
@@ -44,6 +45,26 @@ export const reviewTickets = (types: TicketDraft[]) =>
 
 /** The payment came through after the last seats went to someone else (the server's 'refund'). */
 export const SOLD_OUT_REFUND = "These sold out before your payment came through, so you have no tickets. The school has been told to refund you.";
+
+/** An order's tickets that can still be refunded, and what they cost. */
+export const refundable = (o: TicketSale) => (o.items ?? []).filter((t) => !t.refund);
+export const centsOf = (tickets: { priceCents: number }[]) => tickets.reduce((n, t) => n + t.priceCents, 0);
+
+/** A cancelled event's orders nobody has refunded yet. */
+export const owed = (sales: TicketSale[]) => sales.filter((o) => refundable(o).length > 0);
+
+/** What the button says: "Refund $15", or for free tickets "Cancel 2 tickets". */
+export const refundLabel = (tickets: { priceCents: number }[]) =>
+  (centsOf(tickets) ? `Refund ${money(centsOf(tickets))}` : `Cancel ${ticketCount(tickets.length)}`);
+
+/** How it went, for the leader who asked. Never says it's done while Stripe hasn't said so. */
+export function refundOutcome(r: RefundResult): { ok: boolean; text: string } {
+  const n = (x: number) => `${x} ${x === 1 ? 'refund' : 'refunds'}`;
+  const later = r.waiting ? `${n(r.waiting)} still on the way: the app keeps trying by itself, so don't refund again in Stripe.` : '';
+  if (r.refused) return { ok: false, text: [`Stripe refused ${n(r.refused)}. Those tickets still work; the reason is on the order below.`, r.sent ? `${n(r.sent)} sent.` : '', later].filter(Boolean).join(' ') };
+  if (later) return { ok: true, text: [r.sent ? `${n(r.sent)} sent.` : '', later].filter(Boolean).join(' ') };
+  return { ok: true, text: r.sent ? `${n(r.sent)} sent. The buyers were told; the money takes 5 to 10 business days.` : 'Done. The buyers were told.' };
+}
 
 export const ticketCount = (n: number) => `${n} ${n === 1 ? 'ticket' : 'tickets'}`;
 

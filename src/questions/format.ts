@@ -1,6 +1,6 @@
 import { getUser, type SchoolQuestion } from '../api/connect';
 
-export const GREEN = '#16A34A';
+export const GREEN = '#15803D';
 const HOUR = 3_600_000;
 
 /** How long a question has been waiting: "just now", "5 h", "3 d". */

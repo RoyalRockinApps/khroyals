@@ -25596,6 +25596,889 @@ end $$;
 
 insert into app.applied_migrations (name) values ('20261224000136_account_files.sql') on conflict do nothing;
 
+-- ===== 20261224000137_carline_screens.sql =====
+-- The car line board on a TV, without anyone signing in on it.
+--
+-- The TV's page (app/tv.tsx, src/carline/tv.ts) asks for a code (carline_screen_start) and shows it. A car line lead or
+-- the office types it in Car line settings (carline_screen_pair), and from then on the TV may read the board
+-- (carline_screen_view) with the key it was given, which only it has. That key opens nothing else, ever: the same rows
+-- as carline_board() and carline_coming() without ids or distances, the hours, the festive touches and the No School
+-- days. It ends with that day's line, or when staff end it; the next day the TV shows a new code.
+
+create table app.carline_screens (
+  id uuid primary key default gen_random_uuid(),
+  key_hash text not null unique,
+  code_hash text,
+  code_expires timestamptz not null,
+  name text,
+  paired_by uuid references public.profiles(id) on delete set null,
+  paired_at timestamptz,
+  day date,
+  ended_at timestamptz
+);
+create index on app.carline_screens (paired_by);
+alter table app.carline_screens enable row level security;
+revoke all on app.carline_screens from public, anon, authenticated;
+grant all on app.carline_screens to service_role;
+
+/** Today's line, for the board (staff's and a paired TV's): who may read it is checked by the functions that call this. */
+create function app.carline_board_rows() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', c.id, 'studentId', c.student_id, 'status', c.status, 'via', c.via,
+      'arrivedAt', c.arrived_at, 'pickedUpAt', c.picked_up_at, 'distanceM', c.distance_m,
+      'number', n.number, 'name', trim(s.first_name || ' ' || s.last_name), 'grade', s.grade,
+      'parent', trim(g.first_name || ' ' || g.last_name),
+      'vehicle', c.vehicle->>'label', 'vehicleColor', c.vehicle->>'color', 'vehicleKind', c.vehicle->>'kind',
+      'birthday', app.is_birthday(d.birthday),
+      'pickedUpBy', trim(coalesce(b.first_name, '') || ' ' || coalesce(b.last_name, '')))
+      order by c.arrived_at), '[]'::jsonb)
+    from carline_pickups c
+    join profiles s on s.id = c.student_id
+    left join student_details d on d.student_id = c.student_id
+    left join pickup_numbers n on n.student_id = c.student_id
+    left join profiles g on g.id = c.guardian_id
+    left join profiles b on b.id = c.picked_up_by
+    where c.day = app.school_today() and c.status in ('waiting', 'picked_up')
+$$;
+
+/** Who's on the way today, the same way. */
+create function app.carline_coming_rows() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', w.id, 'studentId', w.student_id, 'number', n.number, 'name', trim(s.first_name || ' ' || s.last_name),
+      'grade', s.grade, 'driver', trim(g.first_name || ' ' || g.last_name),
+      'vehicle', w.vehicle->>'label', 'vehicleColor', w.vehicle->>'color', 'vehicleKind', w.vehicle->>'kind',
+      'eta', w.eta, 'source', w.source, 'updatedAt', w.updated_at)
+      order by w.eta, s.last_name, s.first_name), '[]'::jsonb)
+    from carline_on_way w
+    join profiles s on s.id = w.student_id
+    join profiles g on g.id = w.driver_id
+    left join pickup_numbers n on n.student_id = w.student_id
+    where w.day = app.school_today() and w.eta > now() - interval '30 minutes'
+$$;
+
+create or replace function public.carline_board() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not (app.is_staff() or app.on_duty()) then raise exception 'The car line board is for school staff.' using errcode = '42501'; end if;
+  return app.carline_board_rows();
+end $$;
+
+create or replace function public.carline_coming() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not (app.is_staff() or app.on_duty()) then raise exception 'The car line board is for school staff.' using errcode = '42501'; end if;
+  return app.carline_coming_rows();
+end $$;
+
+/**
+ * The latest a screen paired at this time may show the line: an hour after it closes (while cars still wait), midnight
+ * when it was opened for the day, and always ten minutes, so a TV can be tried on a day without a car line.
+ */
+create function app.carline_screen_until(p_paired timestamptz, p_now timestamptz default now()) returns timestamptz
+language plpgsql stable security definer set search_path = public as $$
+declare
+  w jsonb := app.carline_window(p_now);
+  d date := (p_now at time zone 'America/Chicago')::date;
+  closes timestamptz := (d + coalesce(app.setting('carline_end'), '15:30')::time) at time zone 'America/Chicago';
+  waiting boolean := exists (select 1 from carline_pickups c where c.day = d and c.status = 'waiting');
+  least_time timestamptz := p_paired + interval '10 minutes';
+begin
+  if coalesce((w ->> 'openedNow')::boolean, false) then
+    return greatest(least_time, (d + 1)::timestamp at time zone 'America/Chicago');
+  end if;
+  if w ->> 'state' <> 'closed' or (waiting and p_now > closes and p_now <= closes + interval '1 hour') then
+    return greatest(least_time, closes + interval '1 hour');
+  end if;
+  return least_time;
+end $$;
+
+create function app.carline_screen_on(s app.carline_screens) returns boolean
+language sql stable security definer set search_path = public as $$
+  select s.paired_at is not null and s.ended_at is null and s.day = app.school_today()
+     and now() < app.carline_screen_until(s.paired_at)
+$$;
+
+/** A TV asks to show the board: its key (it alone gets it, once) and the 6-digit code to show, good for ten minutes. */
+create function public.carline_screen_start() returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  k text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+  code text; h text;
+begin
+  delete from app.carline_screens where (paired_at is null and code_expires < now()) or paired_at < now() - interval '2 days';
+  if (select count(*) from app.carline_screens where paired_at is null) >= 50 then
+    raise exception 'Too many screens are asking for a code. Try again in a few minutes.';
+  end if;
+  loop
+    code := lpad(((('x' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 12))::bit(48)::bigint) % 1000000)::text, 6, '0');
+    h := encode(sha256(convert_to(code, 'UTF8')), 'hex');
+    exit when not exists (select 1 from app.carline_screens where paired_at is null and code_hash = h);
+  end loop;
+  insert into app.carline_screens (key_hash, code_hash, code_expires)
+  values (encode(sha256(convert_to(k, 'UTF8')), 'hex'), h, now() + interval '10 minutes');
+  return jsonb_build_object('key', k, 'code', code);
+end $$;
+
+/**
+ * What the TV with this key shows: { state: 'waiting' } until its code is typed, the board while it's on ('left': the
+ * seconds it may stay up if it loses the connection), else { state: 'ended' }.
+ */
+create function public.carline_screen_view(p_key text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare s app.carline_screens; today date := app.school_today();
+begin
+  select * into s from app.carline_screens where key_hash = encode(sha256(convert_to(coalesce(p_key, ''), 'UTF8')), 'hex');
+  if found and s.paired_at is null and s.ended_at is null and s.code_expires > now() then
+    return jsonb_build_object('state', 'waiting');
+  end if;
+  if not found or not app.carline_screen_on(s) then return jsonb_build_object('state', 'ended'); end if;
+  return jsonb_build_object('state', 'on', 'left', ceil(extract(epoch from app.carline_screen_until(s.paired_at) - now())),
+    'board', (select coalesce(jsonb_agg(r - 'studentId' - 'distanceM' - 'pickedUpBy'), '[]'::jsonb) from jsonb_array_elements(app.carline_board_rows()) r),
+    'coming', (select coalesce(jsonb_agg(r - 'studentId'), '[]'::jsonb) from jsonb_array_elements(app.carline_coming_rows()) r),
+    'config', public.carline_config() - 'latitude' - 'longitude' - 'radius' - 'canEdit',
+    'breaks', coalesce((select jsonb_agg(jsonb_build_object('title', e.title, 'date', e.starts_on, 'end', e.ends_on) order by e.starts_on)
+                          from events e where e.group_id is null and e.category = 'No School'
+                           and e.starts_on between today - 21 and today + 21), '[]'::jsonb));
+end $$;
+
+/** Car line leads and the office: the screens showing the line now. */
+create function public.carline_screens() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not app.can_run_carline() then
+    raise exception 'Only car line leads and the office can show the car line on a TV.' using errcode = '42501';
+  end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'pairedAt', s.paired_at,
+                     'pairedBy', trim(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, ''))) order by s.paired_at)
+                   from app.carline_screens s left join profiles p on p.id = s.paired_by where app.carline_screen_on(s)), '[]'::jsonb);
+end $$;
+
+/** Car line leads and the office: let the screen showing this code show the line, today. The code works once. */
+create function public.carline_screen_pair(p_code text, p_name text default null) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare s app.carline_screens;
+begin
+  if not app.can_run_carline() then
+    raise exception 'Only car line leads and the office can show the car line on a TV.' using errcode = '42501';
+  end if;
+  update app.carline_screens set paired_at = now(), paired_by = auth.uid(), day = app.school_today(), code_hash = null,
+         name = coalesce(nullif(left(trim(coalesce(p_name, '')), 40), ''), 'TV')
+   where paired_at is null and ended_at is null and code_expires > now()
+     and code_hash = encode(sha256(convert_to(regexp_replace(coalesce(p_code, ''), '\D', '', 'g'), 'UTF8')), 'hex')
+  returning * into s;
+  if not found then raise exception 'No screen is showing that code. It changes every 10 minutes: type the one on the TV now.'; end if;
+  perform app.audit(null, 'carline.screen_paired', s.id::text, jsonb_build_object('name', s.name));
+  return public.carline_screens();
+end $$;
+
+/** Car line leads and the office: stop a screen showing the line, at once. */
+create function public.carline_screen_end(p_id uuid) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare s app.carline_screens;
+begin
+  if not app.can_run_carline() then
+    raise exception 'Only car line leads and the office can show the car line on a TV.' using errcode = '42501';
+  end if;
+  update app.carline_screens set ended_at = now() where id = p_id and paired_at is not null and ended_at is null returning * into s;
+  if found then perform app.audit(null, 'carline.screen_ended', s.id::text, jsonb_build_object('name', s.name)); end if;
+  return public.carline_screens();
+end $$;
+
+revoke all on function app.carline_board_rows(), app.carline_coming_rows(), app.carline_screen_until(timestamptz, timestamptz),
+  app.carline_screen_on(app.carline_screens) from public, anon, authenticated;
+revoke all on function public.carline_screen_start(), public.carline_screen_view(text), public.carline_screens(),
+  public.carline_screen_pair(text, text), public.carline_screen_end(uuid) from public, anon;
+grant execute on function public.carline_screen_start(), public.carline_screen_view(text) to anon, authenticated, service_role;
+grant execute on function public.carline_screens(), public.carline_screen_pair(text, text), public.carline_screen_end(uuid)
+  to authenticated, service_role;
+
+insert into app.applied_migrations (name) values ('20261224000137_carline_screens.sql') on conflict do nothing;
+
+-- ===== 20261224000138_ticket_refunds.sql =====
+-- Tickets: refunds from the app. An activity's leaders refund tickets from Sell tickets, or everyone at once when the event
+-- was cancelled; the tickets function sends the money back through Stripe.
+--
+-- Asking (ticket_refund_start, ticket_refund_event) writes the refund down first and stops the tickets working at the door,
+-- with their seats still held. Then the function sends it: 'sent' gives the seats back and tells the buyer; 'refused' (Stripe
+-- said no) makes the tickets good again. With no answer it stays 'asked', and the function tries again every few minutes
+-- (app.kick_tickets) under the same id, after looking whether Stripe has it, so nobody is paid back twice. 'failed': the bank
+-- sent it back days later, and the leaders are told. A payment refunded whole in Stripe itself voids its tickets too.
+
+create table app.ticket_refunds (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.ticket_orders(id) on delete cascade,
+  amount_cents int not null check (amount_cents >= 0),
+  status text not null default 'asked' check (status in ('asked', 'sent', 'refused', 'failed')),
+  stripe_refund text,
+  why text,
+  asked_by uuid references public.profiles(id) on delete set null,
+  asked_at timestamptz not null default clock_timestamp(),
+  tried_at timestamptz,
+  tries int not null default 0,
+  done_at timestamptz
+);
+create index on app.ticket_refunds (order_id);
+create index on app.ticket_refunds (asked_by);
+create index on app.ticket_refunds (asked_at) where status = 'asked';
+alter table app.ticket_refunds enable row level security;
+revoke all on app.ticket_refunds from public, anon, authenticated;
+grant all on app.ticket_refunds to service_role;
+
+-- A ticket with one doesn't work any more.
+alter table public.tickets add column refund_id uuid references app.ticket_refunds(id);
+create index on public.tickets (refund_id) where refund_id is not null;
+alter table public.ticket_orders drop constraint ticket_orders_status_check;
+alter table public.ticket_orders add constraint ticket_orders_status_check check (status in ('pending', 'paid', 'cancelled', 'refund', 'refunded'));
+
+/** What of an order's payment has gone back, or is on its way. */
+create function app.ticket_refunded_cents(o uuid) returns int
+language sql stable security definer set search_path = public as $$
+  select coalesce(sum(amount_cents), 0)::int from app.ticket_refunds where order_id = o and status <> 'refused'
+$$;
+
+-- A refunded ticket's seat is free once the money is on its way (before that it may still turn out to be theirs).
+create or replace function app.tickets_taken(t uuid) returns int
+language sql stable security definer set search_path = public as $$
+  select count(*)::int from tickets k join ticket_orders o on o.id = k.order_id left join app.ticket_refunds r on r.id = k.refund_id
+   where k.type_id = t and app.ticket_order_holds(o) and (k.refund_id is null or r.status = 'asked')
+$$;
+
+/** The refund went out (or there was nothing to pay back): the buyer is told, once. */
+create function app.ticket_refund_finish(p_refund uuid, p_stripe text) returns void
+language plpgsql security definer set search_path = public as $$
+declare r app.ticket_refunds; o ticket_orders; n int; what text; due boolean;
+begin
+  update app.ticket_refunds set status = 'sent', stripe_refund = p_stripe, why = null, done_at = now()
+   where id = p_refund and status = 'asked' returning * into r;
+  if not found then return; end if;
+  select * into o from ticket_orders where id = r.order_id for update;
+  due := o.status = 'refund';
+  -- Closed once every ticket is refunded and nothing is still being decided (a refusal would make those good again).
+  if not exists (select 1 from tickets where order_id = o.id and refund_id is null)
+     and not exists (select 1 from app.ticket_refunds where order_id = o.id and status = 'asked') then
+    update ticket_orders set status = 'refunded' where id = o.id;
+  end if;
+  select count(*) into n from tickets where refund_id = r.id;
+  what := n || case when n = 1 then ' ticket' else ' tickets' end;
+  if o.buyer_id is not null then
+    insert into notifications (audience, user_id, title, body, data, urgent, created_by)
+    values ('user', o.buyer_id, case when r.amount_cents = 0 then '🎟️ Tickets cancelled: ' else '💳 Refund: ' end || o.event_title,
+      case when r.amount_cents = 0 then 'Your ' || what || case when n = 1 then ' no longer works.' else ' no longer work.' end
+           else '$' || to_char(r.amount_cents / 100.0, 'FM999990.00') || ' for ' || what || ' is on its way back to the card you paid with. It can take 5 to 10 business days.'
+             || case when due then '' when n = 1 then ' The ticket no longer works.' else ' The tickets no longer work.' end end,
+      jsonb_build_object('ticketOrderId', o.id), false, null);
+  end if;
+  perform app.audit(null, 'tickets.refunded', o.id::text, jsonb_build_object('event', o.event_id, 'tickets', n, 'amount', r.amount_cents, 'by', r.asked_by));
+end $$;
+
+/** Write down a refund of these tickets of an order (null: all it has left): the refund to send, null when they were free.
+    Whoever calls this has checked who's asking. */
+create function app.ticket_refund_make(p_order uuid, p_tickets uuid[]) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare o ticket_orders; ids uuid[]; amount int; rid uuid;
+begin
+  select * into o from ticket_orders where id = p_order for update;
+  if not found or o.status not in ('paid', 'refund') then raise exception 'There''s nothing to refund on that order any more.'; end if;
+  select array_agg(id), coalesce(sum(price_cents), 0) into ids, amount from tickets
+   where order_id = o.id and refund_id is null and (p_tickets is null or o.status = 'refund' or id = any (p_tickets));
+  if ids is null or (p_tickets is not null and o.status = 'paid'
+                     and cardinality(ids) <> (select count(distinct x) from unnest(p_tickets) x)) then
+    raise exception 'Some of those tickets are refunded already. Look at the list again.';
+  end if;
+  if amount > 0 and o.stripe_payment is null then
+    raise exception 'This order has no card payment to send back. Look for it in Stripe.';
+  end if;
+  insert into app.ticket_refunds (order_id, amount_cents, asked_by) values (o.id, amount, auth.uid()) returning id into rid;
+  update tickets set refund_id = rid where id = any (ids);
+  if amount = 0 then perform app.ticket_refund_finish(rid, null); return null; end if;   -- nothing to send
+  return rid;
+end $$;
+
+/** The event's leaders: refund some of an order's tickets, or all of them (p_tickets null). The tickets function sends it. */
+create function public.ticket_refund_start(p_order uuid, p_tickets uuid[] default null) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare e uuid;
+begin
+  select event_id into e from ticket_orders where id = p_order;
+  if e is null or not app.runs_tickets(e) then
+    raise exception 'Only the activity''s coaches and directors can refund its tickets.' using errcode = '42501';
+  end if;
+  return app.ticket_refund_make(p_order, p_tickets);
+end $$;
+
+/** The event was cancelled: its leaders refund every ticket sold. The refunds to send. */
+create function public.ticket_refund_event(p_event uuid) returns uuid[]
+language plpgsql security definer set search_path = public as $$
+declare o uuid; r uuid; ids uuid[] := '{}';
+begin
+  if not app.runs_tickets(p_event) then
+    raise exception 'Only the activity''s coaches and directors can refund its tickets.' using errcode = '42501';
+  end if;
+  if not coalesce((select cancelled from sport_events where id = p_event), false) then
+    raise exception 'Cancel the event first. To refund only some people, refund their orders.';
+  end if;
+  for o in select x.id from ticket_orders x where x.event_id = p_event and x.status in ('paid', 'refund')
+             and exists (select 1 from tickets k where k.order_id = x.id and k.refund_id is null)
+             and (x.stripe_payment is not null or not exists (select 1 from tickets k where k.order_id = x.id and k.refund_id is null and k.price_cents > 0))
+           order by x.paid_at, x.id loop
+    r := app.ticket_refund_make(o, null);
+    if r is not null then ids := ids || r; end if;
+  end loop;
+  return ids;
+end $$;
+
+/** Refunds to send: these, or the ones a try didn't settle, the longest untried first. `again`: look in Stripe before sending. */
+create function public.ticket_refunds_due(p_refunds uuid[] default null) returns table (refund_id uuid, payment text, amount_cents int, again boolean)
+language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  return query update app.ticket_refunds r set tried_at = now(), tries = r.tries + 1 from ticket_orders o
+   where o.id = r.order_id and r.status = 'asked' and case when p_refunds is not null then r.id = any (p_refunds)
+     else r.id in (select x.id from app.ticket_refunds x where x.status = 'asked' and coalesce(x.tried_at, x.asked_at) < now() - interval '2 minutes'
+                    order by x.tried_at nulls first, x.asked_at limit 40) end
+  returning r.id, o.stripe_payment, r.amount_cents, r.tries > 1;
+end $$;
+
+create function public.ticket_refund_sent(p_refund uuid, p_stripe text) returns void
+language sql security definer set search_path = public as $$ select app.ticket_refund_finish(p_refund, p_stripe) $$;
+
+/** Stripe said no: nothing was paid back, so the tickets work again (their seats were held). Sell tickets shows why. */
+create function public.ticket_refund_refused(p_refund uuid, p_why text) returns void
+language plpgsql security definer set search_path = public as $$
+declare r app.ticket_refunds;
+begin
+  update app.ticket_refunds set status = 'refused', why = left(p_why, 300), done_at = now() where id = p_refund and status = 'asked' returning * into r;
+  if not found then return; end if;
+  update tickets set refund_id = null where refund_id = r.id;
+  perform app.audit(null, 'tickets.refund_refused', r.order_id::text, jsonb_build_object('amount', r.amount_cents, 'why', r.why));
+end $$;
+
+/** Days later the bank sent it back (a closed card): the tickets stay cancelled, and the leaders find another way. */
+create function public.ticket_refund_failed(p_refund uuid, p_why text) returns void
+language plpgsql security definer set search_path = public as $$
+declare r app.ticket_refunds; o ticket_orders;
+begin
+  update app.ticket_refunds set status = 'failed', why = left(p_why, 300) where id = p_refund and status in ('asked', 'sent') returning * into r;
+  if not found then return; end if;
+  select * into o from ticket_orders where id = r.order_id;
+  insert into notifications (audience, user_id, title, body, data, urgent, created_by)
+  select 'user', u, '💳 Refund came back: ' || o.event_title, 'The bank couldn''t pay $' || to_char(r.amount_cents / 100.0, 'FM999990.00') || ' back to '
+      || app.checkin_name(o.buyer_id) || '. The school has the money again; find another way to return it.',
+    jsonb_build_object('ticketSalesEvent', o.event_id), true, null
+  from (select user_id as u from sport_coaches where sport_id = app.event_sport(o.event_id)
+        union select * from app.permission_holders('sports.manage')) who where o.event_id is not null and u is distinct from o.buyer_id;
+  perform app.audit(null, 'tickets.refund_failed', o.id::text, jsonb_build_object('amount', r.amount_cents, 'why', r.why));
+end $$;
+
+/** A payment refunded whole in Stripe's own dashboard: its tickets stop working as if refunded here. */
+create function public.ticket_refunded_outside(p_payment text) returns void
+language plpgsql security definer set search_path = public as $$
+declare o ticket_orders; rid uuid;
+begin
+  select * into o from ticket_orders where stripe_payment = p_payment and status in ('paid', 'refund') for update;
+  -- Refunds made here cover the paid tickets; free ones left in the same order stay good.
+  if not found or not exists (select 1 from tickets where order_id = o.id and refund_id is null and price_cents > 0) then return; end if;
+  insert into app.ticket_refunds (order_id, amount_cents) values (o.id, greatest(o.total_cents - app.ticket_refunded_cents(o.id), 0)) returning id into rid;
+  update tickets set refund_id = rid where order_id = o.id and refund_id is null;
+  perform app.ticket_refund_finish(rid, null);
+end $$;
+
+-- As in …_ticket_settling.sql; an order refunded since is never paid again by an old webhook.
+create or replace function app.ticket_order_complete(o uuid, p_session text, p_payment text) returns void
+language plpgsql security definer set search_path = public as $$
+declare r ticket_orders; n int; gone boolean := false; what text;
+begin
+  perform app.lock_ticket_types(event_id) from ticket_orders where id = o;
+  select * into r from ticket_orders where id = o for update;
+  if not found or r.status in ('paid', 'refund', 'refunded') then return; end if;
+  -- Let go before the payment came through: someone else may have its seats by now.
+  if not app.ticket_order_holds(r) then
+    select exists (select 1 from ticket_types t join (select type_id, count(*) c from tickets where order_id = o group by 1) mine on mine.type_id = t.id
+                    where t.capacity is not null and app.tickets_taken(t.id) + mine.c > t.capacity) into gone;
+  end if;
+  update ticket_orders set status = case when gone then 'refund' else 'paid' end, paid_at = now(),
+    stripe_session = coalesce(p_session, stripe_session), stripe_payment = coalesce(p_payment, stripe_payment)
+  where id = o;
+  select count(*) into n from tickets where order_id = o;
+  what := n || case when n = 1 then ' ticket' else ' tickets' end;
+  if r.buyer_id is not null then
+    insert into notifications (audience, user_id, title, body, data, urgent, created_by)
+    values ('user', r.buyer_id, case when gone then '🎟️ Sold out: ' else '🎟️ Your tickets: ' end || r.event_title,
+      case when gone then 'Your payment came through after the last seats were sold, so you have no tickets. The school will refund your $' || to_char(r.total_cents / 100.0, 'FM999990.00') || '.'
+           else what || ' · ' || app.sport_when(r.event_starts_at) || '. They''re in My Tickets.' end,
+      jsonb_build_object('ticketOrderId', o), true, null);
+  end if;
+  if gone and r.event_id is not null then
+    insert into notifications (audience, user_id, title, body, data, urgent, created_by)
+    select 'user', u, '🎟️ Refund needed: ' || r.event_title, 'A payment of $' || to_char(r.total_cents / 100.0, 'FM999990.00') || ' for ' || what
+        || ' came through after they sold out. No tickets were given; refund it in Sell tickets.',
+      jsonb_build_object('ticketSalesEvent', r.event_id), true, null
+    from (select user_id as u from sport_coaches where sport_id = app.event_sport(r.event_id)
+          union select * from app.permission_holders('sports.manage')) who where u is distinct from r.buyer_id;
+  end if;
+  perform app.audit(null, case when gone then 'tickets.refund_due' else 'tickets.paid' end, o::text,
+    jsonb_build_object('event', r.event_id, 'tickets', n, 'total', r.total_cents));
+end $$;
+
+/** How the order stands, for its buyer. */
+create or replace function public.ticket_order_status(p_order uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('status', case when o.status = 'pending' and not app.ticket_order_holds(o) then 'cancelled' else o.status end,
+    'tickets', (select count(*) from tickets where order_id = o.id and refund_id is null), 'title', o.event_title)
+  from ticket_orders o where o.id = p_order and o.buyer_id = auth.uid()
+$$;
+
+-- As in …_event_tickets.sql, without the refunded tickets.
+create or replace function public.ticket_event(p_event uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare e sport_events; te ticketed_events; leader boolean := app.runs_tickets(p_event);
+begin
+  select * into e from sport_events where id = p_event;
+  if not found then raise exception 'That event is gone.'; end if;
+  if not (leader or app.can_buy_tickets()) then raise exception 'Tickets are for parents, staff and family.' using errcode = '42501'; end if;
+  select * into te from ticketed_events where event_id = p_event;
+  return jsonb_build_object(
+    'eventId', e.id, 'title', app.ticket_event_title(e.id), 'startsAt', e.starts_at, 'endsAt', e.ends_at,
+    'location', e.location, 'address', e.address, 'cancelled', e.cancelled,
+    'onSale', coalesce(te.on_sale, false), 'closesAt', te.closes_at, 'maxPerOrder', coalesce(te.max_per_order, 10),
+    'open', app.ticket_sales_open(e.id), 'canBuy', app.can_buy_tickets(), 'leader', leader,
+    'types', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'priceCents', t.price_cents, 'capacity', t.capacity,
+        'left', case when t.capacity is null then null else greatest(t.capacity - app.tickets_taken(t.id), 0) end,
+        'sold', case when leader then (select count(*) from tickets k join ticket_orders o on o.id = k.order_id where k.type_id = t.id and o.status = 'paid' and k.refund_id is null) end,
+        'admitted', case when leader then (select count(*) from tickets k where k.type_id = t.id and k.admitted_at is not null and k.refund_id is null) end)
+        order by t.position) from ticket_types t where t.event_id = e.id), '[]'::jsonb),
+    'mine', (select count(*) from tickets k join ticket_orders o on o.id = k.order_id
+             where o.event_id = e.id and o.buyer_id = auth.uid() and o.status = 'paid' and k.refund_id is null),
+    'takingsCents', case when leader then (select coalesce(sum(o.total_cents - app.ticket_refunded_cents(o.id)), 0) from ticket_orders o where o.event_id = e.id and o.status = 'paid') end);
+end $$;
+
+create or replace function public.my_tickets() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', k.id, 'code', k.code, 'type', k.type_name, 'priceCents', k.price_cents,
+      'admittedAt', k.admitted_at, 'orderId', o.id, 'eventId', o.event_id, 'title', o.event_title, 'startsAt', o.event_starts_at,
+      'location', ev.location, 'address', ev.address, 'cancelled', coalesce(ev.cancelled, false), 'holder', app.checkin_name(o.buyer_id))
+      order by o.event_starts_at, o.id, k.type_name, k.id), '[]'::jsonb)
+  from tickets k join ticket_orders o on o.id = k.order_id left join sport_events ev on ev.id = o.event_id
+  where o.buyer_id = auth.uid() and o.status = 'paid' and k.refund_id is null and o.event_starts_at > now() - interval '1 day'
+$$;
+
+create or replace function app.ticket_pass_data(p_ticket uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', k.id, 'code', k.code, 'type', k.type_name, 'priceCents', k.price_cents, 'eventId', o.event_id,
+      'title', o.event_title, 'startsAt', o.event_starts_at, 'endsAt', ev.ends_at, 'location', ev.location, 'address', ev.address,
+      'holder', app.checkin_name(o.buyer_id))
+  from tickets k join ticket_orders o on o.id = k.order_id left join sport_events ev on ev.id = o.event_id
+  where k.id = p_ticket and o.status = 'paid' and k.refund_id is null
+$$;
+
+create or replace function public.ticket_for_wallet(p_ticket uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not exists (select 1 from tickets k join ticket_orders o on o.id = k.order_id where k.id = p_ticket and o.buyer_id = auth.uid() and o.status = 'paid' and k.refund_id is null) then
+    raise exception 'That ticket isn''t yours.' using errcode = '42501';
+  end if;
+  return app.ticket_pass_data(p_ticket);
+end $$;
+
+/**
+ * The event's leaders: who bought tickets, newest first, with each ticket (`refund`: 'asked' while it's on its way, else how it
+ * ended); `refundDue`: paid after they sold out, so no tickets; `refundTrouble`: why the last refund didn't go through.
+ */
+create or replace function public.ticket_sales(p_event uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not app.runs_tickets(p_event) then
+    raise exception 'Only the activity''s coaches and directors can see its ticket sales.' using errcode = '42501';
+  end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'buyer', app.checkin_name(o.buyer_id), 'totalCents', o.total_cents,
+      'paidAt', o.paid_at, 'refundDue', o.status = 'refund', 'tickets', (select string_agg(x.n || ' ' || x.type_name, ', ' order by x.type_name)
+        from (select type_name, count(*) as n from tickets where order_id = o.id group by type_name) x),
+      'admitted', (select count(*) from tickets where order_id = o.id and admitted_at is not null and refund_id is null),
+      'count', (select count(*) from tickets where order_id = o.id and refund_id is null),
+      'refundedCents', app.ticket_refunded_cents(o.id),
+      'refundTrouble', (select case when r.status in ('refused', 'failed') then coalesce(r.why, 'Stripe didn''t say why.') end
+                          from app.ticket_refunds r where r.order_id = o.id order by r.asked_at desc limit 1),
+      'items', (select jsonb_agg(jsonb_build_object('id', k.id, 'type', k.type_name, 'priceCents', k.price_cents, 'admitted', k.admitted_at is not null,
+                  'refund', r.status) order by k.type_name, k.id) from tickets k left join app.ticket_refunds r on r.id = k.refund_id where k.order_id = o.id))
+      order by o.paid_at desc)
+    from ticket_orders o where o.event_id = p_event and o.status in ('paid', 'refund', 'refunded')), '[]'::jsonb);
+end $$;
+
+create or replace function public.ticket_admit(p_event uuid, p_code text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare c text := lower(regexp_replace(coalesce(p_code, ''), '[^0-9a-fA-F]', '', 'g')); k tickets; o ticket_orders; counts jsonb;
+begin
+  if not app.runs_tickets(p_event) then
+    raise exception 'Only the activity''s coaches and directors can check its tickets.' using errcode = '42501';
+  end if;
+  if char_length(c) = 32 then
+    select * into k from tickets where code = c;
+  elsif char_length(c) >= 8 then   -- typed: the short code under the QR code, for this event's tickets
+    select x.* into k from tickets x join ticket_orders xo on xo.id = x.order_id where xo.event_id = p_event and x.code like c || '%' limit 1;
+  end if;
+  if k.id is null then return jsonb_build_object('ok', false, 'message', ('Not a ' || app.brand('app_name') || ' ticket.')); end if;
+  select * into o from ticket_orders where id = k.order_id;
+  if o.event_id is distinct from p_event then
+    return jsonb_build_object('ok', false, 'message', 'This ticket is for ' || o.event_title || '.', 'holder', app.checkin_name(o.buyer_id), 'type', k.type_name);
+  end if;
+  if k.refund_id is not null then
+    return jsonb_build_object('ok', false, 'message', 'This ticket was refunded.', 'holder', app.checkin_name(o.buyer_id), 'type', k.type_name);
+  end if;
+  if o.status <> 'paid' then return jsonb_build_object('ok', false, 'message', 'This ticket wasn''t paid for.'); end if;
+  update tickets set admitted_at = now(), admitted_by = auth.uid() where id = k.id and admitted_at is null and refund_id is null;
+  if not found then
+    select * into k from tickets where id = k.id;
+    if k.refund_id is not null then return jsonb_build_object('ok', false, 'message', 'This ticket was refunded.', 'type', k.type_name); end if;
+    return jsonb_build_object('ok', false, 'message', 'Already used at ' || app.checkin_time(k.admitted_at) || '.',
+      'holder', app.checkin_name(o.buyer_id), 'type', k.type_name);
+  end if;
+  select jsonb_build_object('admitted', count(*) filter (where t.admitted_at is not null), 'sold', count(*)) into counts
+  from tickets t join ticket_orders x on x.id = t.order_id where x.event_id = p_event and x.status = 'paid' and t.refund_id is null;
+  return jsonb_build_object('ok', true, 'holder', app.checkin_name(o.buyer_id), 'type', k.type_name) || counts;
+end $$;
+
+/** Every five minutes: wake the tickets function about payment pages past their time, and refunds no try has settled. */
+create or replace function app.kick_tickets() returns void
+language plpgsql security definer set search_path = public as $$
+declare url text := app.setting('functions_url');
+begin
+  if url is null or not (exists (select 1 from ticket_orders
+      where status = 'pending' and stripe_session is not null and expires_at < now() - interval '2 minutes')
+    or exists (select 1 from app.ticket_refunds where status = 'asked' and coalesce(tried_at, asked_at) < now() - interval '2 minutes')) then return; end if;
+  perform net.http_post(url := url || '/tickets/settle', body := '{}'::jsonb, headers := '{"Content-Type": "application/json"}'::jsonb);
+exception when others then raise warning 'tickets kick failed: %', sqlerrm;
+end $$;
+
+/** As in …_sports.sql, but an event people have paid for is cancelled and refunded first: once it's gone, nobody could. */
+create or replace function public.sport_event_delete(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare row sport_events%rowtype;
+begin
+  select * into row from sport_events where id = p_id;
+  if not found then return; end if;
+  if not app.can_manage_sport(app.season_sport(row.season_id)) then perform app.require_permission('sports.manage'); end if;
+  if coalesce(row.ends_at, row.starts_at) > now() and exists (select 1 from tickets k join ticket_orders o on o.id = k.order_id
+       where o.event_id = p_id and o.status in ('paid', 'refund') and k.price_cents > 0 and k.refund_id is null) then
+    raise exception 'People have paid for tickets to this. Cancel it instead, then refund them in Sell tickets.';
+  end if;
+  delete from sport_events where id = p_id;
+  if not row.cancelled and row.starts_at > now() then perform app.sport_schedule_note(row, 'removed from the schedule'); end if;
+end $$;
+
+revoke all on function app.ticket_refunded_cents(uuid), app.ticket_refund_finish(uuid, text), app.ticket_refund_make(uuid, uuid[]) from public, anon, authenticated;
+revoke all on function public.ticket_refunds_due(uuid[]), public.ticket_refund_sent(uuid, text), public.ticket_refund_refused(uuid, text),
+  public.ticket_refund_failed(uuid, text), public.ticket_refunded_outside(text) from public, anon, authenticated;
+grant execute on function public.ticket_refunds_due(uuid[]), public.ticket_refund_sent(uuid, text), public.ticket_refund_refused(uuid, text),
+  public.ticket_refund_failed(uuid, text), public.ticket_refunded_outside(text) to service_role;
+revoke all on function public.ticket_refund_start(uuid, uuid[]), public.ticket_refund_event(uuid) from public, anon;
+grant execute on function public.ticket_refund_start(uuid, uuid[]), public.ticket_refund_event(uuid) to authenticated, service_role;
+
+insert into app.applied_migrations (name) values ('20261224000138_ticket_refunds.sql') on conflict do nothing;
+
+-- ===== 20261224000139_release_checks.sql =====
+-- Who's taking this child? Checking at release.
+--
+-- Pickup code: an adult who may pick up today shows a QR code from their app (pickup_code; it changes every few minutes, so a
+-- picture of one is no use), and staff releasing a child scan it: is this person on the child's list? Staff can also say they
+-- checked a photo ID or know the person. Either way who checked, who came and when is kept with the release.
+--
+-- "Evaluate": the office marks a child whose pickup needs care, custody mostly, with a line on what to do. Nobody can release that
+-- child, in the car line, at a check-out list or at the office, without signing off on who takes them; the triggers below refuse
+-- it on every path, older apps' too. Only the office reads who is marked, and staff only while they're releasing the child:
+-- never parents, students, the big screen or a TV.
+
+create table app.pickup_codes (
+  person_id  uuid primary key references public.profiles (id) on delete cascade,
+  code       text not null unique,
+  expires_at timestamptz not null
+);
+create table app.pickup_flags (
+  student_id uuid primary key references public.profiles (id) on delete cascade,
+  note       text not null check (char_length(note) between 1 and 300),
+  set_by     uuid references public.profiles (id) on delete set null,
+  set_at     timestamptz not null default now()
+);
+create table app.release_checks (
+  id          uuid primary key default gen_random_uuid(),
+  student_id  uuid not null references public.profiles (id) on delete cascade,
+  person_id   uuid references public.profiles (id) on delete set null,
+  how         text not null check (how in ('code', 'photo_id', 'know')),
+  checked_by  uuid references public.profiles (id) on delete set null,
+  checked_at  timestamptz not null default clock_timestamp(),
+  place       text check (place in ('carline', 'event', 'office')),   -- set, with ref, once the child was released
+  ref         uuid
+);
+create index on app.pickup_flags (set_by);
+create index on app.release_checks (student_id, checked_at desc);
+create index on app.release_checks (person_id);
+create index on app.release_checks (checked_by);
+create index on app.release_checks (ref) where ref is not null;
+alter table app.pickup_codes enable row level security;
+alter table app.pickup_flags enable row level security;
+alter table app.release_checks enable row level security;
+revoke all on app.pickup_codes, app.pickup_flags, app.release_checks from public, anon, authenticated;
+grant all on app.pickup_codes, app.pickup_flags, app.release_checks to service_role;
+
+/** As in …_checkin_checkout.sql, with whoever a parent handed today's pickup to (…_pickup_transfers.sql): they may take the child here too. */
+create or replace function app.pickup_people(s uuid) returns table (person_id uuid, relation text)
+language sql stable security definer set search_path = public as $$
+  select g.guardian_id, coalesce(g.relation, 'parent') from guardians g where g.student_id = s and not app.is_family(g.guardian_id)
+  union
+  select f.family_id, 'family' from family_pickups f where f.student_id = s
+  union
+  select a.person_id, a.relationship from pickup_authorizations a
+  where a.student_id = s and app.school_today() between a.starts_on and coalesce(a.ends_on, app.school_today())
+    and coalesce(app.school_role(a.person_id), 'student') <> 'student'
+  union
+  select t.to_id, 'transfer' from pickup_transfers t
+  where t.student_id = s and t.day = app.school_today() and t.status = 'accepted' and app.can_take_pickup(t.to_id)
+$$;
+
+/** Who releases this child now: the office, staff while the child waits in today's car line, and whoever runs a list the child is on. */
+create function app.releases_child(s uuid, u uuid default auth.uid()) returns boolean
+language sql stable security definer set search_path = public as $$
+  select app.has_permission('checkin.manage', u)
+    or (app.is_staff(u) and exists (select 1 from carline_pickups where student_id = s and day = app.school_today() and status = 'waiting'))
+    or exists (select 1 from checkout_list_students x where x.student_id = s and app.manages_checkout(x.list_id, u))
+$$;
+
+create function app.keeps_pickup_flags() returns boolean
+language sql stable security definer set search_path = public as $$
+  select app.has_permission('checkin.manage') or app.has_permission('people.family')
+$$;
+
+/** The caller's pickup code, for anyone with a child to pick up today: ten minutes at most, a new one from five minutes on. */
+create function public.pickup_code() returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare c app.pickup_codes;
+begin
+  if not exists (select 1 from app.pickup_children()) then
+    raise exception 'You have no children to pick up today.' using errcode = '42501';
+  end if;
+  select * into c from app.pickup_codes where person_id = auth.uid() and expires_at > now() + interval '5 minutes';
+  if not found then
+    insert into app.pickup_codes (person_id, code, expires_at)
+    values (auth.uid(), upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8)), now() + interval '10 minutes')
+    on conflict (person_id) do update set code = excluded.code, expires_at = excluded.expires_at returning * into c;
+  end if;
+  return jsonb_build_object('code', c.code, 'until', c.expires_at);
+end $$;
+
+/**
+ * Staff releasing a child check who has come: by the code on that person's phone, or by choosing them and saying how they know
+ * ('photo_id', 'know'). { ok, person: {id, name, relation} }, or { ok: false, message }. It's good for ten minutes, for this
+ * staff member and this child. Someone who isn't on the list goes in the activity log.
+ */
+create function public.release_check(p_student uuid, p_how text, p_code text default null, p_person uuid default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare who uuid := p_person; rel text; kid text := app.checkin_name(p_student); c text := upper(regexp_replace(coalesce(p_code, ''), '^PICKUP-|[^0-9A-Za-z]', '', 'gi'));
+begin
+  if not app.releases_child(p_student) then
+    raise exception 'Only staff releasing this child can check who takes them.' using errcode = '42501';
+  end if;
+  if p_how is null or p_how not in ('code', 'photo_id', 'know') then raise exception 'Say how you checked.'; end if;
+  if p_how = 'code' then
+    select person_id into who from app.pickup_codes where code = c and expires_at > now();
+    if not found then return jsonb_build_object('ok', false, 'message', 'That code isn''t a pickup code, or it ran out. Ask them to open it again in their app.'); end if;
+  elsif who is null then raise exception 'Choose who is taking %.', kid;
+  end if;
+  select x.relation into rel from app.pickup_people(p_student) x where x.person_id = who
+   order by x.relation in ('mother', 'father', 'parent') desc, x.relation limit 1;
+  if not found then
+    perform app.audit(null, 'release.not_on_list', p_student::text, jsonb_build_object('person', who));
+    return jsonb_build_object('ok', false, 'message', app.checkin_name(who) || ' isn''t on ' || kid || '''s pickup list. Keep ' || kid || ' with you and call the office.');
+  end if;
+  insert into app.release_checks (student_id, person_id, how, checked_by) values (p_student, who, p_how, auth.uid());
+  return jsonb_build_object('ok', true, 'person', jsonb_build_object('id', who, 'name', app.checkin_name(who), 'relation', rel));
+end $$;
+
+/** Every release: the check just made goes with it, and a child the office marked isn't released without one. */
+create function app.release_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare kid uuid := new.student_id; who uuid; at_place text; at_ref uuid; found_id uuid;
+begin
+  if tg_table_name = 'carline_pickups' then at_place := 'carline'; at_ref := new.id;
+  elsif tg_table_name = 'checkout_releases' then at_place := 'event'; at_ref := new.list_id; who := new.released_to;
+  else at_place := 'office'; at_ref := new.id; who := new.person_id;
+  end if;
+  update app.release_checks c set place = at_place, ref = at_ref
+   where c.id = (select x.id from app.release_checks x where x.student_id = kid and x.checked_by = auth.uid() and x.ref is null
+                   and x.checked_at > now() - interval '10 minutes' and (who is null or x.person_id = who) order by x.checked_at desc limit 1)
+  returning c.id into found_id;
+  if found_id is null and exists (select 1 from app.pickup_flags where student_id = kid) then
+    raise exception 'The office asks you to check who is taking % first. If your app doesn''t show how, send them to the office.', app.checkin_name(kid)
+      using errcode = '42501';
+  end if;
+  return new;
+end $$;
+create trigger release_guard before update of status on public.carline_pickups
+  for each row when (new.status = 'picked_up' and old.status <> 'picked_up') execute function app.release_guard();
+create trigger release_guard before insert on public.checkout_releases for each row execute function app.release_guard();
+create trigger release_guard before insert on public.school_checks
+  for each row when (new.kind = 'out') execute function app.release_guard();
+
+/** Children the office marked whom the caller is releasing now, and what to do. */
+create function public.pickup_flags() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('studentId', f.student_id, 'note', f.note)), '[]'::jsonb)
+  from app.pickup_flags f where app.releases_child(f.student_id)
+$$;
+
+/** The office: mark a child, with what staff should do (an empty note takes the mark off). */
+create function public.pickup_flag_set(p_student uuid, p_note text) returns void
+language plpgsql security definer set search_path = public as $$
+declare n text := trim(coalesce(p_note, ''));
+begin
+  if not app.keeps_pickup_flags() then raise exception 'Only the office can change this.' using errcode = '42501'; end if;
+  if not exists (select 1 from profiles where id = p_student and school_role = 'student') then raise exception 'Choose a student.'; end if;
+  if char_length(n) > 300 then raise exception 'Keep the note under 300 characters.'; end if;
+  if n = '' then
+    delete from app.pickup_flags where student_id = p_student;
+    if found then perform app.audit(null, 'pickup.unmarked', p_student::text, '{}'::jsonb); end if;
+  else
+    insert into app.pickup_flags (student_id, note, set_by) values (p_student, n, auth.uid())
+    on conflict (student_id) do update set note = excluded.note, set_by = excluded.set_by, set_at = now();
+    perform app.audit(null, 'pickup.marked', p_student::text, '{}'::jsonb);   -- never the note: more people read the log
+  end if;
+end $$;
+
+/** The office: a child's mark, and their last releases: when, where, who took them, how it was checked and by whom. */
+create function public.pickup_record(p_student uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not app.keeps_pickup_flags() then raise exception 'Only the office can see this.' using errcode = '42501'; end if;
+  return jsonb_build_object(
+    'flag', (select jsonb_build_object('note', f.note, 'by', app.checkin_name(f.set_by), 'at', f.set_at) from app.pickup_flags f where f.student_id = p_student),
+    'releases', coalesce((select jsonb_agg(jsonb_build_object('at', r.at, 'place', r.place, 'title', r.title, 'how', c.how,
+          'person', case when coalesce(c.person_id, r.person) is not null then app.checkin_name(coalesce(c.person_id, r.person)) end,
+          'by', case when r.by_id is not null then app.checkin_name(r.by_id) end) order by r.at desc)
+      from (select * from (
+          select id as ref, picked_up_at as at, 'carline' as place, null::text as title, guardian_id as person, picked_up_by as by_id
+            from carline_pickups where student_id = p_student and status = 'picked_up'
+          union all
+          select x.list_id, x.at, 'event', l.title, x.released_to, x.released_by
+            from checkout_releases x join checkout_lists l on l.id = x.list_id where x.student_id = p_student
+          union all
+          select id, at, 'office', app.checkin_reason(reason), person_id, recorded_by
+            from school_checks where student_id = p_student and kind = 'out') every order by at desc limit 40) r
+      left join lateral (select k.how, k.person_id from app.release_checks k
+                          where k.ref = r.ref and k.place = r.place and k.student_id = p_student order by k.checked_at desc limit 1) c on true), '[]'::jsonb));
+end $$;
+
+/** As in …_checkin_checkout.sql, for anyone releasing the child now (the car line too). */
+create or replace function public.checkout_people(p_student uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not app.releases_child(p_student) then
+    raise exception 'Only the office, or someone checking this student out, can see who may take them.' using errcode = '42501';
+  end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', x.person_id, 'name', app.checkin_name(x.person_id), 'relation', x.relation)
+      order by x.rank, app.checkin_name(x.person_id))
+    from (select distinct on (person_id) person_id, relation,
+            case when relation in ('mother', 'father', 'parent') then 0 when relation = 'family' then 1 else 2 end as rank
+          from app.pickup_people(p_student) order by person_id, case when relation in ('mother', 'father', 'parent') then 0 else 1 end) x), '[]'::jsonb);
+end $$;
+
+revoke all on function app.releases_child(uuid, uuid), app.keeps_pickup_flags(), app.release_guard() from public, anon, authenticated;
+revoke all on function public.pickup_code(), public.release_check(uuid, text, text, uuid), public.pickup_flags(), public.pickup_flag_set(uuid, text),
+  public.pickup_record(uuid) from public, anon;
+grant execute on function public.pickup_code(), public.release_check(uuid, text, text, uuid), public.pickup_flags(), public.pickup_flag_set(uuid, text),
+  public.pickup_record(uuid) to authenticated, service_role;
+
+insert into app.applied_migrations (name) values ('20261224000139_release_checks.sql') on conflict do nothing;
+
+-- ===== 20261224000140_carline_inside.sql =====
+-- The car line for the children waiting inside, and "I'm on my way" from the car.
+--
+-- carline_inside: staff show a class or some grades on a screen where the children line up, each child in line (green), on the
+-- way (yellow: "I'm on my way") or nobody yet (red). It leaves out children who have gone home, are absent, or are staying for an
+-- activity or extended care, unless their car is here or coming. Names, grades and pickup numbers only: never who is coming, in
+-- what, or anything the office keeps about a pickup.
+--
+-- car_carline_on_my_way / car_carline_not_coming: Android Auto's car pass says it too. The car works out the minutes and sends
+-- only those, as the phone does; where the car is never leaves it.
+
+create function public.carline_inside(p_section text default null, p_grades int[] default null) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare d date := app.school_today();
+begin
+  if not app.is_staff() then raise exception 'The pickup display is for school staff.' using errcode = '42501'; end if;
+  if (p_section is null) = (coalesce(cardinality(p_grades), 0) = 0) then raise exception 'Choose a class, or the grades to show.'; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('id', y.id, 'name', y.name, 'grade', y.grade, 'number', y.number, 'since', y.since, 'eta', y.eta,
+        'state', case when y.since is not null then 'line' when y.eta is not null then 'coming' else 'none' end) order by y.last, y.first)
+    from (
+      select s.id, trim(s.first_name || ' ' || s.last_name) as name, s.grade, n.number, s.first_name as first, s.last_name as last,
+             c.arrived_at as since, w.eta
+      from profiles s
+      left join pickup_numbers n on n.student_id = s.id
+      left join carline_pickups c on c.student_id = s.id and c.day = d and c.status = 'waiting'
+      left join carline_on_way w on w.student_id = s.id and w.day = d and w.eta > now() - interval '30 minutes'
+      where s.school_role = 'student'
+        and (s.grade = any (p_grades) or s.id in (select m.profile_id from roster_members m join rosters r on r.id = m.roster_id
+                                                  where r.id = p_section and r.kind = 'section'))) y
+    cross join lateral (select app.student_state(y.id, d) as state) t
+    where t.state <> 'home'
+      and (y.since is not null or y.eta is not null or (t.state <> 'absent' and app.staying_for(y.id, d) is null))), '[]'::jsonb);
+end $$;
+
+/** As in …_family_role.sql, with when you said you'd get there, whether you can say it now, and the spot (to work out the minutes in the car). */
+create or replace function public.car_carline_status(p_token text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u uuid := app.use_car_pass(p_token); win jsonb := app.carline_window();
+begin
+  return jsonb_build_object(
+    'line', win,
+    'canSay', win->>'state' = 'open' or (win->>'state' = 'early' and (win->>'opensAt')::timestamptz <= now() + interval '1 hour'),
+    'spot', case when app.setting('carline_latitude') is not null and app.setting('carline_longitude') is not null then
+              jsonb_build_object('lat', app.setting('carline_latitude')::float8, 'lng', app.setting('carline_longitude')::float8) end,
+    'children', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'name', trim(p.first_name),
+               'number', n.number,
+               'status', coalesce(c.status, 'none'),
+               'eta', trim(to_char(o.eta at time zone 'America/Chicago', 'FMHH12:MI AM')),
+               'position', case when c.status = 'waiting' then (
+                 select count(*) from carline_pickups w
+                 where w.day = app.school_today() and w.status = 'waiting' and w.arrived_at <= c.arrived_at) end)
+             order by p.first_name)
+      from app.pickup_children(u) k(student_id) join profiles p on p.id = k.student_id
+      left join pickup_numbers n on n.student_id = p.id
+      left join carline_on_way o on o.student_id = p.id and o.driver_id = u and o.day = app.school_today() and o.eta > now() - interval '30 minutes'
+      left join lateral (
+        select * from carline_pickups x
+        where x.student_id = k.student_id and x.day = app.school_today() and x.status in ('waiting', 'picked_up')
+        order by (x.status = 'waiting') desc, x.arrived_at desc limit 1) c on true
+      where p.school_role = 'student'), '[]'::jsonb));
+end $$;
+
+/** The car: "I'm on my way", there in this many minutes. Saying it again updates the time. */
+create function public.car_carline_on_my_way(p_token text, p_minutes int) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  perform app.use_car_pass(p_token);
+  perform public.carline_on_my_way(null, now() + make_interval(mins => greatest(p_minutes, 0)), 'estimate');
+  return public.car_carline_status(p_token);
+end $$;
+
+/** The car: not coming after all. */
+create function public.car_carline_not_coming(p_token text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  perform app.use_car_pass(p_token);
+  perform public.carline_on_my_way_cancel(null);
+  return public.car_carline_status(p_token);
+end $$;
+
+revoke all on function public.carline_inside(text, int[]) from public, anon;
+grant execute on function public.carline_inside(text, int[]) to authenticated, service_role;
+revoke all on function public.car_carline_on_my_way(text, int), public.car_carline_not_coming(text) from public;
+grant execute on function public.car_carline_on_my_way(text, int), public.car_carline_not_coming(text) to anon, authenticated, service_role;
+
+insert into app.applied_migrations (name) values ('20261224000140_carline_inside.sql') on conflict do nothing;
+
 -- ===== seed =====
 -- Generated by scripts/gen_seed.py — demo data for Royals Connect + the 2026–27 school calendar.
 begin;

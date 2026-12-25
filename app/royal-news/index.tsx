@@ -14,7 +14,7 @@ import {
 import { manageHeader } from '../../src/ManageButton';
 import { mayHave, needsCodeFor } from '../../src/comms/mfa';
 import { VerifyCard } from '../../src/comms/MfaGate';
-import { Button, C, Card, Field, H, Loading, P, s } from '../../src/ui';
+import { Button, C, Card, Field, H, Loading, P, rowActions, s } from '../../src/ui';
 import { SCHOOL } from '../../src/school';
 
 const month = (iso: string) => new Date(`${iso}T12:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
@@ -91,14 +91,14 @@ export default function RoyalNews() {
         <View key={m} style={{ gap: 8 }}>
           <Text style={{ fontWeight: '800', color: C.muted }}>{m.toUpperCase()}</Text>
           {list.map((n, i) => (
-            <Card key={n.id} onPress={() => router.push(`/royal-news/${n.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Card key={n.id} onPress={() => router.push(`/royal-news/${n.id}`)} {...rowActions(canAdd && { label: 'Delete', run: () => remove(n) })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: `${C.primary}1A`, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name={issues[0].id === n.id ? 'mail-unread-outline' : 'mail-open-outline'} size={22} color={C.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 16, fontWeight: '800', color: C.ink }}>{n.title}{issues[0].id === n.id ? '  · Latest' : ''}</Text>
                 <P muted>{issueDate(n.sentOn)}</P>
-                {canAdd && <Text style={{ color: C.danger, marginTop: 2 }} onPress={() => remove(n)}>Delete</Text>}
+                {canAdd && <Text accessibilityRole="button" style={{ color: C.danger, marginTop: 2 }} onPress={() => remove(n)}>Delete</Text>}
               </View>
               <Ionicons name="chevron-forward" size={18} color={C.muted} />
             </Card>

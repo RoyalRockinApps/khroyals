@@ -24,7 +24,7 @@ import { dayOf, addDays } from '../info/today';
 import { AddToCalendar } from '../calendar/AddToCalendar';
 import { chicagoIso, type CalEvent } from '../calendar/addTo';
 import { SubscribeCard } from '../calendar/SubscribeCard';
-import { Avatar, Button, C, Card, Chip, H, Loading, P, ask, s } from '../ui';
+import { Avatar, Button, C, Card, Chip, H, Loading, P, ask, rowActions, s } from '../ui';
 
 type Filter = 'all' | 'mine' | 'students';
 type Data = { me: Person | null; mine: MyCalendarItem[]; students: StudentEvent[] };
@@ -117,7 +117,7 @@ export function MyCalendarList({ top }: { top?: ReactNode }) {
   const mineCard = (x: Extract<Entry, { kind: 'mine' }>) => {
     const i = x.item;
     return (
-      <Card key={x.key} onPress={() => open(i)} style={{ gap: 6, ...(x.past ? PAST_STYLE : null) }}>
+      <Card key={x.key} onPress={() => open(i)} {...rowActions(!!i.sportEventId && !x.past && { label: 'Not going', run: () => takeOff(i) })} style={{ gap: 6, ...(x.past ? PAST_STYLE : null) }}>
         <View style={{ flexDirection: 'row', gap: 12 }}>
           <View style={{ width: TIME_WIDTH, gap: 8 }}>
             <Text style={{ fontWeight: '800', color: i.cancelled ? C.muted : C.primary }}>{itemTime(i.startTime, i.endTime)}</Text>
@@ -144,7 +144,7 @@ export function MyCalendarList({ top }: { top?: ReactNode }) {
     const e = x.ev;
     return (
       <Card key={x.key} style={{ gap: 6, borderStyle: 'dashed', backgroundColor: '#FBFCFE', ...(x.past ? PAST_STYLE : null) }}>
-        <Pressable onPress={() => router.push(`/activities/${e.sportId}`)} style={{ flexDirection: 'row', gap: 12 }}>
+        <Pressable accessibilityRole="button" onPress={() => router.push(`/activities/${e.sportId}`)} style={{ flexDirection: 'row', gap: 12 }}>
           <View style={{ width: TIME_WIDTH, gap: 8 }}>
             <Text style={{ fontWeight: '800', color: C.muted }}>{clock(e.startsAt)}</Text>
             <Faces students={e.students} />

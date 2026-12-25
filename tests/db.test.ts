@@ -465,6 +465,96 @@ test('car line: parents announce from the pickup spot; staff see the line and co
   await db.exec(`update app.settings set value = null where key = 'carline_open_on'`);
 });
 
+test('the car line on a TV: a code typed by car line staff opens today\'s board on that screen only, and nothing else, until the line is over', async () => {
+  const anon = async () => { await asSuper(); await db.exec(`select set_config('request.jwt.claims', '{"role":"anon"}', false)`); await db.exec('set role anon'); };
+  const start = async () => { await anon(); return (await one(`select carline_screen_start() as s`)).s as { key: string; code: string }; };
+  const view = async (key: string) => { await anon(); return (await one(`select carline_screen_view('${key}') as v`)).v; };
+  await asSuper();
+  await db.exec(`update app.settings set value = app.school_today()::text where key = 'carline_open_on'`);
+  await as('u-p01');
+  const [car] = await rows(`select * from carline_announce(array[${id('u-s01')}], ${AT})`);
+
+  const tv = await start();
+  assert.match(tv.code, /^\d{6}$/);
+  assert.deepEqual(await view(tv.key), { state: 'waiting' }, 'a code alone shows nothing');
+  assert.deepEqual(await view('nope'), { state: 'ended' });
+  await rejects(`select carline_screens()`, /permission denied/);
+  await rejects(`select carline_board()`, /permission denied/);
+  await rejects(`select * from app.carline_screens`, /permission denied/);
+  await rejects(`select app.carline_board_rows()`, /permission denied/);
+
+  // Only car line leads and the office pair one.
+  await asSuper();
+  await db.exec(`update profiles set carline_duty = false where id = ${id('u-sci')}`);
+  for (const who of ['u-p01', 'u-sci', 'u-s05']) {
+    await as(who);
+    await rejects(`select carline_screen_pair('${tv.code}')`, /Only car line leads and the office/);
+    await rejects(`select carline_screens()`, /Only car line leads and the office/);
+  }
+  await asSuper();
+  await db.exec(`update profiles set carline_duty = true where id = ${id('u-sci')}`);
+  await as('u-sci');
+  const wrong = tv.code === '123456' ? '654321' : '123456';
+  await rejects(`select carline_screen_pair('${wrong}')`, /No screen is showing that code/);
+  const list = (await one(`select carline_screen_pair('${tv.code.slice(0, 3)} ${tv.code.slice(3)}', ' Front office ') as l`)).l;
+  assert.deepEqual(list.map((x: any) => x.name), ['Front office']);
+  await rejects(`select carline_screen_pair('${tv.code}')`, /No screen is showing that code/);
+
+  const shown = await view(tv.key);
+  assert.equal(shown.state, 'on');
+  assert.ok(shown.left > 0 && shown.left <= 25 * 3600);
+  const row = shown.board.find((b: any) => b.id === car.id);
+  assert.match(row.name, /^Ava/);
+  for (const k of ['studentId', 'distanceM', 'pickedUpBy']) assert.ok(!(k in row), k);
+  assert.deepEqual(Object.keys(shown.config).sort(), ['end', 'festive', 'line', 'start'], 'never where the school is');
+  assert.deepEqual(Object.keys(shown).sort(), ['board', 'breaks', 'coming', 'config', 'left', 'state']);
+  await asSuper();
+  assert.equal((await rows(`select 1 from audit_log where action = 'carline.screen_paired'`)).length, 1, 'logged');
+
+  // Staff end it, and it's over at once. Another screen isn't.
+  const second = await start();
+  await as('u-sci');
+  await one(`select carline_screen_pair('${second.code}') as l`);
+  await one(`select carline_screen_end('${list[0].id}') as l`);
+  assert.deepEqual((await one(`select carline_screens() as l`)).l.map((x: any) => x.name), ['TV']);
+  assert.deepEqual(await view(tv.key), { state: 'ended' });
+  assert.equal((await view(second.key)).state, 'on');
+
+  // It ends with the day, even while the line is open again the next.
+  await asSuper();
+  await db.exec(`update app.carline_screens set day = day - 1 where ended_at is null and paired_at is not null`);
+  assert.deepEqual(await view(second.key), { state: 'ended' });
+
+  // When the line closes: up while cars wait, an hour at most; ten minutes on a day without a line.
+  await asSuper();
+  await db.exec(`update app.settings set value = null where key = 'carline_open_on'`);
+  const until = async (paired: string, now: string) => (await one(`select to_char(app.carline_screen_until('${paired}', '${now}') at time zone 'America/Chicago', 'Dy HH24:MI') as t`)).t;
+  const day = (await one(`select app.school_today()::text as d`)).d;
+  const ends = (await one(`select app.setting('carline_end') as t`)).t;
+  const at = async (t: string) => (await one(`select (('${day} ${t}')::timestamp at time zone 'America/Chicago')::text as t`)).t;
+  const late = await one(`select ('${ends}'::time + interval '20 minutes')::text as t, ('${ends}'::time + interval '70 minutes')::text as over`);
+  const hour = (await one(`select to_char('${day}'::date + '${ends}'::time + interval '1 hour', 'Dy HH24:MI') as t`)).t;
+  const morning = await at('08:00'), tried = (await one(`select to_char('${day}'::date + interval '8 hours 10 minutes', 'Dy HH24:MI') as t`)).t;
+  assert.equal(await until(morning, await at(late.t)), hour, 'a car is still waiting');
+  assert.equal(await until(morning, await at(late.over)), tried, 'never more than an hour');
+  await db.exec(`update carline_pickups set status = 'cancelled' where id = '${car.id}'`);
+  assert.equal(await until(morning, await at(late.t)), tried, 'nobody waiting: over when it closes');
+
+  // A code nobody types runs out, and a flood of them is refused.
+  const idle = await start();
+  await asSuper();
+  await db.exec(`update app.carline_screens set code_expires = now() - interval '1 second' where paired_at is null`);
+  assert.deepEqual(await view(idle.key), { state: 'ended' });
+  await as('u-sci');
+  await rejects(`select carline_screen_pair('${idle.code}')`, /No screen is showing that code/);
+  await anon();
+  for (let i = 0; i < 50; i++) await one(`select carline_screen_start()`);
+  await rejects(`select carline_screen_start()`, /Too many screens/);
+  await asSuper();
+  await db.exec(`delete from app.carline_screens`);
+  await db.exec(`update profiles set carline_duty = false where id = ${id('u-sci')}`);
+});
+
 test("car line board: says whose birthday it is today, never the date", async () => {
   const ava = id('u-s01');
   await asSuper();
@@ -1475,8 +1565,21 @@ test('car screen: a parent\'s car pass shows and checks in only their own childr
   assert.ok(before.children.length >= 1, 'their children');
   assert.ok(before.children.every((c: any) => c.status === 'none'));
   await rejects(`select car_carline_check_in('${pass}', 35.0, -86.6)`, /from the pickup spot/);
+  // On the way: only the minutes are sent; saying it again updates the time, and it can be taken back.
+  assert.equal(before.canSay, true);
+  assert.ok(before.spot.lat && before.spot.lng, 'the school\'s own spot, to work out the drive in the car');
+  assert.ok(before.children.every((c: any) => c.eta === null));
+  await rejects(`select car_carline_on_my_way('not-a-pass', 5)`, /sign in again/);
+  await rejects(`select car_carline_not_coming('not-a-pass')`, /sign in again/);
+  await rejects(`select car_carline_on_my_way('${pass}', 500)`, /more than 3 hours/);
+  for (const mins of [20, 8]) {
+    const said = (await one(`select car_carline_on_my_way('${pass}', ${mins}) as s`)).s;
+    assert.ok(said.children.every((c: any) => /^\d{1,2}:\d\d [AP]M$/.test(c.eta) && c.status === 'none'), 'not a check-in');
+  }
+  assert.ok((await one(`select car_carline_not_coming('${pass}') as s`)).s.children.every((c: any) => c.eta === null));
+  await one(`select car_carline_on_my_way('${pass}', 8)`);
   const after = (await one(`select car_carline_check_in('${pass}', ${AT}) as s`)).s;
-  assert.ok(after.children.every((c: any) => c.status === 'waiting' && c.position >= 1), 'checked in, with a place in line');
+  assert.ok(after.children.every((c: any) => c.status === 'waiting' && c.position >= 1 && c.eta === null), 'checked in, with a place in line, and no longer on the way');
 
   // The pass can't be used for anything else, and its owner was the one who checked in.
   await rejects(`select * from carline_today()`, /permission denied/);
@@ -2459,8 +2562,12 @@ test('security: nothing is open to signed-out visitors, writable by clients or r
   const ANON = [
     'calendar_event',         // one school-calendar or activity event, already public
     'calendar_feed_events',   // a calendar app's subscription: the link's key is the only way in
-    'car_carline_check_in',   // Android Auto / CarPlay: the car pass is the key
+    'car_carline_check_in',   // Android Auto: the car pass is the key
+    'car_carline_not_coming',
+    'car_carline_on_my_way',
     'car_carline_status',
+    'carline_screen_start',   // a TV asks for a code to show; it opens nothing until car line staff type it
+    'carline_screen_view',    // the TV's own key: today's board, while its pairing lasts
     'revoke_car_pass',
     'school_app_name',        // the app's name
   ];
@@ -2494,7 +2601,7 @@ test('security: nothing is open to signed-out visitors, writable by clients or r
     assert.ok(body(name).indexOf('app.lock_ticket_types') < body(name).search(/update ticket_orders|for update/), name);
   }
   // A ticket is used by the write itself: whoever writes second finds it used, however close together they scanned.
-  assert.match(body('ticket_admit'), /update tickets set admitted_at = now\(\)[^;]*where id = k\.id and admitted_at is null;\s*if not found/);
+  assert.match(body('ticket_admit'), /update tickets set admitted_at = now\(\)[^;]*where id = k\.id and admitted_at is null and refund_id is null;\s*if not found/);
 
   // No views in public: a view skips the row-level security of the tables under it.
   assert.deepEqual(await rows(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -3470,6 +3577,184 @@ test('school check-in and check-out: the office records them, only to someone on
     delete from school_checks; delete from notifications where data ? 'schoolCheckId' or data ? 'classAttendance'`);
 });
 
+test('the display where children line up: in line, on the way or not yet, and only the ones still to be picked up', async () => {
+  await asSuper();
+  await db.exec('begin');
+  try {
+    const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
+    const [ava, liv] = [await uid('u-s01'), await uid('u-s02')];
+    await db.exec(`update app.settings set value = app.school_today()::text where key = 'carline_open_on';
+      delete from carline_pickups where day = app.school_today(); delete from carline_on_way; delete from class_attendance where day = app.school_today();
+      delete from school_checks where day = app.school_today(); delete from checkout_lists; delete from dismissals where day = app.school_today();
+      delete from extended_care; delete from absence_reports; delete from sport_registrations`);
+    const { id: sec } = await one(`select r.id from rosters r join roster_members m on m.roster_id = r.id where r.kind = 'section' and m.profile_id = '${ava}' limit 1`);
+    const { grade } = await one(`select grade from profiles where id = '${ava}'`);
+    const inside = async (args = `'${sec}'`) => { await as('u-sci'); return (await one(`select carline_inside(${args}) as r`)).r as any[]; };
+    const state = async () => (await inside()).find((r) => r.id === ava)?.state;
+    const refused = async (q: string, re: RegExp) => { await db.exec('savepoint s'); await assert.rejects(rows(q), re); await db.exec('rollback to savepoint s'); };
+
+    // Staff only, for a class or some grades: never everyone at once by leaving both out.
+    for (const who of ['u-p01', 'u-s01']) { await as(who); await refused(`select carline_inside('${sec}')`, /for school staff/); }
+    await as('u-sci');
+    await refused('select carline_inside()', /Choose a class/);
+    await refused(`select carline_inside('${sec}', array[3])`, /Choose a class/);
+    await asSuper();
+    const inClass = (await one(`select count(*)::int as n from roster_members m join profiles p on p.id = m.profile_id where m.roster_id = '${sec}' and p.school_role = 'student'`)).n;
+    const all = await inside();
+    assert.equal(all.length, inClass);
+    assert.ok(all.every((r) => r.state === 'none'));
+    assert.deepEqual(Object.keys(all[0]).sort(), ['eta', 'grade', 'id', 'name', 'number', 'since', 'state'], 'never who is coming, or in what');
+    const byGrade = await inside(`null, array[${grade}]`);
+    assert.ok(byGrade.some((r) => r.id === ava) && byGrade.every((r) => r.grade === grade));
+
+    // Not yet, on the way, in line, and gone once picked up (back if that was a mistake).
+    await as('u-p01');
+    await one(`select carline_on_my_way(null, now() + interval '6 minutes', 'estimate')`);
+    assert.equal(await state(), 'coming');
+    await as('u-p01');
+    const pickup = (await one(`select id from carline_announce(null, ${AT})`)).id;
+    assert.equal(await state(), 'line');
+    await one(`select carline_confirm('${pickup}')`);
+    assert.equal(await state(), undefined);
+    await one(`select carline_reopen('${pickup}')`);
+    assert.equal(await state(), 'line');
+
+    // Absent, or staying for extended care: left out, unless their car comes anyway.
+    await asSuper();
+    await db.exec(`delete from carline_pickups where student_id = '${ava}';
+      insert into class_attendance (section_id, student_id, day, status) values ('${sec}', '${ava}', app.school_today(), 'absent')`);
+    assert.equal(await state(), undefined);
+    await asSuper();
+    await db.exec(`delete from class_attendance where student_id = '${ava}';
+      alter table extended_care drop constraint extended_care_weekdays_check;   -- so this runs on a weekend too
+      insert into extended_care (student_id, weekdays) values ('${ava}', array[1,2,3,4,5,6,7])`);
+    assert.equal(await state(), undefined);
+    await as('u-p01');
+    await one(`select carline_on_my_way(null, now() + interval '6 minutes', 'estimate')`);
+    assert.equal(await state(), 'coming');
+    assert.equal((await inside()).some((r) => r.id === liv), all.some((r) => r.id === liv));
+  } finally {
+    await db.exec('rollback');
+    await asSuper();
+  }
+});
+
+test('who takes a child: pickup codes, the office\'s mark no release gets around, and the record', async () => {
+  await asSuper();
+  await db.exec('begin');
+  try {
+    const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
+    const [ava, liv, rosa, other, eng, sci] = [await uid('u-s01'), await uid('u-s02'), await uid('u-p01'), await uid('u-p02'), await uid('u-eng'), await uid('u-sci')];
+    await db.exec('delete from carline_pickups where day = app.school_today(); delete from checkout_lists');   // nobody is being released yet
+    await db.exec(`update app.settings set value = app.school_today()::text where key = 'carline_open_on'`);
+    const refused = async (q: string, re: RegExp) => { await db.exec('savepoint s'); await assert.rejects(rows(q), re); await db.exec('rollback to savepoint s'); };
+    const code = async (who: string) => { await as(who); return (await one('select pickup_code() as c')).c.code as string; };
+    const check = async (kid: string, how: string, x: { code?: string; person?: string }) =>
+      (await one(`select release_check('${kid}', '${how}', ${x.code ? `'${x.code}'` : 'null'}, ${x.person ? `'${x.person}'` : 'null'}) as r`)).r;
+    const record = async () => { await as('u-admin', true); return (await one(`select pickup_record('${ava}') as r`)).r; };
+    const mark = async (note: string) => { await as('u-admin', true); await one(`select pickup_flag_set('${ava}', '${note}')`); };
+
+    // The code: only with a child to pick up, the same for a few minutes, then a new one; nobody reads the tables.
+    for (const who of ['u-s01', 'u-sci']) { await as(who); await refused('select pickup_code()', /no children to pick up/); }
+    const first = await code('u-p01');
+    assert.match(first, /^[0-9A-F]{8}$/);
+    assert.equal(await code('u-p01'), first);
+    await asSuper();
+    await db.exec(`update app.pickup_codes set expires_at = now() + interval '4 minutes'`);
+    const mine = await code('u-p01');
+    assert.notEqual(mine, first);
+    const theirs = await code('u-p02');
+    for (const t of ['pickup_codes', 'pickup_flags', 'release_checks']) await refused(`select * from app.${t}`, /permission denied/);
+
+    // Only the office marks a child, and only while releasing them does staff read it; the family never does.
+    await as('u-sci');
+    await refused(`select pickup_flag_set('${ava}', 'x')`, /Only the office/);
+    await refused(`select pickup_record('${ava}')`, /Only the office/);
+    await as('u-admin');
+    await refused(`select pickup_flag_set('${ava}', 'x')`, /Only the office/);   // without the authenticator
+    await mark('Only the mother. Call the office before anyone else.');
+    await as('u-sci');
+    assert.deepEqual((await one('select pickup_flags() as f')).f, [], 'Ava isn\'t being released');
+    await refused(`select release_check('${ava}', 'code', '${mine}')`, /Only staff releasing/);
+
+    // The car line: refused without a check (an older app gets why), and a wrong or unknown person never counts as one.
+    await as('u-p01');
+    const pickup = (await one(`select id from carline_announce(null, ${AT})`)).id;
+    assert.deepEqual((await one('select pickup_flags() as f')).f, []);
+    await refused(`select release_check('${ava}', 'code', '${mine}')`, /Only staff releasing/);
+    await as('u-sci');
+    assert.deepEqual((await one('select pickup_flags() as f')).f, [{ studentId: ava, note: 'Only the mother. Call the office before anyone else.' }]);
+    assert.ok(!JSON.stringify((await one('select carline_board() as b')).b).includes('Only the mother'), 'never on the board');
+    await refused(`select carline_confirm('${pickup}')`, /check who is taking Ava/);
+    assert.match((await check(ava, 'code', { code: '00000000' })).message, /isn't a pickup code/);
+    assert.match((await check(ava, 'code', { code: first })).message, /isn't a pickup code/, 'one that was replaced');
+    assert.match((await check(ava, 'code', { code: theirs })).message, /isn't on Ava.*call the office/);
+    assert.equal((await check(ava, 'photo_id', { person: other })).ok, false);
+    await refused(`select release_check('${ava}', 'photo_id')`, /Choose who is taking/);
+    await refused(`select release_check('${ava}', 'because', null, '${rosa}')`, /Say how/);
+    await refused(`select carline_confirm('${pickup}')`, /check who is taking/);
+    assert.deepEqual((await one(`select checkout_people('${ava}') as p`)).p.map((p: any) => p.id), [rosa]);
+    // Someone else's check isn't yours, and neither is an old one.
+    await as('u-eng');
+    assert.equal((await check(ava, 'code', { code: `pickup-${mine.toLowerCase()}` })).person.name, (await one(`select app.checkin_name('${rosa}') as n`)).n);
+    await as('u-sci');
+    await refused(`select carline_confirm('${pickup}')`, /check who is taking/);
+    await check(ava, 'know', { person: rosa });
+    await asSuper();
+    await db.exec(`update app.release_checks set checked_at = now() - interval '11 minutes' where checked_by = '${sci}'`);
+    await as('u-sci');
+    await refused(`select carline_confirm('${pickup}')`, /check who is taking/);
+    assert.equal((await check(ava, 'code', { code: `PICKUP-${mine}` })).ok, true);
+    await one(`select carline_confirm('${pickup}')`);
+    // Taken back and released again: a new check.
+    await one(`select carline_reopen('${pickup}')`);
+    await refused(`select carline_confirm('${pickup}')`, /check who is taking/);
+    await check(ava, 'photo_id', { person: rosa });
+    await one(`select carline_confirm('${pickup}')`);
+
+    // A check-out list and the office's desk go by the same rule, and only for the person who was checked.
+    await as('u-eng');
+    const zoo = (await one(`select checkout_list_save('Zoo field trip', app.school_today(), array['${ava}', '${liv}']::uuid[]) as id`)).id;
+    await asSuper();
+    await db.exec(`delete from app.release_checks where checked_by = '${eng}'`);
+    await as('u-eng');
+    await refused(`select checkout_release('${zoo}', '${ava}', '${rosa}')`, /check who is taking/);
+    await one(`select checkout_release('${zoo}', '${liv}', '${other}')`);   // not marked: as before
+    await check(ava, 'code', { code: mine });
+    await one(`select checkout_release('${zoo}', '${ava}', '${rosa}')`);
+    await as('u-admin', true);
+    await refused(`select school_check('${ava}', 'out', '${rosa}', 'appointment')`, /check who is taking/);
+    await one(`select school_check('${ava}', 'in', null, 'late')`);
+    await check(ava, 'know', { person: rosa });
+    await one(`select school_check('${ava}', 'out', '${rosa}', 'appointment')`);
+
+    // The record: every release, who took them, how it was checked; the note never goes in the activity log.
+    const r = await record();
+    assert.equal(r.flag.note, 'Only the mother. Call the office before anyone else.');
+    const today = r.releases.slice(0, 3);
+    assert.deepEqual(today.map((x: any) => `${x.place} ${x.how}`).sort(), ['carline photo_id', 'event code', 'office know']);
+    assert.ok(today.every((x: any) => x.person && x.by));
+    await asSuper();
+    assert.equal((await rows(`select 1 from audit_log where detail::text ilike '%Only the mother%'`)).length, 0);
+    assert.equal((await one(`select count(*)::int as n from audit_log where action = 'release.not_on_list' and target_id = '${ava}'`)).n, 2);
+    // The mark comes off, and releases go as before.
+    await mark('');
+    await as('u-sci');
+    await one(`select carline_reopen('${pickup}')`);
+    await one(`select carline_confirm('${pickup}')`);
+    assert.equal((await record()).flag, null);
+
+    // Whoever took over today's pickup is on the list for it too.
+    await asSuper();
+    await db.exec(`insert into pickup_transfers (request_id, student_id, from_id, to_id, day, status) values (gen_random_uuid(), '${ava}', '${rosa}', '${other}', app.school_today(), 'accepted')`);
+    await as('u-eng');
+    assert.deepEqual((await check(ava, 'code', { code: theirs })).person.relation, 'transfer');
+  } finally {
+    await asSuper();
+    await db.exec('rollback');
+  }
+});
+
 test('event check-out: teachers and coaches release each child only to someone on their pickup list', async () => {
   await asSuper();
   const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
@@ -3505,6 +3790,9 @@ test('event check-out: teachers and coaches release each child only to someone o
   await as('u-sci');
   await rejects(`select checkout_list('${zoo}')`, /Only the people running/);
   await rejects(`select checkout_release('${zoo}', '${liv}', '${other}')`, /Only the people running/);
+  await asSuper();
+  await db.exec(`update carline_pickups set status = 'cancelled' where student_id = '${ava}' and status = 'waiting'`);   // in the car line, any staff member could
+  await as('u-sci');
   await rejects(`select checkout_people('${ava}')`, /Only the office/);
   await as('u-p01');
   assert.equal((await rows(`select 1 from checkout_releases where student_id = '${ava}'`)).length, 1);
@@ -3870,6 +4158,20 @@ test('event tickets: leaders sell them, parents and staff buy through Stripe, an
   assert.equal(free.free, true);
   assert.equal((await one(`select my_tickets() as t`)).t.length, 2);
 
+  // A refund, and one the bank sends back days later: the buyer and the leaders hear.
+  await as('u-eng');
+  await one(`select ticket_refund_start('${free.orderId}')`);
+  await as('u-p02');
+  assert.deepEqual((await one(`select my_tickets() as t`)).t, []);
+  const again = (await one(`select ticket_order_start('${show}', '[{"typeId":"${student}","quantity":1}]'::jsonb) as o`)).o;
+  await asService();
+  await one(`select ticket_order_paid('${again.orderId}', 'cs_again', 'pi_again')`);
+  await as('u-eng');
+  const back = (await one(`select ticket_refund_start('${again.orderId}') as r`)).r;
+  await asService();
+  await one(`select ticket_refund_sent('${back}', 're_again')`);
+  await one(`select ticket_refund_failed('${back}', 'expired_or_canceled_card')`);
+
   // A kind with tickets sold stays; off sale, nothing more is sold.
   await as('u-eng');
   await rejects(save(true, [{ id: adult, name: 'Adult', priceCents: 1000, capacity: 3 }]), /has tickets sold, so it can't be removed/);
@@ -3882,6 +4184,139 @@ test('event tickets: leaders sell them, parents and staff buy through Stripe, an
   await asSuper();
   await db.exec(`delete from ticket_orders where event_id = '${show}'; delete from sports where id = '${sport}';
     delete from notifications where data ? 'ticketOrderId'`);
+});
+
+test('event tickets: leaders refund some, an order, or a cancelled event; each once, and never a ticket that still works', async () => {
+  await asSuper();
+  await db.exec('begin');
+  try {
+    const uid = async (l: string) => (await one(`select ${id(l)} as u`)).u as string;
+    const [eng, rosa] = [await uid('u-eng'), await uid('u-p01')];
+    await db.exec(`delete from notifications where data ? 'ticketOrderId'`);
+    const sport = (await one(`insert into sports (name, category) values ('Fall Play', 'theater') returning id`)).id;
+    const season = (await one(`insert into sport_seasons (sport_id, name, starts_on, ends_on) values ('${sport}', 'Fall', app.school_today() - 30, app.school_today() + 30) returning id`)).id;
+    const show = (await one(`insert into sport_events (season_id, kind, title, starts_at) values ('${season}', 'performance', 'Opening night', now() + interval '3 days') returning id`)).id;
+    await db.exec(`insert into sport_coaches (sport_id, user_id) values ('${sport}', '${eng}'); insert into ticketed_events (event_id, on_sale) values ('${show}', true)`);
+    const seat = (await one(`insert into ticket_types (event_id, name, price_cents, capacity, position) values ('${show}', 'Seat', 750, 3, 0) returning id`)).id;
+    const lap = (await one(`insert into ticket_types (event_id, name, price_cents, position) values ('${show}', 'Under 5', 0, 1) returning id`)).id;
+    const service = async (q: string) => { await asSuper(); await db.exec('set local role service_role'); const r = await rows(q); await db.exec('reset role'); return r; };
+    const refused = async (q: () => Promise<unknown>, re: RegExp) => { await db.exec('savepoint s'); await assert.rejects(q(), re); await db.exec('rollback to savepoint s'); };
+    const buy = async (who: string, seats: number, laps = 0) => {
+      await as(who);
+      const o = (await one(`select ticket_order_start('${show}', '[{"typeId":"${seat}","quantity":${seats}},{"typeId":"${lap}","quantity":${laps}}]') as o`)).o;
+      if (!o.free) await service(`select ticket_order_paid('${o.orderId}', 'cs_${o.orderId}', 'pi_${o.orderId}')`);
+      return o.orderId as string;
+    };
+    const mine = async (who = 'u-p01') => { await as(who); return (await one('select my_tickets() as t')).t as any[]; };
+    const event = async () => { await as('u-eng'); return (await one(`select ticket_event('${show}') as e`)).e; };
+    const sale = async (o: string) => { await as('u-eng'); return (await one(`select ticket_sales('${show}') as s`)).s.find((x: any) => x.id === o); };
+    const ask = async (o: string, tickets: string[] | null) => { await as('u-eng'); return (await one(`select ticket_refund_start('${o}', ${tickets ? `array[${tickets.map((t) => `'${t}'`)}]::uuid[]` : 'null'}) as r`)).r as string; };
+    const due = (ids: string[] | null = null) => service(`select * from ticket_refunds_due(${ids ? `array[${ids.map((x) => `'${x}'`)}]::uuid[]` : 'null'})`);
+    const heard = async (o: string) => { await asSuper(); return (await rows(`select title, body from notifications where data->>'ticketOrderId' = '${o}' order by created_at, title`)).filter((r) => !/Your tickets/.test(r.title)); };
+    const late = () => asSuper().then(() => db.exec(`update app.ticket_refunds set tried_at = now() - interval '5 minutes' where status = 'asked'`));
+
+    const a = await buy('u-p01', 2, 1);
+    const [t1, t2] = (await mine()).filter((t) => t.type === 'Seat');
+    // Only its leaders, and only through the function's own calls.
+    for (const who of ['u-p01', 'u-p02', 'u-sci']) { await as(who); await refused(() => one(`select ticket_refund_start('${a}')`), /coaches and directors/); }
+    await as('u-eng', true);
+    await refused(() => one(`select * from ticket_refunds_due()`), /permission denied/);
+    await refused(() => one(`select ticket_refund_sent('${a}', 'x')`), /permission denied/);
+    await refused(() => one(`select * from app.ticket_refunds`), /permission denied/);
+    await refused(() => ask(a, [t1.id, a]), /refunded already/);
+
+    // One of two seats: it stops working at once, its seat is held until the money is on its way.
+    const r1 = await ask(a, [t1.id]);
+    await refused(() => ask(a, [t1.id]), /refunded already/);
+    assert.equal((await one(`select ticket_admit('${show}', '${t1.code}') as r`)).r.message, 'This ticket was refunded.');
+    assert.deepEqual((await mine()).map((t) => t.id).includes(t1.id), false);
+    await refused(() => one(`select ticket_for_wallet('${t1.id}')`), /isn't yours/);
+    assert.equal((await event()).types[0].left, 1, 'held');
+    assert.deepEqual(await heard(a), []);
+    assert.deepEqual((await due([r1])).map((d) => [d.payment, d.amount_cents, d.again]), [[`pi_${a}`, 750, false]]);
+    assert.deepEqual(await due(), [], 'not again for a couple of minutes');
+    await late();
+    assert.deepEqual((await due()).map((d) => [d.refund_id, d.again]), [[r1, true]], 'and then it looks in Stripe first');
+    for (let i = 0; i < 2; i++) await service(`select ticket_refund_sent('${r1}', 're_1')`);
+    assert.deepEqual((await heard(a)).map((n) => n.title), ['💳 Refund: Fall Play: Opening night'], 'told once');
+    assert.match((await heard(a))[0].body, /^\$7\.50 for 1 ticket is on its way back .* The ticket no longer works\.$/);
+    let ev = await event();
+    assert.deepEqual([ev.types[0].left, ev.types[0].sold, ev.takingsCents], [2, 1, 750]);
+    let row = await sale(a);
+    assert.deepEqual([row.count, row.refundedCents, row.refundTrouble, row.items.map((x: any) => x.refund)], [2, 750, null, row.items.map((x: any) => (x.id === t1.id ? 'sent' : null))]);
+    // Its own webhook, and an old payment one, change nothing for the rest of the order.
+    await service(`select ticket_order_paid('${a}', 'cs_${a}', 'pi_${a}')`);
+    assert.equal((await mine()).length, 2);
+
+    // Stripe says no: the ticket is good again, and the list says why.
+    const r2 = await ask(a, [t2.id]);
+    await service(`select ticket_refund_refused('${r2}', 'Insufficient funds')`);
+    assert.equal((await mine()).filter((t) => t.type === 'Seat').length, 1);
+    row = await sale(a);
+    assert.deepEqual([row.refundTrouble, row.refundedCents], ['Insufficient funds', 750]);
+    // Then it works; the free ticket in the order stays good, also when Stripe says the payment is all back.
+    const r3 = await ask(a, [t2.id]);
+    await service(`select ticket_refund_sent('${r3}', 're_3')`);
+    await service(`select ticket_refunded_outside('pi_${a}')`);
+    assert.deepEqual((await mine()).map((t) => t.type), ['Under 5']);
+    // The free one is called off without any money: nothing for Stripe to do, and the order is over for good.
+    assert.equal(await ask(a, null), null);
+    assert.deepEqual(await due(), []);
+    assert.ok((await heard(a)).some((n) => n.title.startsWith('🎟️ Tickets cancelled')));
+    await service(`select ticket_order_paid('${a}', 'cs_${a}', 'pi_${a}')`);
+    assert.deepEqual(await mine(), []);
+    await refused(() => ask(a, null), /nothing to refund/);
+    // Days later the bank sends one back: its leaders are told, the ticket stays cancelled.
+    await service(`select ticket_refund_failed('${r3}', 'lost_or_stolen_card')`);
+    await asSuper();
+    assert.match((await one(`select body from notifications where user_id = '${eng}' and data->>'ticketSalesEvent' = '${show}' and title like '💳 Refund came back%'`)).body, /\$7\.50 back to .*find another way/);
+
+    // Two refunds of one order under way: one going out doesn't close the order while the other may still be refused.
+    const two = await buy('u-p01', 2), [s1, s2] = await mine();
+    const [x1, x2] = [await ask(two, [s1.id]), await ask(two, [s2.id])];
+    await service(`select ticket_refund_sent('${x1}', 're_x1')`);
+    await service(`select ticket_refund_refused('${x2}', 'No')`);
+    assert.deepEqual((await mine()).map((t) => t.id), [s2.id]);
+    await service(`select ticket_refund_sent('${await ask(two, null)}', 're_x2')`);
+    assert.deepEqual(await mine(), []);
+
+    // A payment refunded in Stripe's own dashboard takes its tickets with it.
+    const b = await buy('u-p02', 1, 1);
+    await service(`select ticket_refunded_outside('pi_${b}')`);
+    assert.deepEqual(await mine('u-p02'), []);
+    assert.equal((await sale(b)).refundedCents, 750);
+
+    // The whole event: only once it's cancelled, every order once, what's refunded already left alone.
+    const c = await buy('u-p01', 2), d = await buy('u-p02', 0, 2);
+    const [c1] = await mine();
+    const early = await ask(c, [c1.id]);
+    await as('u-eng');
+    await refused(() => one(`select sport_event_delete('${show}')`), /Cancel it instead, then refund/);
+    await refused(() => one(`select ticket_refund_event('${show}')`), /Cancel the event first/);
+    await asSuper();
+    await db.exec(`update sport_events set cancelled = true where id = '${show}'`);
+    await as('u-p01');
+    await refused(() => one(`select ticket_refund_event('${show}')`), /coaches and directors/);
+    await as('u-eng');
+    const all = (await one(`select ticket_refund_event('${show}') as r`)).r as string[];
+    assert.equal(all.length, 1, 'the free order needs no payment back');
+    assert.deepEqual((await one(`select ticket_refund_event('${show}') as r`)).r, []);
+    assert.deepEqual((await due([...all, early])).map((x) => x.amount_cents), [750, 750]);
+    await service(`select ticket_refund_sent('${all[0]}', 're_c')`);
+    await service(`select ticket_refund_sent('${early}', 're_e')`);
+    assert.deepEqual([(await mine()).length, (await mine('u-p02')).length, (await event()).takingsCents], [0, 0, 0]);
+    assert.equal((await heard(d)).length, 1);
+    await asSuper();
+    assert.deepEqual((await rows(`select distinct status from ticket_orders where event_id = '${show}'`)).map((x) => x.status), ['refunded']);
+    await as('u-eng');
+    await one(`select sport_event_delete('${show}')`);   // everyone has their money, so it can go; the orders stay
+    await asSuper();
+    assert.equal((await one(`select count(*)::int as n from ticket_orders where event_id is null and status = 'refunded'`)).n, 5);
+    assert.ok(rosa);
+  } finally {
+    await asSuper();
+    await db.exec('rollback');
+  }
 });
 
 test('event tickets: seats wait for the payment page to close, and a payment that comes too late never takes someone else\'s', async () => {
@@ -3946,7 +4381,7 @@ test('event tickets: seats wait for the payment page to close, and a payment tha
     assert.deepEqual([await status(a), await status(b, 'u-p02')], ['refund', 'paid']);
     assert.deepEqual(await heard(a), ['🎟️ Sold out: Fall Play: Opening night'], 'told once');
     const leaders = await rows(`select user_id, body from notifications where data->>'ticketSalesEvent' = '${show}'`);
-    assert.ok(leaders.some((r) => r.user_id === eng) && leaders.every((r) => r.user_id !== rosa && /\$7\.50 for 1 ticket .*refund it in Stripe/.test(r.body)));
+    assert.ok(leaders.some((r) => r.user_id === eng) && leaders.every((r) => r.user_id !== rosa && /\$7\.50 for 1 ticket .*refund it in Sell tickets/.test(r.body)));
     assert.equal(new Set(leaders.map((r) => r.user_id)).size, leaders.length);
     assert.equal((await one(`select count(*)::int as n from audit_log where action = 'tickets.refund_due' and target_id = '${a}'`)).n, 1);
     await as('u-p01');

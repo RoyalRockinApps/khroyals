@@ -22,8 +22,8 @@ export function NotificationPreview({ title, body }: { title: string; body: stri
           <Text numberOfLines={1} style={{ flex: 1, fontSize: 11, fontWeight: '700', letterSpacing: 0.4, color: '#5B6577' }}>{SCHOOL.appName.toUpperCase()}</Text>
           <Text style={{ fontSize: 11, color: '#5B6577' }}>now</Text>
         </View>
-        <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '800', color: title ? '#0B1220' : '#9AA3B2' }}>{title || 'Your title'}</Text>
-        <Text numberOfLines={3} style={{ fontSize: 14, lineHeight: 19, color: body ? '#1F2937' : '#9AA3B2' }}>{body || 'Your message'}</Text>
+        <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '800', color: title ? '#0B1220' : '#667085' }}>{title || 'Your title'}</Text>
+        <Text numberOfLines={3} style={{ fontSize: 14, lineHeight: 19, color: body ? '#1F2937' : '#667085' }}>{body || 'Your message'}</Text>
       </View>
     </View>
   );

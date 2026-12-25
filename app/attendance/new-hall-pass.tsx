@@ -19,7 +19,7 @@ import { clock } from '../../src/absences/labels';
 import { NURSE_REASONS, nurseReady, toggleReason, type NurseReason } from '../../src/hallPass/nurse';
 import { gradeLabel } from '../../src/comms/grades';
 import { Heading } from '../../src/hub';
-import { Button, C, Card, Field, Input, Loading, P, s } from '../../src/ui';
+import { Button, C, Card, Field, Input, Loading, P, s, HEADING_GROWS } from '../../src/ui';
 
 const ROLE: Record<string, string> = { teacher: 'Teacher', staff: 'Staff', admin: 'Office', substitute: 'Substitute' };
 const spotText = (w: ScheduleSpot) => [w.title, w.place, w.with].filter(Boolean).join(' · ');
@@ -197,7 +197,7 @@ export default function NewHallPass() {
         <Text style={{ fontWeight: '700', color: C.ink }}>About how long is the walk?</Text>
         <View style={[s.row, { gap: 14 }]}>
           <Step icon="remove" label="A minute less" disabled={minutes <= 1} onPress={() => setMinutes(minutes - 1)} />
-          <Text style={{ fontSize: 22, fontWeight: '800', color: C.ink, minWidth: 92, textAlign: 'center' }}
+          <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 22, fontWeight: '800', color: C.ink, minWidth: 92, textAlign: 'center' }}
             accessibilityLiveRegion="polite">{minutes} {minutes === 1 ? 'minute' : 'minutes'}</Text>
           <Step icon="add" label="A minute more" disabled={minutes >= 30} onPress={() => setMinutes(minutes + 1)} />
         </View>

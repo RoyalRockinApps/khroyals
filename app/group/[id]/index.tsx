@@ -24,7 +24,7 @@ import { EventSheet, SignupSheet } from '../../../src/comms/PostExtraSheets';
 import { POST_KIND, boxHint } from '../../../src/comms/groupStyles';
 import { MODE_LABELS } from '../../../src/comms/presets';
 import type { Post } from '../../../src/comms/types';
-import { C, Card, Chip, Loading, P, s, useBottomInset } from '../../../src/ui';
+import { C, Card, Chip, Loading, P, s, useBottomInset, HEADING_GROWS } from '../../../src/ui';
 
 const HeaderIcon = ({ name, label, onPress }: { name: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) => (
   <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={label}>
@@ -42,7 +42,7 @@ function GroupHeader({ view, onHide }: { view: GroupView; onHide: (hidden: boole
       <View style={[s.row, { gap: 14, alignItems: 'center' }]}>
         <View style={{ width: 64, height: 64, borderRadius: 18, backgroundColor: group.color + '22', borderWidth: 2, borderColor: group.color + '55',
           alignItems: 'center', justifyContent: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Text style={{ fontSize: 34 }}>{group.icon}</Text>
+          <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 34 }}>{group.icon}</Text>
         </View>
         <View style={{ flex: 1, gap: 6 }}>
           <Text style={{ fontSize: 20, fontWeight: '800', color: C.ink }} accessibilityRole="header">{group.name}</Text>
@@ -164,7 +164,7 @@ export default function GroupScreen() {
             <ChatComposer placeholder={boxHint(mode, group.name, asking)} value={text} onChange={setText} onSend={submit}
               busy={busy} maxLength={4000} {...attach.composer} />
             {asking && group.settings.allowAnonymousQuestions && (
-              <View style={s.row}><Switch value={anon} onValueChange={setAnon} /><P muted>Ask anonymously</P></View>
+              <View style={s.row}><Switch value={anon} onValueChange={setAnon} accessibilityLabel="Ask anonymously" /><P muted>Ask anonymously</P></View>
             )}
             {composer.needsApproval && <P muted>{asking ? 'Questions' : 'Posts'} here are reviewed by a moderator first.</P>}
           </>

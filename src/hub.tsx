@@ -6,7 +6,7 @@ import { Children, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GOLD_LIGHT, NAVY } from './sports/ui';
-import { C } from './ui';
+import { C, HEADING_GROWS } from './ui';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -20,7 +20,7 @@ export function Stat({ n, label, alert, dot }: { n: number; label: string; alert
   return (
     <View style={{ flex: 1, backgroundColor: 'rgba(255, 255, 255, 0.1)', borderRadius: 12, paddingVertical: 9, paddingHorizontal: 10 }}
       accessible accessibilityLabel={`${n} ${label}`}>
-      <Text style={{ color: alert && n > 0 ? GOLD_LIGHT : '#fff', fontSize: 22, fontWeight: '900' }}>{n}</Text>
+      <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ color: alert && n > 0 ? GOLD_LIGHT : '#fff', fontSize: 22, fontWeight: '900' }}>{n}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
         {!!dot && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dot }} />}
         <Text numberOfLines={2} style={{ flexShrink: 1, color: 'rgba(255, 255, 255, 0.8)', fontSize: 12, fontWeight: '600', lineHeight: 15 }}>{label}</Text>

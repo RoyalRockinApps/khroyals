@@ -25,7 +25,7 @@ export function SupportBanner({ show }: { show: boolean }) {
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 70, alignItems: 'center' }}>
       <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingHorizontal: 14, paddingVertical: 8,
         borderRadius: 999, backgroundColor: '#7C2D12', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, elevation: 6 }}>
-        <Text onPress={() => router.push('/profile/support')} style={{ color: '#fff', fontWeight: '800' }}>
+        <Text accessibilityRole="button" onPress={() => router.push('/profile/support')} style={{ color: '#fff', fontWeight: '800' }}>
           Support mode · {left} min left
         </Text>
         <Text accessibilityRole="button" onPress={() => { setSupportMode(false).catch(() => {}); }}

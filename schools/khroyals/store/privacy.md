@@ -10,9 +10,9 @@ Ground rules that hold for every answer:
 - **Service providers aren't "sharing".** Supabase (database, sign-in, files), Resend (emails), Expo, Apple and
   Google (push notifications), and Stripe (ticket payments) handle data only on the school's behalf. Both stores say
   that isn't sharing.
-- **Grades and attendance aren't collected.** The Student app reads them from the school's system each time and
-  never stores them. Apple's definition of "collect" doesn't cover data held only long enough to answer a request.
-  Only the link between a student and their id in that system is kept.
+- **Grades aren't collected.** The app runs on its own (decided Dec 18, 2026): it isn't connected to a student
+  information system and has no grades. Class attendance is the school's own, taken by teachers in the app, so it is
+  collected (Other Data, below). If a student system is connected later, change this, the listing and the policy together.
 - **Card details aren't collected.** Ticket buyers type them into Stripe's own checkout page, never into the app.
 
 ## Apple: App Privacy
@@ -53,7 +53,7 @@ Functionality** unless the table says otherwise.
 | Usage Data → Other Usage Data | No | | |
 | Diagnostics (crash, performance, other) | No | No crash reporting SDK | |
 | Surroundings / Body | No | | |
-| Other Data → Other Data Types | Yes | Children's birthdays and grades, vehicles and pickup numbers for the car line, attendance marks, hall passes, schedules | App Functionality |
+| Other Data → Other Data Types | Yes | Children's birthdays and grades, vehicles and pickup numbers for the car line, pickup records and the office's pickup notes, attendance marks, hall passes, schedules | App Functionality |
 
 ## Google Play: Data safety
 

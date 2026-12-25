@@ -31,15 +31,44 @@ const HARMLESS: Record<string, string> = {
   'src/tour/tour.ts': 'who has seen the tour, by id',
   'src/api/deviceKey.ts': 'the secret of this device, replaced at each sign-in',
   'src/api/deviceKey.web.ts': 'the same, on the web',
+  'src/api/vault.ts': 'the encrypted place the others keep theirs in, and its key',
+  'src/api/vault.web.ts': 'the same, on the web',
   'src/api/supabase.ts': 'the sign-in itself, which Supabase removes',
+  'app/tv.tsx': 'a TV\'s own key to today\'s car line board, typed in by staff: no account\'s, over with the line',
 };
 
 test('everything stored on the phone is cleared when the account leaves, or is nothing of theirs', () => {
-  const stores = files.filter((f) => /AsyncStorage|SecureStore|localStorage|sessionStorage|indexedDB/.test(read(f)));
+  const stores = files.filter((f) => /AsyncStorage|SecureStore|localStorage|sessionStorage|indexedDB|\bvault\.|storage: vault/.test(read(f)));
   assert.deepEqual(stores.sort(), [...Object.keys(CLEARED), ...Object.keys(HARMLESS)].sort(),
     'Clear it in src/accountCleanup.ts and list it here, or say here why the next person may keep it.');
   const cleanup = read('src/accountCleanup.ts') + read('src/api/session.ts');
   for (const [file, how] of Object.entries(CLEARED)) assert.ok(cleanup.includes(how), `${file}: ${how} is called when an account leaves`);
+});
+
+test('anything that says something about a person is kept encrypted (src/api/vault.ts)', () => {
+  // Plain storage is for switches and bare ids; what else goes in it has to be nothing of anyone's.
+  const PLAIN: Record<string, string> = {
+    'src/accountCleanup.ts': "the account's id", 'src/carline/carPass.ts': "the account's id", 'src/carline/autoCheckIn.ts': "the account's id",
+    'src/sports/recent.ts': 'ids of activities opened', 'src/remembered.ts': 'a switch', 'src/staffView.ts': 'a switch',
+    'src/alerts/loudness.ts': 'a switch', 'src/tour/tour.ts': 'a switch per account',
+  };
+  const plain = files.filter((f) => /async-storage/.test(read(f)) && !f.startsWith('src/api/vault.'));
+  assert.deepEqual(plain.sort(), Object.keys(PLAIN).sort(), 'Keep it with src/api/vault.ts, or say here why it needs no protection.');
+  assert.match(read('src/api/supabase.ts'), /auth: \{ storage: vault,/);
+});
+
+test('nothing on an Android phone goes into a backup or straight to a new phone', () => {
+  const app = JSON.parse(read('app.json')).expo;
+  assert.equal(app.android.allowBackup, false);
+  assert.ok(app.plugins.includes('./plugins/withoutBackups'));
+  const { refuseBackups, RULES } = require('../plugins/withoutBackups.js');
+  assert.deepEqual(refuseBackups({ $: { 'android:allowBackup': 'true' } }).$, {
+    'android:allowBackup': 'false', 'android:fullBackupContent': 'false', 'android:dataExtractionRules': '@xml/no_backup_rules' });
+  for (const part of ['cloud-backup', 'device-transfer']) {
+    const rules = RULES.slice(RULES.indexOf(`<${part}>`), RULES.indexOf(`</${part}>`));
+    for (const domain of ['file', 'database', 'sharedpref', 'root']) assert.ok(rules.includes(`<exclude domain="${domain}" path="."/>`), `${part}: ${domain}`);
+    assert.doesNotMatch(rules, /<include/);
+  }
 });
 
 test('the account changes in one place, which clears what it kept and tells the cleanup', () => {

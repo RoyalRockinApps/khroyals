@@ -82,7 +82,7 @@ export function AlertMapPanel() {
         <Field label="Notes (optional)" placeholder="Ceiling by the door" value={form.notes} onChangeText={set('notes')} maxLength={200} />
         <Button label={busy ? 'Saving…' : editing ? 'Save' : 'Add'} onPress={save} disabled={busy || !bssid || !form.place.trim()} />
         {!!editing && <Button kind="ghost" label="Remove" onPress={remove} />}
-        {!!editing && <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => { setEditing(null); setForm(EMPTY); setHere(null); }}>Cancel</Text>}
+        {!!editing && <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => { setEditing(null); setForm(EMPTY); setHere(null); }}>Cancel</Text>}
       </Card>
 
       <Card>

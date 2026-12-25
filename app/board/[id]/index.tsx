@@ -19,7 +19,7 @@ import { manageHeader } from '../../../src/ManageButton';
 import { GOLD, NAVY } from '../../../src/sports/ui';
 import { confirmThen, stamp } from '../../../src/sports/team/parts';
 import { oops } from '../../../src/study/ui';
-import { Button, C, Card, CONTENT_MAX, Loading, P, s } from '../../../src/ui';
+import { Button, C, Card, CONTENT_MAX, Loading, P, SheetBack, s } from '../../../src/ui';
 import { NewMessages, useChatStatus } from '../../../src/comms/ChatMute';
 
 type Loaded = { board: Board; items: BoardItem[]; posts: BoardPost[]; chat: BoardChatMessage[]; photos: { id: string; thumb: string }[] | null };
@@ -184,9 +184,9 @@ function ItemView({ item, board, onClose, onChange }: { item: BoardItem | null; 
   const act = (go: () => Promise<void>) => { onClose(); go().then(onChange).catch(oops); };
   return (
     <Modal visible={!!item} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable onPress={onClose} accessibilityLabel="Close" style={{ flex: 1, backgroundColor: '#000B', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <SheetBack center onClose={onClose} style={{ backgroundColor: '#000B', alignItems: 'center', padding: 24 }}>
         {item && (
-          <Pressable style={{ alignItems: 'center', gap: 18 }}>
+          <View style={{ alignItems: 'center', gap: 18 }}>
             <PinnedItem item={item} width={size} big />
             {board.editor ? (
               <View style={{ flexDirection: 'row', gap: 10, backgroundColor: C.card, borderRadius: 16, padding: 10 }}>
@@ -194,10 +194,10 @@ function ItemView({ item, board, onClose, onChange }: { item: BoardItem | null; 
                 <Button label="Take it down" onPress={() => confirmThen('Take this down?', item.kind === 'photo' ? 'The photo comes off the board.' : 'The note comes off the board.',
                   'Take down', () => act(() => unpinBoardItem(item.id)))} />
               </View>
-            ) : <Text style={{ color: '#fff' }} onPress={onClose}>Tap anywhere to close</Text>}
-          </Pressable>
+            ) : <Text accessibilityRole="button" style={{ color: '#fff' }} onPress={onClose}>Tap anywhere to close</Text>}
+          </View>
         )}
-      </Pressable>
+      </SheetBack>
     </Modal>
   );
 }

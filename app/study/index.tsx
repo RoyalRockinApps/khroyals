@@ -12,7 +12,7 @@ import { schoolToday } from '../../src/calendar/past';
 import { GOLD, NAVY } from '../../src/sports/ui';
 import { subjectColor } from '../../src/study/subjects';
 import { AMBER, GREEN, KnownBar, StudyClosed, SubjectTag, changedLabel, dayLabel, useStudyAccess } from '../../src/study/ui';
-import { Button, C, Card, Input, Loading, P, s } from '../../src/ui';
+import { Button, C, Card, Input, Loading, P, s, HEADING_GROWS } from '../../src/ui';
 
 type Tab = 'cards' | 'notes';
 type Icon = ComponentProps<typeof Ionicons>['name'];
@@ -128,7 +128,7 @@ function Hero({ due, dueDecks, decks, nextDue }: { due: number; dueDecks: number
       {!decks ? <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>…</Text> : due > 0 ? (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-            <Text style={{ color: '#fff', fontSize: 40, fontWeight: '900' }}>{due}</Text>
+            <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ color: '#fff', fontSize: 40, fontWeight: '900' }}>{due}</Text>
             <Text style={{ color: '#DCE3F7', fontSize: 16, fontWeight: '700' }}>
               {due === 1 ? 'card' : 'cards'} due{dueDecks > 1 ? ` in ${dueDecks} decks` : ''}
             </Text>
@@ -172,7 +172,7 @@ function DeckRow({ deck: d }: { deck: StudyDeck }) {
         </View>
         {d.due > 0 ? (
           <View style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: `${AMBER}1F` }}>
-            <Text style={{ color: AMBER, fontWeight: '900', fontSize: 13 }}>{d.due} due</Text>
+            <Text style={{ color: '#92400E', fontWeight: '900', fontSize: 13 }}>{d.due} due</Text>
           </View>
         ) : d.cards > 0 ? <Ionicons name="checkmark-circle" size={24} color={GREEN} /> : null}
       </View>

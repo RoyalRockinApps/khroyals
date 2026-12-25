@@ -1,15 +1,19 @@
 /**
  * Staff side of the car line: arrivals appear live with pickup numbers; tap when each child is in the car. Under them,
- * who's on the way ("I'm on my way"), soonest first with when they'll arrive. Big screen opens the board for a TV; the
+ * who's on the way ("I'm on my way"), soonest first with when they'll arrive. Big screen opens the board for a TV, For students the display
+ * where children line up (app/carline-inside.tsx); the
  * traffic flow map is at the bottom. "Live" shows only while changes are coming in (freshness in freshLine.ts); a confirmed
- * pickup moves down at once, and one that's refused loads the line again.
+ * pickup moves down at once, and one that's refused loads the line again. Scan their code checks who has come; a child the office
+ * marked can only be picked up that way (src/checkin/ReleaseCheck.tsx).
  */
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { carlineConfirm, carlineReopen, errorText, type BoardRow, type ComingRow, type Pickup } from '../api/connect';
-import { C, Card, P, s } from '../ui';
+import { PickupNote, ReleaseCheck } from '../checkin/ReleaseCheck';
+import { useFlags } from '../checkin/useFlags';
+import { C, Card, P, s, HEADING_GROWS } from '../ui';
 import { clock, gradeLabel, minutesSince } from './format';
 import type { freshness } from './freshLine';
 import { distanceLabel } from './location';
@@ -20,8 +24,10 @@ import { VehicleIcon } from './VehicleIcon';
 const GREEN = '#15803D';
 const AMBER = '#B45309';
 
-export function DutyView({ board, coming, fresh, onSaved, onFailed }: {
+export function DutyView({ board, coming, fresh, inside, onSaved, onFailed }: {
   board: BoardRow[]; coming: ComingRow[]; fresh: ReturnType<typeof freshness>;
+  /** Staff may open the display for students (not a sub on duty). */
+  inside: boolean;
   /** The pickup as the school has it now; `onFailed`: it was refused, or no answer came back, so what's shown may be wrong. */
   onSaved: (p: Pickup) => void; onFailed: () => void;
 }) {
@@ -32,20 +38,28 @@ export function DutyView({ board, coming, fresh, onSaved, onFailed }: {
   const waiting = board.filter((p) => p.status === 'waiting');
   const done = board.filter((p) => p.status === 'picked_up').sort((a, b) => (b.pickedUpAt ?? '').localeCompare(a.pickedUpAt ?? ''));
   const onWay = comingOrder(coming, now);
+  const [flags, loadFlags] = useFlags(waiting.map((p) => p.studentId).join());
+  const [checking, setChecking] = useState<string | null>(null);   // the car whose driver is being checked
   const run = (id: string, fn: () => Promise<Pickup>) => {
     setBusy(id);
-    fn().then(onSaved, (e) => { onFailed(); Alert.alert('Car line', errorText(e)); }).finally(() => setBusy(null));
+    return fn().then((p) => { setChecking(null); onSaved(p); }, (e) => { onFailed(); loadFlags(); Alert.alert('Car line', errorText(e)); }).finally(() => setBusy(null));
   };
 
   return (
     <View style={{ gap: 12 }}>
-      <View style={[s.row, { justifyContent: 'space-between' }]}>
-        <Text style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>{waiting.length} waiting</Text>
+      <View style={[s.row, { justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 6 }]}>
+        <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>{waiting.length} waiting</Text>
         <View style={[s.row, { gap: 14 }]}>
           <Pressable onPress={() => router.push('/carline-board')} accessibilityRole="button" hitSlop={8} style={[s.row, { gap: 5 }]}>
             <Ionicons name="tv-outline" size={18} color={C.primary} />
             <Text style={{ color: C.primary, fontWeight: '700' }}>Big screen</Text>
           </Pressable>
+          {inside && (
+            <Pressable onPress={() => router.push('/carline-inside')} accessibilityRole="button" accessibilityLabel="Pickup display for students" hitSlop={8} style={[s.row, { gap: 5 }]}>
+              <Ionicons name="people-outline" size={18} color={C.primary} />
+              <Text style={{ color: C.primary, fontWeight: '700' }}>For students</Text>
+            </Pressable>
+          )}
           <View style={s.row}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: fresh.state === 'stale' ? AMBER : fresh.state === 'live' ? GREEN : C.muted }} />
             <Text style={{ color: fresh.state === 'stale' ? AMBER : C.muted, fontSize: 13, fontWeight: fresh.state === 'stale' ? '700' : '400' }}>{fresh.label}</Text>
@@ -61,7 +75,7 @@ export function DutyView({ board, coming, fresh, onSaved, onFailed }: {
             <View style={[s.row, { gap: 12, alignItems: 'center' }]}>
               <View style={{ minWidth: 76, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 8, borderRadius: 12, backgroundColor: C.primary }}>
                 <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>PICKUP #</Text>
-                <Text style={{ color: '#fff', fontSize: 30, fontWeight: '900' }}>{p.number ?? '—'}</Text>
+                <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ color: '#fff', fontSize: 30, fontWeight: '900' }}>{p.number ?? '—'}</Text>
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={{ fontSize: 20, fontWeight: '800', color: C.ink }}>{p.name}</Text>
@@ -78,11 +92,20 @@ export function DutyView({ board, coming, fresh, onSaved, onFailed }: {
                 </P>
               </View>
             </View>
-            <Pressable disabled={busy === p.id} onPress={() => run(p.id, () => carlineConfirm(p.id))} accessibilityRole="button"
-              style={({ pressed }) => [s.btn, { backgroundColor: GREEN, paddingVertical: 14, flexDirection: 'row', justifyContent: 'center', gap: 8 },
-                (pressed || busy === p.id) && { opacity: 0.7 }]}>
-              <Ionicons name="checkmark-circle" size={22} color="#fff" />
-              <Text style={[s.btnT, { fontSize: 17 }]}>Picked up</Text>
+            {checking === p.id ? (
+              <ReleaseCheck child={{ id: p.studentId, name: p.name }} note={flags[p.studentId]} onRelease={() => run(p.id, () => carlineConfirm(p.id))} />
+            ) : flags[p.studentId] ? <PickupNote note={flags[p.studentId]} /> : (
+              <Pressable disabled={busy === p.id} onPress={() => run(p.id, () => carlineConfirm(p.id))} accessibilityRole="button"
+                style={({ pressed }) => [s.btn, { backgroundColor: GREEN, paddingVertical: 14, flexDirection: 'row', justifyContent: 'center', gap: 8 },
+                  (pressed || busy === p.id) && { opacity: 0.7 }]}>
+                <Ionicons name="checkmark-circle" size={22} color="#fff" />
+                <Text style={[s.btnT, { fontSize: 17 }]}>Picked up</Text>
+              </Pressable>
+            )}
+            <Pressable onPress={() => setChecking(checking === p.id ? null : p.id)} accessibilityRole="button" hitSlop={6}
+              accessibilityLabel={checking === p.id ? 'Close' : `Check who is taking ${p.name}`} style={[s.row, { gap: 6, justifyContent: 'center', paddingVertical: 4 }]}>
+              <Ionicons name={checking === p.id ? 'close' : 'qr-code-outline'} size={16} color={C.primary} />
+              <Text style={{ color: C.primary, fontWeight: '700' }}>{checking === p.id ? 'Close' : 'Check who’s here'}</Text>
             </Pressable>
           </Card>
         );
@@ -108,7 +131,7 @@ export function DutyView({ board, coming, fresh, onSaved, onFailed }: {
                 <Text style={{ fontWeight: '700', color: C.ink }}>#{p.number ?? '—'} · {p.name}</Text>
                 <P muted>{p.pickedUpAt ? clock(p.pickedUpAt) : ''}{p.pickedUpBy ? ` · by ${p.pickedUpBy}` : ''}</P>
               </View>
-              <Text style={{ color: C.primary, fontWeight: '600' }} onPress={() => run(p.id, () => carlineReopen(p.id))}>Undo</Text>
+              <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '600' }} onPress={() => run(p.id, () => carlineReopen(p.id))}>Undo</Text>
             </Card>
           ))}
         </>
@@ -126,7 +149,7 @@ function Coming({ c, now }: { c: ComingRow; now: number }) {
     <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View accessible accessibilityLabel={`Pickup number ${c.number ?? 'none'}`} style={{ minWidth: 64, alignItems: 'center', paddingVertical: 6, paddingHorizontal: 6, borderRadius: 12, borderWidth: 2, borderColor: C.primary }}>
         <Text style={{ color: C.primary, fontSize: 9, fontWeight: '700' }}>PICKUP #</Text>
-        <Text style={{ color: C.primary, fontSize: 22, fontWeight: '900' }}>{c.number ?? '—'}</Text>
+        <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ color: C.primary, fontSize: 22, fontWeight: '900' }}>{c.number ?? '—'}</Text>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ fontSize: 17, fontWeight: '800', color: C.ink }}>{c.name}</Text>

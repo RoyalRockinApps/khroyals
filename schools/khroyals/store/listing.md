@@ -25,7 +25,7 @@ FOR FAMILIES
 - The Folder: the latest Royal News, class bulletins, notes from teachers and forms to sign, in one place.
 - Forms: sign permission slips once per child, and report an excused absence with a doctor's note.
 - Ask the Teacher: message your child's teachers.
-- Student app: attendance, grades and missing work, read from the school's records when you open it.
+- Student app: your child's class schedule, messages with teachers and, from 9th grade, the College & Career plan.
 - Activities: sports, theater, music, art and clubs, with schedules, team pages, RSVPs and event tickets.
 - Volunteer: sign up to help, check in at events and keep track of your hours.
 - Lunch visits: book a time to have lunch with your child.
@@ -49,7 +49,7 @@ STAYING CONNECTED
 - Announcements, Royal News, the photo gallery and the family handbook
 
 YOUR PRIVACY
-The app has no ads and does not track you across other apps or websites. Grades and attendance are read from the school's system each time you open them and are not stored by the app. Location is used when you check in at the car line or turn on automatic check-in, and for staff who agree, when they answer an emergency alert. You can delete your account in the app at any time.
+The app has no ads and does not track you across other apps or websites. Grades are not kept in the app. Location is used when you check in at the car line or turn on automatic check-in, and for teachers and staff, when they check in at school and, if they agree, when they answer an emergency alert. You can delete your account in the app at any time.
 
 Kingdom Heights Preparatory School is a ministry of The Rock Family Worship Center. Boldly Christian.
 ```

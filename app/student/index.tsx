@@ -25,7 +25,7 @@ import { ScheduleCard } from '../../src/schedule/ScheduleCard';
 import { AlertsCard } from '../../src/student/AlertsCard';
 import { attendanceSummary, letterFor, overallAverage, percent, termFor } from '../../src/student/grades';
 import { AMBER, GOOD, LetterBadge, StudentPicker, SubjectIcon, letterColor } from '../../src/student/parts';
-import { Avatar, Button, C, Card, H, Loading, P, s, useBottomInset } from '../../src/ui';
+import { Avatar, Button, C, Card, H, Loading, P, SheetBack, s, useBottomInset, HEADING_GROWS } from '../../src/ui';
 
 /** "From …" under a record: the school's system by name, or the test accounts' made-up records. */
 const sourceName = (source: string, system: StudentSystem | null) => (source === 'sample' ? 'Sample data' : system?.name ?? source);
@@ -209,7 +209,7 @@ function Info({ record, system, student, self, gradeLabel, today, onChange }: {
           </View>
         </Pressable>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ color: '#fff', fontSize: 22, fontWeight: '900' }} numberOfLines={2}>{name}</Text>
+          <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ color: '#fff', fontSize: 22, fontWeight: '900' }} numberOfLines={2}>{name}</Text>
           <Text style={{ color: '#ffffffd9', fontWeight: '700' }}>{[gradeLabel, `Student ID ${record.sisId}`].filter(Boolean).join(' · ')}</Text>
         </View>
       </View>
@@ -240,8 +240,8 @@ function PhotoSheet({ open, name, hasPhoto, onPick, onClose }: {
   if (hasPhoto) choices.push({ icon: 'trash-outline', label: 'Remove the photo', how: 'remove', color: C.danger });
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }} onPress={onClose} accessibilityLabel="Close">
-        <Pressable style={[s.sheet, { backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, paddingBottom: 36, gap: 4 }]}>
+      <SheetBack onClose={onClose}>
+        <View style={[s.sheet, { backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, paddingBottom: 36, gap: 4 }]}>
           <Text style={{ fontSize: 13, fontWeight: '800', letterSpacing: 1, color: C.muted, marginBottom: 6 }}>{`${name.toUpperCase()}'S PHOTO`}</Text>
           {choices.map(({ icon, label, how, color }) => (
             <Pressable key={how} onPress={() => onPick(how)} accessibilityRole="button"
@@ -254,8 +254,8 @@ function PhotoSheet({ open, name, hasPhoto, onPick, onClose }: {
             <Ionicons name="close" size={22} color={C.muted} />
             <Text style={{ fontSize: 16, fontWeight: '700', color: C.muted }}>Cancel</Text>
           </Pressable>
-        </Pressable>
-      </Pressable>
+        </View>
+      </SheetBack>
     </Modal>
   );
 }
@@ -287,7 +287,7 @@ function Attendance({ record }: { record: StudentRecord }) {
   return (
     <Section icon="calendar-outline" title="Attendance" sub={record.schoolDays ? `${record.schoolDays} school days` : 'This school year'}>
       <View style={[s.row, { borderRadius: 12, padding: 12, backgroundColor: rateColor + '12', gap: 12 }]}>
-        <Text style={{ fontSize: 30, fontWeight: '900', color: rateColor }}>{a.rate === null ? '—' : `${Math.round(a.rate * 10) / 10}%`}</Text>
+        <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 30, fontWeight: '900', color: rateColor }}>{a.rate === null ? '—' : `${Math.round(a.rate * 10) / 10}%`}</Text>
         <View style={{ flex: 1, gap: 6 }}>
           <Text style={{ color: C.muted, fontWeight: '700' }}>of school days present</Text>
           {a.rate !== null && (
@@ -344,7 +344,7 @@ function Stat({ value, label, sub, selected, onPress }: { value: string; label: 
       style={({ pressed }) => [{ flex: 1, borderRadius: 12, padding: 12, gap: 2, borderWidth: 2, backgroundColor: selected ? C.primary + '12' : C.bg,
         borderColor: selected ? C.primary : 'transparent' }, pressed && { opacity: 0.8 }]}>
       <View style={[s.row, { justifyContent: 'space-between' }]}>
-        <Text style={{ fontSize: 24, fontWeight: '900', color: C.ink }}>{value}</Text>
+        <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 24, fontWeight: '900', color: C.ink }}>{value}</Text>
         {!!onPress && <Ionicons name={selected ? 'chevron-up' : 'chevron-down'} size={16} color={selected ? C.primary : C.muted} />}
       </View>
       <Text style={{ color: C.muted, fontWeight: '700', fontSize: 13 }}>{label}</Text>
@@ -365,7 +365,7 @@ function Grades({ data, record, today }: { data: StudentDashboard; record: Stude
           <View style={[s.row, { gap: 14, padding: 14, borderRadius: 14, backgroundColor: letterColor(letter) + '0F' }]}>
             <LetterBadge letter={letter} size="large" />
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 30, fontWeight: '900', color: C.ink }}>{percent(overall)}</Text>
+              <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 30, fontWeight: '900', color: C.ink }}>{percent(overall)}</Text>
               <Text style={{ color: C.muted, fontWeight: '700' }}>{`Overall average · ${record.courses.length} ${record.courses.length === 1 ? 'class' : 'classes'}`}</Text>
             </View>
           </View>

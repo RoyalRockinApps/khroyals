@@ -134,6 +134,20 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   lists. `asMe` renews it as soon as the server answers, or fails the request like any dropped connection; keep it outermost
   in the client's `fetch`. A read that starts with `if (!live || !current) return []` answers "none" when a screen opened
   straight from a link asks before anyone is known: use `current ?? await session()`.
+- **What a phone keeps about people is encrypted** (`src/api/vault.ts`, `vault.web.ts`; `agent-tests/phone-storage.spec.cjs`,
+  `tests/shared-phone.test.ts`): the sign-in, the directory, the Main Page and Folder copy and the phone's own notices go
+  through `vault` (used like AsyncStorage; AES-256-GCM by the phone, its key in the keychain or keystore, this device only,
+  readable after the first unlock so background check-ins work). Plain AsyncStorage is only for switches and bare ids, listed in
+  the test with why. The tests stand in for the phone's encryption, and Android's differs from its own types, so a change here
+  is tried on a phone too (DEVELOPING → What a phone keeps). **A read that fails is "can't tell", never "nobody's signed in"**;
+  an entry an older app wrote in the clear is encrypted where it is the first time it's read, so don't rename the entries (an
+  update would sign everyone out). A browser has no such place: there it's localStorage, as before.
+  **Keep little, and not for long:** the directory asks only for the columns screens show (`PROFILE` in `src/api/session.ts`,
+  never `select('*')`), and once the school hasn't confirmed the account for `OFFLINE_DAYS` everyone else's row and photo link
+  goes, and so does the Main Page copy. Copies made to pick or share a file go in the folders `src/tempFiles.ts` clears at every
+  start and when the account leaves (`fileToShare` for anything shared).
+  **Nothing goes into a phone's backup:** `plugins/withoutBackups.js` turns off Android's (cloud and phone to phone; keep it last
+  in `app.json`'s plugins), and iPhones leave AsyncStorage out by themselves.
 - **App Admin** (`admin_tier = 'app_admin'`; Pat, Dec 23, 2026; migration `…_app_admin.sql`): full access for the people who
   build and test the app (Ben and Pat), kept apart from the school's Directors. It holds every Director permission
   (a new permission goes to both roles; `tests/db.test.ts` compares), passes `app.is_director()`, counts for "at least one
@@ -177,12 +191,21 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   same `carline_board` for a TV: waiting cars on top, picked-up rows greyed out below, and yellow
   ripples from the shield when a new car checks in (`newArrivals`). On a child's birthday their name gets
   a crown and their announcement a fanfare (`src/carline/Fanfare.tsx`); the board only gets `birthday`
-  true/false (`app.is_birthday`), never the date. **Festive touches** (`src/carline/festive.ts`, drawn by
-  `src/carline/SeasonScene.tsx`): piles and a character per new car in the last school week before each break
+  true/false (`app.is_birthday`), never the date. **On a TV nobody signs in on** (`app/tv.tsx`, rules in `src/carline/tv.ts`,
+  `app.carline_screens`; `tests/carline-tv.test.ts`): the TV asks for a key and a 6-digit code (`carline_screen_start`, open to
+  signed-out visitors), and car line leads or the office type the code (`carline_screen_pair`; Car line settings → Show it on a
+  TV). Its key then reads `carline_screen_view` only: the same rows as staff's board (`app.carline_board_rows`,
+  `app.carline_coming_rows`) without ids or distances. **Never add any other screen or data to that key.** It ends with the day's
+  line (`app.carline_screen_until`: an hour past closing at most, while cars wait) or at Stop, and a TV that loses the
+  connection takes the names down by then too. The welcome screen lifts for `/tv` alone, in a browser (`isTvPage`, `src/gate.ts`).
+  Both boards are drawn by `src/carline/BigBoard.tsx`. **For students** (`app/carline-inside.tsx`, `carline_inside`, staff only, never a sub or
+  the TV's key): a class or some grades on a screen where children line up, green in line, yellow on the way, red not yet, always with words;
+  it never says who is coming, and leaves out children who are gone, absent or staying. **Festive touches** (`src/carline/festive.ts`, drawn by
+  `src/carline/SeasonScene.tsx`): piles and a character per new car (drawings in `src/carline/festiveArt.ts`, never emoji, which differ on each TV) in the last school week before each break
   (Fall, Thanksgiving, Christmas, Spring; all but Thanksgiving come from the school calendar's No School events,
   `schoolBreaks`) and on the school day before each holiday and the day itself. Car line leads and the office
   switch them off for every screen, all or one by one (`carline_set_festive`, Car line settings; birthdays too).
-  The keys are in both `FESTIVE` and `app.festive_keys()` (`tests/carline-festive.test.ts` checks). It's dark and
+  The keys are in both `FESTIVE` and `app.festive_keys()` (`tests/carline-festive.test.ts` checks, and that every drawing is there). It's dark and
   full width on the web (the root layout's `skip` list and column width), so keep it out of both.
   **Check in automatically** asks for background location only after Google Play's notice (`src/carline/locationNotice.ts`,
   shown by `AutoCheckInCard` before the phone's "Allow all the time"); keep it first, and keep `FOREGROUND_SERVICE_LOCATION`
@@ -191,7 +214,8 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   check a child in say they're coming, from an hour before the line opens until it closes (`carline_on_my_way`). The phone
   works out the arrival time (Apple Maps' driving time on an iPhone, `modules/drive-time`; else `estimateMinutes` in
   `src/carline/onTheWay.ts`) and sends **only the time, never a location** (keep it that way: no coordinates in the table or
-  the call), again every two minutes while the Car Line screen is open, never in the background. It isn't a check-in and
+  the call), again every two minutes while the Car Line screen (or the car's: `src/carplay/controller.ts`, `OnTheWay.kt`, the same estimate as `onTheWay.ts`)
+  is open, never in the background. It isn't a check-in and
   never skips `app.require_at_school`: checking in clears it (trigger `carline_on_way_arrived`), *I'm not coming* takes it
   back (`carline_on_my_way_cancel`), and it drops off 30 minutes after its time. Staff and a sub on duty read
   `carline_coming` (the duty board's and big screen's On the way); the child's pickup people read `carline_on_way_mine`.
@@ -320,7 +344,8 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   call for help never drops off it; off duty they still can't read or answer the alert. Anything with `data.alertId` always pushes (`app.wants_push`), and `data.level` sets
   how loud the push is (`app.alert_level()`, the `critical_alerts` setting). Alert kinds are
   in both `src/alerts/kinds.ts` and the database checks. Keep the full-screen alert
-  (`src/alerts/AlertTakeover.tsx`) mounted in `app/_layout.tsx`. Only a push reaches a phone with the app closed, so
+  (`src/alerts/AlertTakeover.tsx`) mounted in `app/_layout.tsx`, drawn by `src/alerts/OverEverything.tsx`: iOS shows one Modal at a
+  time and refuses the next, so on an iPhone it goes in the window, above any open sheet, never in a Modal. Only a push reaches a phone with the app closed, so
   never tell staff or senders an alert reaches their phone unless it's registered: the send screen shows the count
   (`alert_reach`, counts only and never the sender, whose own phone gets no push; `src/alerts/reach.ts`) and the Emergency
   alerts card checks `pushRegistered()`. **A count that couldn't be read is said to be unknown** (`toReach`), never zero or
@@ -543,12 +568,21 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   database checks (`tests/feedback.test.ts` compares them).
 - **Checking children in and out** (`school_checks`, `checkout_lists`, `checkout_list_students`, `checkout_releases`):
   a child is only ever released to someone on their pickup list (`app.pickup_people`: parents, `family_pickups`,
-  today's `pickup_authorizations`); the database refuses anyone else. **School:** `checkin.manage` (office,
+  today's `pickup_authorizations`, and whoever accepted today's pickup transfer); the database refuses anyone else. **School:** `checkin.manage` (office,
   administrators, directors; an admin power, so `aal2`) records late arrivals and early check-outs with a reason
   (`school_check`; Classes → Check a student in or out, `app/checkin.tsx`). **Events:** check-out lists for an Activities event (its registered students; the
   activity's coaches and directors, `checkout_list_for_event`) or a teacher's own list from the sections they lead
   (`checkout_list_save`); `app.manages_checkout` decides who runs one. Parents are notified of every check-in and
   release (`app.notify_parents`). Reasons are in both `src/checkin/labels.ts` and the database check.
+  **Checking who has come** (`app.release_checks`, private; migration `…_release_checks.sql`; `src/checkin/ReleaseCheck.tsx` on the
+  duty board, check-out lists and the office's desk): staff releasing a child (`app.releases_child`) scan or type the adult's
+  pickup code (`pickup_code`, `app/carline-code.tsx`: ten minutes at most, only for people with a child to pick up), or choose them and
+  say how they know (`release_check`: photo ID, or known). The check is kept with the release it was made for. **The office's
+  mark** (`app.pickup_flags`; the student's page in People & access, `pickup_flag_set`; `checkin.manage` or `people.family`) is for
+  custody and the like: trigger `release_guard` refuses every release of a marked child (car line, check-out list, office) without a
+  check made by the same staff member in the last ten minutes, older apps included. Only the office and the staff releasing the
+  child read it (`pickup_flags`); never the family, other staff or the big screen, and the activity log leaves the note out. A new way
+  of releasing a child gets the trigger too.
 - **Excused Absence** (`absence_reports`; `app/forms/excused-absence.tsx`, Folder → Forms to Send to Office, listed in
   `src/schoolForms/office.ts`; Classes → Absences reported by parents; old `/absences` links redirect there): only a
   child's parents (`app.is_guardian_of`, never Family accounts) report absent (one or several days), arriving late or leaving
@@ -728,6 +762,13 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   buyer and leaders are told. Whatever gives out seats calls `app.lock_ticket_types` first. Buyers return to `WEB_APP` /
   `APP_SCHEME`, function secrets every deploy sets from the school's `app.json`. A kind of ticket always has a typed price
   (0 is free; `readTicketRows`).
+  **Refunds** (`app.ticket_refunds`, private; migration `…_ticket_refunds.sql`; `src/tickets/Refunds.tsx`): the event's leaders refund
+  some of an order's tickets or all (`ticket_refund_start`; ones already used at the door start unticked), or everyone once the event is cancelled (`ticket_refund_event`), through the
+  function's `/refund`. It's written down before any money moves, and the tickets stop working then (`tickets.refund_id`; every count and
+  read leaves them out) while their seats stay held. Stripe's yes (`ticket_refund_sent`) frees the seats and tells the buyer; its plain no
+  (`ticket_refund_refused`) makes the tickets good again; anything unclear stays 'asked' and is tried again by `settle`, which looks in
+  Stripe first, so it's never paid twice. A payment refunded whole in Stripe's dashboard voids its tickets too (`charge.refunded`). An
+  event with paid tickets can't be deleted until they're refunded.
   Wallet passes are made by the same function (`ticket_for_wallet` as the buyer; `ticket_pass` behind a signed
   ten-minute link). Card data never touches the app or the database. Stripe and Wallet keys are function secrets
   (DEVELOPING.md), never in the repo. Orders keep the event's title and time, so deleting an event keeps the payments.
@@ -871,8 +912,8 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   `app.require_permission()`; tables are read-only to clients (except `events`).
   Keep it that way — new write paths need a function + a DB test.
 - **Screens never wait on the people directory** (`src/api/session.ts`): everyone's profile (names, roles, grades, photo
-  paths, the photos' signed links; never emails or anything else) is kept on the phone per account and forgotten on
-  sign-out. **Someone's children never come from the directory alone** (`myChildren`, `myPickupChildren`): `peopleById` reads
+  paths, the photos' signed links; never emails or anything else) is kept on the phone, encrypted, per account and forgotten
+  on sign-out. **Someone's children never come from the directory alone** (`myChildren`, `myPickupChildren`): `peopleById` reads
   the ones it doesn't have yet and fails when it can't, and the screen says so and tries again (`src/CouldntLoad.tsx`), never
   "no children". `session()` answers from it and reloads the server's copy in the background a page at a time (at start, then
   every 15 minutes) and your own profile on its own; `onPeopleChange` tells screens. It waits only for your own profile on
@@ -926,7 +967,7 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
 - **Android Auto** = the car line only, in `modules/car-line` (Android-only local
   Expo module: CarLineCarService + a car pass in SharedPreferences). The Kotlin only
   compiles in the CI APK build, so check it after changes. Car passes may only ever
-  reach `car_carline_status` / `car_carline_check_in`.
+  reach `car_carline_status`, `car_carline_check_in`, `car_carline_on_my_way` and `car_carline_not_coming`.
 - **Approved accounts only.** `src/AccountGate.tsx` (mounted last in `app/_layout.tsx`) covers every
   screen until an approved account is signed in: the welcome screen (the Kingdom Heights shield, Log in /
   Create account) or Waiting for approval. **Without a connection** only an account this phone already knows as approved gets in,
@@ -937,6 +978,14 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   checks it's mounted. Database reads open to signed-out visitors (`anon`) stay as they are, but the app
   shows nothing until approval. Signing in (or being approved) there keeps it up for a moment while its shield
   flies into the Home tab button (`src/homeShield.ts`: the button registers itself and hides until the shield lands).
+- **Screen readers** (VoiceOver, TalkBack; `tests/accessibility.test.ts`): they read something you can tap as one thing, so it says it's a
+  button (`accessibilityRole`, "link" when it leaves the app) and what it does, and **nothing inside it can be reached**. A pop-up sheet
+  goes in `SheetBack` (`src/ui.tsx`), beside its tap-to-close area, never inside a Pressable; a small action in a row you can tap is
+  offered with `rowActions` too. A box needs an `accessibilityLabel` (its placeholder goes away), and so does a button that's only an
+  icon or a picture. Words in the accent color use `C.accentText`, or `readable()` on a color of their own (`src/contrast.ts`: 4.5 to 1);
+  what's only a color also says it in words. Text grows with the phone's text size: headings to double (`HEADING_GROWS`), the rest all the
+  way, so nothing that holds words gets a fixed width or height; only the bars' labels, counts and badges stay put. Motion that goes on
+  by itself stops when the device asks for less (`AccessibilityInfo.isReduceMotionEnabled`).
 - **Every screen has a way back.** `app/_layout.tsx` sets `unstable_settings.initialRouteName
   = '(tabs)'`, so a screen opened straight from a link (khroyals://…, a web address, a
   notification that starts the app) still has the tabs underneath and a back button. Keep it.

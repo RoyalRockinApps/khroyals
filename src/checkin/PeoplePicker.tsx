@@ -7,13 +7,8 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { checkoutPeople, errorText, type CheckoutPerson } from '../api/connect';
-import { RELATIONSHIPS } from '../carline/PickupPeople';
 import { C, Loading, P } from '../ui';
-
-const relationLabel = (r: string) => (
-  r === 'mother' ? 'Mother' : r === 'father' ? 'Father' : r === 'parent' ? 'Parent' : r === 'family' ? 'Family'
-    : RELATIONSHIPS.find(([k]) => k === r)?.[1] ?? 'Approved pickup'
-);
+import { relationLabel } from './labels';
 
 export function PeoplePicker({ studentId, chosen, onChoose }: { studentId: string; chosen: string | null; onChoose: (p: CheckoutPerson) => void }) {
   const [people, setPeople] = useState<CheckoutPerson[] | null>(null);

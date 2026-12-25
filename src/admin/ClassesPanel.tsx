@@ -28,7 +28,7 @@ function TeacherSearch({ onPick }: { onPick: (p: AdminPerson) => void }) {
   return (
     <View style={{ gap: 6 }}>
       <Field label="Teacher" placeholder="Search teachers and staff" value={q} onChangeText={setQ} />
-      {hits.map((p) => <Text key={p.id} style={{ color: C.primary }} onPress={() => { setQ(''); onPick(p); }}>→ {name(p)}</Text>)}
+      {hits.map((p) => <Text accessibilityRole="button" key={p.id} style={{ color: C.primary }} onPress={() => { setQ(''); onPick(p); }}>→ {name(p)}</Text>)}
     </View>
   );
 }
@@ -47,7 +47,7 @@ function StudentSearch({ exclude, onPick }: { exclude: string[]; onPick: (x: Adm
     <View style={{ gap: 6 }}>
       <Field label="Add a student" placeholder="Search students" value={q} onChangeText={setQ} />
       {hits.map((x) => (
-        <Text key={x.id} style={{ color: C.primary }} onPress={() => { setQ(''); onPick(x); }}>+ {name(x)} <Text style={{ color: C.muted }}>· {gradeLabel(x.grade)}</Text></Text>
+        <Text accessibilityRole="button" key={x.id} style={{ color: C.primary }} onPress={() => { setQ(''); onPick(x); }}>+ {name(x)} <Text style={{ color: C.muted }}>· {gradeLabel(x.grade)}</Text></Text>
       ))}
     </View>
   );
@@ -67,7 +67,7 @@ function NewSection({ onDone }: { onDone: () => void }) {
     <Card style={{ gap: 10 }}>
       <H>New class</H>
       <Field label="Class name" placeholder="e.g. English 10 – Period 3" value={title} onChangeText={setTitle} maxLength={80} />
-      {teacher ? <P>Teacher: <Text style={{ fontWeight: '700' }}>{name(teacher)}</Text> <Text style={{ color: C.primary }} onPress={() => setTeacher(null)}>Change</Text></P>
+      {teacher ? <P>Teacher: <Text style={{ fontWeight: '700' }}>{name(teacher)}</Text> <Text accessibilityRole="button" style={{ color: C.primary }} onPress={() => setTeacher(null)}>Change</Text></P>
         : <TeacherSearch onPick={setTeacher} />}
       <View style={s.row}>
         <View style={{ flex: 1 }}><Button label={busy ? 'Saving…' : 'Add class'} disabled={busy} onPress={save} /></View>
@@ -96,7 +96,7 @@ function SectionCard({ sec, onChange }: { sec: AdminSection; onChange: () => voi
           <Text style={{ fontSize: 16, fontWeight: '800', color: C.ink }}>{sec.name}</Text>
           <P muted>{sec.leadName ? `Taught by ${sec.leadName}` : 'No teacher yet'} · {sec.students} student{sec.students === 1 ? '' : 's'}</P>
         </View>
-        <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => setOpen(!open)}>{open ? 'Done' : 'Edit'}</Text>
+        <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => setOpen(!open)}>{open ? 'Done' : 'Edit'}</Text>
       </View>
       {open && (
         <View style={{ gap: 10 }}>
@@ -105,7 +105,7 @@ function SectionCard({ sec, onChange }: { sec: AdminSection; onChange: () => voi
             {title.trim() !== sec.name && !!title.trim() && <Button label="Save" onPress={() => save({ name: title.trim() })} />}
           </View>
           {changingTeacher ? <TeacherSearch onPick={(p) => { setChangingTeacher(false); save({ leadId: p.id }); }} />
-            : <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => setChangingTeacher(true)}>{sec.leadName ? 'Change the teacher' : 'Choose a teacher'}</Text>}
+            : <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => setChangingTeacher(true)}>{sec.leadName ? 'Change the teacher' : 'Choose a teacher'}</Text>}
           {!students ? <Loading /> : (
             <View style={{ gap: 6 }}>
               {students.length === 0 && <P muted>No students yet.</P>}
@@ -113,13 +113,13 @@ function SectionCard({ sec, onChange }: { sec: AdminSection; onChange: () => voi
                 <View key={x.id} style={s.row}>
                   <Text style={{ flex: 1, color: C.ink }}>{name(x)} <Text style={{ color: C.muted }}>· {gradeLabel(x.grade)}</Text></Text>
                   {!x.hasLogin && <Chip label="No login" color={C.muted} />}
-                  <Text style={{ color: C.danger, fontWeight: '600' }} onPress={() => member(x.id, false)}>Remove</Text>
+                  <Text accessibilityRole="button" style={{ color: C.danger, fontWeight: '600' }} onPress={() => member(x.id, false)}>Remove</Text>
                 </View>
               ))}
               <StudentSearch exclude={students.map((x) => x.id)} onPick={(x) => member(x.id, true)} />
             </View>
           )}
-          <Text style={{ color: C.danger, fontWeight: '600' }}
+          <Text accessibilityRole="button" style={{ color: C.danger, fontWeight: '600' }}
             onPress={() => ask('Remove this class?', `${sec.name} and its assignments go away. Conversations with its teacher stay.`, 'Remove',
               () => adminDeleteSection(sec.id).then(onChange).catch(fail))}>
             Remove this class

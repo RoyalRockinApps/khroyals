@@ -28,10 +28,10 @@ export default function About() {
       {school.logo && <AutoImage uri={school.logo} contain maxHeight={110} />}
 
       {moreMenu(navigation, footer).map((n) => n.items ? (
-        <Card key={n.label} onPress={() => setOpen(open === n.label ? null : n.label)}>
+        <Card key={n.label} onPress={() => setOpen(open === n.label ? null : n.label)} accessible={open !== n.label} accessibilityState={{ expanded: open === n.label }}>
           <Text style={{ fontSize: 16, fontWeight: '700', color: C.ink }}>{n.label}  {open === n.label ? '▾' : '▸'}</Text>
           {open === n.label && n.items.map((it) => (
-            <Text key={it.label} onPress={() => openLink(it.url)} style={{ paddingVertical: 8, fontSize: 15, color: C.primary }}>
+            <Text accessibilityRole="link" key={it.label} onPress={() => openLink(it.url)} style={{ paddingVertical: 8, fontSize: 15, color: C.primary }}>
               {it.label}{external(it.url) ? '  ↗' : ''}
             </Text>
           ))}
@@ -49,16 +49,16 @@ export default function About() {
           <View key={c.name} style={{ gap: 2, marginBottom: 6 }}>
             <Text style={{ fontWeight: '700', color: C.ink }}>{c.name} <Text style={{ color: C.muted, fontWeight: '400' }}>· {c.grades}</Text></Text>
             <P>{c.line1}{'\n'}{c.city}, {c.state} {c.zip}</P>
-            <Text style={{ color: C.primary }} onPress={() => Linking.openURL(`tel:${c.phone.replace(/\D/g, '')}`)}>{c.phone}</Text>
+            <Text accessibilityRole="link" style={{ color: C.primary }} onPress={() => Linking.openURL(`tel:${c.phone.replace(/\D/g, '')}`)}>{c.phone}</Text>
           </View>
         )) ?? (<>
           <P>{school.address.line1}{'\n'}{school.address.city}, {school.address.state} {school.address.zip}</P>
-          <Text style={{ color: C.primary }} onPress={() => Linking.openURL(`tel:${school.phone.replace(/\D/g, '')}`)}>{school.phone}</Text>
+          <Text accessibilityRole="link" style={{ color: C.primary }} onPress={() => Linking.openURL(`tel:${school.phone.replace(/\D/g, '')}`)}>{school.phone}</Text>
         </>)}
-        <Text style={{ color: C.primary }} onPress={() => Linking.openURL(`mailto:${school.email}`)}>{school.email}</Text>
-        <Text style={{ color: C.primary }} onPress={() => Linking.openURL(`mailto:${school.admissionsEmail}`)}>{school.admissionsEmail}</Text>
+        <Text accessibilityRole="link" style={{ color: C.primary }} onPress={() => Linking.openURL(`mailto:${school.email}`)}>{school.email}</Text>
+        <Text accessibilityRole="link" style={{ color: C.primary }} onPress={() => Linking.openURL(`mailto:${school.admissionsEmail}`)}>{school.admissionsEmail}</Text>
         <View style={{ flexDirection: 'row', gap: 16, marginTop: 4 }}>
-          {social.map((x) => <Text key={x.service} style={{ color: C.primary, fontWeight: '700' }} onPress={() => Linking.openURL(x.url)}>{x.service}</Text>)}
+          {social.map((x) => <Text accessibilityRole="link" key={x.service} style={{ color: C.primary, fontWeight: '700' }} onPress={() => Linking.openURL(x.url)}>{x.service}</Text>)}
         </View>
       </Card>
 

@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { isSchoolStaff, live, me, myLocationConsent, onAuthChange, session, setLocationConsent } from '../api/connect';
-import { C } from '../ui';
+import { C, HEADING_GROWS } from '../ui';
 import { SCHOOL } from '../school';
 import { alertsNow, refreshAlerts, useAlerts } from './liveAlerts';
 import { activeAlerts, alertsClear } from './watch';
@@ -56,7 +56,7 @@ export function LocationConsent() {
       <ScrollView style={{ backgroundColor: '#fff' }}
         contentContainerStyle={{ padding: 24, paddingTop: insets.top + 32, paddingBottom: insets.bottom + 24, gap: 16, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
         <MaterialCommunityIcons name="map-marker-radius" size={56} color={NAVY} />
-        <Text style={{ fontSize: 26, fontWeight: '900', color: NAVY }} accessibilityRole="header">Your location in an emergency</Text>
+        <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 26, fontWeight: '900', color: NAVY }} accessibilityRole="header">Your location in an emergency</Text>
         <Text style={{ fontSize: 17, lineHeight: 25, color: C.ink }}>
           When there’s a critical alert (an active threat, severe weather or another danger) and you tap I’m safe or I need help,{' '}
           {SCHOOL.appName} can send where you are along with your answer, so the office can find you and get help to you faster.
@@ -77,7 +77,7 @@ export function LocationConsent() {
         </Text>
         <Pressable disabled={busy} onPress={() => answer(true)} accessibilityRole="button"
           style={({ pressed }) => ({ backgroundColor: NAVY, borderRadius: 14, padding: 16, alignItems: 'center', opacity: pressed || busy ? 0.7 : 1 })}>
-          <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800' }}>Yes, share my location with alert answers</Text>
+          <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800', textAlign: 'center' }}>Yes, share my location with alert answers</Text>
         </Pressable>
         <Pressable disabled={busy} onPress={() => answer(false)} accessibilityRole="button" style={{ padding: 12, alignItems: 'center' }}>
           <Text style={{ color: NAVY, fontSize: 16, fontWeight: '700' }}>No thanks</Text>

@@ -184,6 +184,11 @@ function school({ rows = [], role = 'teacher', answers = [], down = [], duty = t
       ...base, 'expo-router': focus, '@expo/vector-icons': icons, '../api/connect': connect, '../carline/time': { clock: () => '12 PM' },
       './AlertParts': parts, './kinds': kinds, './liveAlerts': liveAlerts, './watch': watch,
       './ping': { pingCleared: a => s.cleared.push(a.id), pingStarted: a => s.started.push(a.id) },
+      '../textSize': { HEADING_GROWS: 2 }, './OverEverything': fixture('src/alerts/OverEverything.tsx', {
+        ...base, 'react-native': { ...base['react-native'], Platform: { ...base['react-native'].Platform, OS: s.phone ?? base['react-native'].Platform.OS },
+          Keyboard: { ...base['react-native'].Keyboard, dismiss: () => { s.keyboardAway = (s.keyboardAway ?? 0) + 1; } } },
+        'react-native-screens': { FullWindowOverlay: 'overlay' },
+      }),
     }).AlertTakeover,
     details: () => fixture('app/alerts/index.tsx', {
       ...base, 'expo-router': focus, '@expo/vector-icons': icons, '../../src/api/connect': connect,
@@ -219,6 +224,21 @@ async function alerts(t, closed, { staff = true, answered = false } = {}) {
 test('An unanswered alert remains visible behind four closed alerts', async t => {
   assert.deepEqual((await alerts(t, 4)).visible(), ['alert-0']);
 });
+for (const phone of ['ios', 'android', 'web']) {
+  test('[A7] On ' + phone + ' an alert covers a sheet that is already open, with the keyboard away', async t => {
+    const page = school({ rows: [drill(0)] });
+    page.s.phone = phone;
+    const root = await page.open(t, 'takeover');
+    // iOS presents one Modal at a time and refuses the next, so there the alert goes in the window itself.
+    const [over, under] = phone === 'ios' ? ['overlay', 'Modal'] : ['Modal', 'overlay'];
+    assert.deepEqual([root.findAllByType(over).length, root.findAllByType(under).length], [1, 0]);
+    assert.equal(asking(root.findByType(over)).length, 1);
+    assert.equal(page.s.keyboardAway, 1);
+    page.s.rows[0].ended_at = '2026-11-02T16:00:00Z';
+    await page.update();
+    assert.match(words(root.findByType(over)), /All clear/, 'the all clear too');
+  });
+}
 test('An answer suppresses the corresponding alert', async t => {
   assert.deepEqual((await alerts(t, 0, { answered: true })).visible(), []);
 });
@@ -471,7 +491,7 @@ function dismissal({ role = 'teacher', line = { state: 'open' } } = {}) {
   const useFreshLine = fixture('src/carline/useFreshLine.ts', { react: React, 'react-native': native, 'expo-router': focus, '../api/connect': connect, './freshLine': fresh });
   const ui = { Button: 'button', C: {}, s: {}, Card: 'card', H: 'h1', P: 'p', Loading: 'loading' };
   const onTheWay = require('../src/carline/onTheWay.ts');
-  const duty = fixture('src/carline/DutyView.tsx', { react: React, 'react-native': native, '@expo/vector-icons': icons, 'expo-router': focus, '../api/connect': connect,
+  const duty = fixture('src/carline/DutyView.tsx', { '../checkin/ReleaseCheck': { PickupNote: 'note', ReleaseCheck: 'releasecheck' }, '../checkin/useFlags': { useFlags: () => [s.flags ?? {}, () => { s.asked = true; }] }, react: React, 'react-native': native, '@expo/vector-icons': icons, 'expo-router': focus, '../api/connect': connect,
     '../ui': ui, './format': format, './location': { distanceLabel: () => '' }, './onTheWay': onTheWay, './TrafficFlow': { TrafficFlow: 'map' }, './VehicleIcon': { VehicleIcon: 'icon' }, './freshLine': fresh });
   // Long timers (opening and closing time) are run by the test; the rest are the hook's own.
   const timers = { setTimeout: (fn, ms) => s.timers.push({ fn, ms }), clearTimeout: n => { if (s.timers[n - 1]) s.timers[n - 1].fn = null; } };
@@ -480,10 +500,9 @@ function dismissal({ role = 'teacher', line = { state: 'open' } } = {}) {
       '../src/carline/DutyView': duty, '../src/carline/ParentView': { ParentView: 'parents' }, '../src/carline/Transfers': { TransferAsks: 'asks' }, '../src/carline/board': board,
       '../src/carline/format': format, '../src/carline/freshLine': fresh, '../src/carline/time': time, '../src/carline/useFreshLine': useFreshLine,
       '../src/staffView': { useStaffView: staff }, '../src/ui': ui, '../src/ManageButton': {}, '../src/school': { SCHOOL: {} } }, timers).default,
-    big: () => fixture('app/carline-board.tsx', { react: React, 'react-native': native, 'expo-router': focus, '@expo/vector-icons': icons, 'expo-keep-awake': { useKeepAwake() {} },
-      '../src/api/connect': connect, '../src/carline/board': board, '../src/carline/festive': require('../src/carline/festive.ts'), '../src/calendar/past': require('../src/calendar/past.ts'),
-      '../src/carline/Fanfare': {}, '../src/carline/SeasonScene': { SeasonScene: 'scene', Snowfall: 'snow' }, '../src/carline/format': format, '../src/carline/useFreshLine': useFreshLine,
-      '../src/carline/VehicleIcon': { VehicleIcon: 'icon' }, '../src/carline/onTheWay': onTheWay, '../src/ui': ui, '../src/school': { SCHOOL: {} }, '@school/assets/icon.png': 1 }).default,
+    big: () => fixture('app/carline-board.tsx', { react: React, 'react-native': native, 'expo-router': focus, 'expo-keep-awake': { useKeepAwake() {} },
+      '../src/api/connect': connect, '../src/calendar/past': require('../src/calendar/past.ts'), '../src/carline/BigBoard': bigBoard(native, ui),
+      '../src/carline/useFreshLine': useFreshLine, '../src/school': { SCHOOL: {} } }).default,
   };
   const act = fn => React.act(async () => { await fn(); });
   return {
@@ -492,6 +511,13 @@ function dismissal({ role = 'teacher', line = { state: 'open' } } = {}) {
     signIn: person => act(() => { s.person = person; authChanged(); }),
     release: i => act(() => s.hold.splice(i, 1)[0]()),
   };
+}
+/** The big screen's real drawing, which staff's board and a paired TV share. */
+function bigBoard(native, ui) {
+  return fixture('src/carline/BigBoard.tsx', { react: React, 'react-native': native, '@expo/vector-icons': { Ionicons: 'icon', MaterialCommunityIcons: 'icon' },
+    './board': require('../src/carline/board.ts'), './festive': require('../src/carline/festive.ts'), '../calendar/past': require('../src/calendar/past.ts'),
+    './Fanfare': {}, './SeasonScene': { SeasonScene: 'scene', Snowfall: 'snow' }, './format': { ...require('../src/carline/time.ts'), gradeLabel: g => 'Grade ' + g },
+    './VehicleIcon': { VehicleIcon: 'icon' }, './onTheWay': require('../src/carline/onTheWay.ts'), '../ui': ui, '../school': { SCHOOL: {} }, '@school/assets/icon.png': 1 });
 }
 const has = (root, text) => words(root).includes(text);
 const tap = (root, label) => React.act(async () => root.findAll(el => typeof el.type === 'string' && el.props.onPress && has(el, label)).at(-1).props.onPress());
@@ -526,6 +552,37 @@ for (const name of ['phone', 'big']) {
     assert.ok(has(root, 'PICKED UP TODAY') && !has(root, 'Not updating'));
   });
 }
+test('A TV nobody signs in on shows only a code, then the board, and nothing of it once the line is over', async t => {
+  const native = { ...base['react-native'], ActivityIndicator: 'spinner', Image: 'img', useWindowDimensions: () => ({ width: 1920, height: 1080 }),
+    Animated: { Value: class { interpolate() { return 0; } setValue() {} }, View: 'View', stagger: () => ({ start() {}, stop() {} }), timing() {} }, Easing: { quad: 0, out: x => x } };
+  const school = { state: 'waiting' }, stored = {}, asked = [], timers = [];
+  let codes = 0;
+  const later = { setTimeout: (fn, ms) => timers.push({ fn, ms }), clearTimeout: n => { if (timers[n - 1]) timers[n - 1].fn = null; } };
+  const at = '2026-12-14T20:50:00Z';
+  const { default: Tv } = fixture('app/tv.tsx', { react: React, 'react-native': native, 'expo-router': { Stack: { Screen: 'header' } }, 'expo-keep-awake': { useKeepAwake() {} },
+    '../src/api/connect': { live: true, carlineScreenStart: async () => ({ key: 'key' + ++codes, code: '12345' + codes }), carlineScreenView: async key => { asked.push(key); return school.view ?? { state: 'waiting' }; } },
+    '../src/api/vault': { __esModule: true, default: { getItem: async k => stored[k] ?? null, setItem: async (k, v) => { stored[k] = v; }, removeItem: async k => { delete stored[k]; } } },
+    '../src/carline/board': require('../src/carline/board.ts'), '../src/carline/BigBoard': bigBoard(native, { C: {} }),
+    '../src/carline/tv': fixture('src/carline/tv.ts', {}, later), '../src/school': { SCHOOL: {} } });
+  const { root } = await render(t, Tv);
+  const look = () => React.act(async () => { const due = timers.filter(x => x.fn && x.ms <= 5000); for (const x of due) { const { fn } = x; x.fn = null; fn(); } await new Promise(setImmediate); });
+  const has = (_, text) => words(root).replace(/\s+/g, ' ').includes(text);
+  await React.act(() => new Promise(setImmediate));
+  assert.ok(has(root, '123 451'));
+  await look();
+  assert.ok(has(root, '123 451') && !has(root, 'STUDENT'));
+  school.view = { state: 'on', left: 600, coming: [], breaks: [], config: { start: '14:45', end: '15:30', line: { state: 'open' } },
+    board: [{ id: 'p1', status: 'waiting', via: 'app', arrivedAt: at, pickedUpAt: null, number: '12', name: 'Ava Reyes', grade: 3, parent: 'Rosa Reyes', vehicle: null, vehicleColor: null, vehicleKind: null }] };
+  await look();
+  assert.ok(has(root, 'Ava Reyes') && !has(root, '123 451'));
+  assert.equal(root.findAllByProps({ label: 'Close board' }).length, 0, 'no way into the app from it');
+  school.view = { state: 'ended' };
+  await look();
+  assert.ok(!has(root, 'Ava Reyes'));
+  await look();
+  assert.ok(has(root, '123 452'));
+  assert.deepEqual(asked.filter(k => k !== 'key1' && k !== 'key2'), []);
+});
 test('[P2] Confirming moves the child down at once, and a look from before the tap changes nothing', async t => {
   const page = dismissal();
   const root = await page.open(t, 'phone');
@@ -571,4 +628,75 @@ test('The car line of one account is never shown to the next', async t => {
   await page.signIn({ id: 'dan', firstName: 'Dan', lastName: 'Ortiz', schoolRole: 'teacher' });
   assert.ok(!has(root, 'Ava Reyes'));
   assert.equal(root.findAllByType('loading').length, 1);
+});
+
+const labelled = ({ label, ...props }) => React.createElement('button', props, label);
+test('Refunding part of an order asks first, sends only the chosen tickets, and says when it is not done yet', async t => {
+  const sent = [], asked = [];
+  let result = { sent: 0, refused: 0, waiting: 1 };
+  const labels = require('../src/tickets/labels.ts');
+  const { SaleCard, RefundEveryone } = fixture('src/tickets/Refunds.tsx', { react: React, 'react-native': base['react-native'], '@expo/vector-icons': { Ionicons: 'icon' }, './labels': labels,
+    '../api/connect': { refundTickets: async x => { sent.push(x); return result; }, errorText: e => e.message },
+    '../ui': { Button: labelled, C: {}, s: {}, Card: 'card', P: 'p', ask: (title, message, yes, go) => asked.push({ title, message, yes, go }) } });
+  const ticket = (id, priceCents, refund = null) => ({ id, type: 'Seat ' + id, priceCents, admitted: false, refund });
+  const order = { id: 'o', buyer: 'Rosa Reyes', totalCents: 2250, paidAt: '2026-12-01T18:00:00Z', tickets: '3 Seat', admitted: 0, count: 2, refundedCents: 750,
+    items: [ticket('a', 750), ticket('b', 750), ticket('c', 750, 'sent')] };
+  let reloads = 0;
+  const { root } = await render(t, SaleCard, { o: order, onDone: () => reloads++ });
+  assert.ok(has(root, '$7.50 refunded'));
+  await tap(root, 'Refund');
+  assert.ok(has(root, 'Seat a') && !has(root, 'Seat c'), 'only what is left');
+  await tap(root, 'Seat a');
+  await tap(root, 'Refund $7.50');
+  assert.deepEqual([sent, asked[0].title], [[], 'Refund Rosa Reyes $7.50?'], 'nothing before the answer');
+  assert.match(asked[0].message, /stop working at the door.*can't be undone/);
+  await React.act(async () => asked[0].go());
+  assert.deepEqual([sent, reloads], [[{ orderId: 'o', ticketIds: ['b'] }], 1]);
+  assert.match(words(root), /still on the way: the app keeps trying/);
+  // A cancelled event: everyone who still has tickets, in one go.
+  const event = { eventId: 'e', cancelled: true };
+  const all = (await render(t, RefundEveryone, { ev: event, sales: [order], onDone() {} })).root;
+  await tap(all, 'Refund everyone $15');
+  result = { sent: 1, refused: 0, waiting: 0 };
+  await React.act(async () => asked[1].go());
+  assert.deepEqual(sent[1], { eventId: 'e' });
+  assert.equal(words((await render(t, RefundEveryone, { ev: { ...event, cancelled: false }, sales: [order], onDone() {} })).root), '');
+});
+
+test('A child the office marked has no Picked up button, only the check; the others keep theirs', async t => {
+  const page = dismissal();
+  const root = await page.open(t, 'phone');
+  assert.ok(has(root, 'Picked up'));
+  page.s.flags = { ava: 'Only the mother.' };
+  await page.update();
+  assert.equal(root.findAll(el => el.type === 'note').length, 1);
+  assert.ok(!has(root, 'Picked up'));
+  await tap(root, 'Check who’s here');
+  const check = root.findAll(el => el.type === 'releasecheck')[0];
+  assert.deepEqual([check.props.child.id, check.props.note], ['ava', 'Only the mother.']);
+});
+test('Checking who has come: nothing is released before the school says they are on the list', async t => {
+  const asked = [], released = [];
+  let answer = { ok: false, message: 'Omar isn\'t on Ava\'s pickup list. Keep Ava with you and call the office.' };
+  const { ReleaseCheck } = fixture('src/checkin/ReleaseCheck.tsx', { react: React, 'react-native': { ...base['react-native'], TextInput: 'input', Platform: { OS: 'ios' } }, '@expo/vector-icons': { Ionicons: 'icon' },
+    'expo-camera': { CameraView: 'camera', useCameraPermissions: () => [{ granted: true }, async () => {}] }, '../school': { SCHOOL: { appName: 'App' } }, './labels': require('../src/checkin/labels.ts'),
+    './PeoplePicker': { PeoplePicker: 'picker' }, '../ui': { Avatar: 'avatar', Button: labelled, C: {}, P: 'p', s: {} },
+    '../api/connect': { errorText: e => e.message, getUser: () => null, checkRelease: async (id, by) => { asked.push([id, by]); return answer; } } });
+  const { root } = await render(t, ReleaseCheck, { child: { id: 'ava', name: 'Ava Reyes' }, note: 'Only the mother.', onRelease: p => { released.push(p.id); } });
+  const release = () => root.findAll(el => el.type === 'button' && /^Release/.test(words(el))).length;
+  await tap(root, 'Scan their pickup code');
+  const camera = root.findAll(el => el.type === 'camera')[0];
+  await React.act(async () => { for (let i = 0; i < 5; i++) camera.props.onBarcodeScanned({ data: 'PICKUP-AAAA1111' }); });
+  assert.deepEqual(asked, [['ava', { how: 'code', code: 'PICKUP-AAAA1111' }]], 'one question per scan');
+  assert.match(words(root), /isn't on Ava's pickup list/);
+  assert.equal(release(), 0);
+  // Chosen by hand: still nothing until they say how they know.
+  await React.act(async () => root.findAll(el => el.type === 'picker')[0].props.onChoose({ id: 'rosa', name: 'Rosa Reyes', relation: 'mother' }));
+  assert.equal(release(), 0);
+  answer = { ok: true, person: { id: 'rosa', name: 'Rosa Reyes', relation: 'mother' } };
+  await tap(root, 'I checked their photo ID');
+  assert.deepEqual(asked[1], ['ava', { how: 'photo_id', personId: 'rosa' }]);
+  assert.ok(has(root, 'Rosa Reyes') && !released.length);
+  await tap(root, 'Release Ava to Rosa');
+  assert.deepEqual(released, ['rosa']);
 });

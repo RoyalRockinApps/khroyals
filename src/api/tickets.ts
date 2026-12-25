@@ -4,7 +4,7 @@
  * accounts buy them through Stripe Checkout (the tickets Edge Function) and keep them in My Tickets
  * or Apple / Google Wallet. The database checks who may.
  */
-import type { AdmitResult, MyTicket, TicketEvent, TicketOrderStatus, TicketSale, TicketSetup } from './types';
+import type { AdmitResult, MyTicket, RefundResult, TicketEvent, TicketOrderStatus, TicketSale, TicketSetup } from './types';
 import { live, rpc, sb } from './client';
 
 const noServer = () => { throw new Error('Tickets need the school server; this build is running on demo data.'); };
@@ -47,6 +47,12 @@ export async function saveTicketEvent(eventId: string, t: {
 export async function ticketSales(eventId: string): Promise<TicketSale[]> {
   if (!live) return [];
   return (await rpc('ticket_sales', { p_event: eventId })) as TicketSale[];
+}
+
+/** Leaders: refund these tickets of an order, all of an order (no ticketIds), or everyone at a cancelled event. */
+export async function refundTickets(what: { orderId: string; ticketIds?: string[] } | { eventId: string }): Promise<RefundResult> {
+  if (!live) noServer();
+  return call<RefundResult>('refund', what);
 }
 
 /** Leaders at the door: a scanned QR code or a typed short code. */

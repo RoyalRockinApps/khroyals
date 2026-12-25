@@ -33,6 +33,7 @@ reports that its baseline should be retired.
 | [alert-reach](alert-reach.spec.cjs) | What the sender of a critical alert is told: the count of phones, one that couldn't be checked, and a send that failed, on a phone and in a browser |
 | [push-registration](push-registration.spec.cjs) | Whether the phone is really registered for pushes, the ring for an alert and the Emergency alerts card: slow, failed and repeated registrations, notifications turned off, the next account |
 | [shared-phone](shared-phone.spec.cjs) | The app's account modules together on one phone: every way an account leaves, the next family, restarts, a lost connection and late answers |
+| [phone-storage](phone-storage.spec.cjs) | What a phone keeps about people: the encrypted store with the real Supabase client, updating from an app that kept it in the clear, a phone nobody has unlocked, copied files, and what goes after a week offline |
 | [shared-device](shared-device.spec.cjs) | Conversation previews, notification counts and Android Auto pass changes during account switches |
 | [accounts](accounts.spec.cjs) | Home cache ownership, auth events, writes in flight, sign-out, MFA prompts, retries |
 | [screens](screens.spec.cjs) | React approval gate, device choice, active alerts, responses and all-clear |

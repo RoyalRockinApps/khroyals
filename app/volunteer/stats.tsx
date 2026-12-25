@@ -18,7 +18,7 @@ import { MfaGate } from '../../src/comms/MfaGate';
 import { addDays, busyReason, dayLabel, hours, schoolYearStart } from '../../src/volunteer/attendance';
 import { GREEN, QuantityStepper, Section } from '../../src/volunteer/parts';
 import { VolunteerGate } from '../../src/volunteer/VolunteerGate';
-import { Button, C, Card, Chip, Field, H, Loading, P, s, useBottomInset } from '../../src/ui';
+import { Button, C, Card, Chip, Field, H, Loading, P, s, useBottomInset, HEADING_GROWS } from '../../src/ui';
 
 type Range = '30' | 'year' | 'last' | 'all';
 type Sort = 'hours' | 'shifts' | 'noShows' | 'name';
@@ -119,7 +119,7 @@ function Stats({ me }: { me: Person }) {
         ) : (
           <P muted>
             {`Flagged at ${limits.hours} hours or ${limits.shifts} shifts in the last 30 days (leading counts), or ${limits.shifts} shifts signed up for in the next 30.`}
-            {limits.canEdit && <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => setEditing({ hours: limits.hours, shifts: limits.shifts })}> Change</Text>}
+            {limits.canEdit && <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => setEditing({ hours: limits.hours, shifts: limits.shifts })}> Change</Text>}
           </P>
         )}
       </Section>
@@ -154,7 +154,7 @@ function Chips<T extends string>({ value, onChange, options, small }: { value: T
 function Tile({ value, label, color }: { value: string; label: string; color: string }) {
   return (
     <View style={[s.card, { flexBasis: '47%', flexGrow: 1, padding: 14, gap: 2 }]} accessible accessibilityLabel={`${value} ${label}`}>
-      <Text style={{ fontSize: 26, fontWeight: '900', color, fontVariant: ['tabular-nums'] }}>{value}</Text>
+      <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 26, fontWeight: '900', color, fontVariant: ['tabular-nums'] }}>{value}</Text>
       <Text style={{ color: C.muted, fontWeight: '600' }}>{label}</Text>
     </View>
   );

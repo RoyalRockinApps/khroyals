@@ -15,7 +15,7 @@ import { GOLD, NAVY } from '../../src/sports/ui';
 import { Flashcard } from '../../src/study/Flashcard';
 import { answer, finished, shuffle, startSession, type StudySession } from '../../src/study/session';
 import { GREEN, StudyClosed, oops, useStudyAccess } from '../../src/study/ui';
-import { Button, C, Card, Loading, P, s } from '../../src/ui';
+import { Button, C, Card, Loading, P, s, HEADING_GROWS } from '../../src/ui';
 
 type Loaded = { cards: StudyCard[]; deckNames: Record<string, string>; title: string };
 
@@ -182,7 +182,7 @@ function Summary({ session }: { session: StudySession<StudyCard> }) {
       <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: all ? `${GREEN}22` : `${GOLD}33`, alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name={all ? 'trophy' : 'ribbon'} size={44} color={all ? GREEN : '#B45309'} />
       </View>
-      <Text style={{ fontSize: 24, fontWeight: '900', color: NAVY }}>{all ? 'Perfect!' : 'Nice work!'}</Text>
+      <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 24, fontWeight: '900', color: NAVY }}>{all ? 'Perfect!' : 'Nice work!'}</Text>
       <Text style={{ fontSize: 16, color: C.ink, textAlign: 'center' }}>
         {`You knew ${first} of ${session.total} ${session.total === 1 ? 'card' : 'cards'} the first time.`}
       </Text>

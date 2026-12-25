@@ -64,7 +64,7 @@ export function AlbumForm({ initial, categories, canNotify, onSaved, onCancel }:
       )}
       <Button label={busy ? 'Saving…' : d.id ? 'Save changes' : 'Create and add photos'} onPress={save}
         disabled={busy || !d.title.trim() || !d.takenOn || !d.categoryId} />
-      <Text style={{ color: C.muted, textAlign: 'center' }} onPress={onCancel}>Cancel</Text>
+      <Text accessibilityRole="button" style={{ color: C.muted, textAlign: 'center' }} onPress={onCancel}>Cancel</Text>
     </Card>
   );
 }

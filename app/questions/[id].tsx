@@ -85,25 +85,25 @@ function Detail({ id, me }: { id: string; me: Person }) {
             <View style={s.row}>
               <Text style={{ flex: 1, fontWeight: '700', color: C.ink }}>Route this question</Text>
               {q.assigneeId && (
-                <Text style={{ color: C.danger, fontWeight: '600' }}
+                <Text accessibilityRole="button" style={{ color: C.danger, fontWeight: '600' }}
                   onPress={() => act(() => questionAssign(q.id, null))}>Unassign</Text>
               )}
             </View>
             {find === null ? (
-              <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => setFind('')}>
+              <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => setFind('')}>
                 {q.assigneeId ? 'Reassign to someone else' : 'Assign to faculty or staff'}
               </Text>
             ) : (
               <View style={{ gap: 6 }}>
-                <TextInput style={[s.input, { padding: 10 }]} placeholder="Search faculty and staff" value={find} onChangeText={setFind} autoFocus />
+                <TextInput style={[s.input, { padding: 10 }]} placeholder="Search faculty and staff" accessibilityLabel="Search faculty and staff" value={find} onChangeText={setFind} autoFocus />
                 {matches.map((p) => (
-                  <Text key={p.id} style={{ color: C.primary, paddingVertical: 4 }}
+                  <Text accessibilityRole="button" key={p.id} style={{ color: C.primary, paddingVertical: 4 }}
                     onPress={() => ask('Assign this question?', `${p.firstName} ${p.lastName} will be notified and can answer it.`, 'Assign',
                       () => act(() => questionAssign(q.id, p.id), () => setFind(null)))}>
                     + {p.firstName} {p.lastName} · {p.schoolRole}
                   </Text>
                 ))}
-                <Text style={{ color: C.muted }} onPress={() => setFind(null)}>Cancel</Text>
+                <Text accessibilityRole="button" style={{ color: C.muted }} onPress={() => setFind(null)}>Cancel</Text>
               </View>
             )}
           </Card>
@@ -115,7 +115,7 @@ function Detail({ id, me }: { id: string; me: Person }) {
         {q.status === 'closed' && <P muted>This question is closed. {asker ? 'Replying opens it again.' : ''}</P>}
 
         {q.status !== 'closed' && (
-          <Text style={{ color: C.muted, fontWeight: '600', marginTop: 4 }}
+          <Text accessibilityRole="button" style={{ color: C.muted, fontWeight: '600', marginTop: 4 }}
             onPress={() => ask(asker ? 'Mark as resolved?' : 'Close this question?', asker ? 'You can still read it later.' : 'It leaves the waiting list.',
               asker ? 'Resolved' : 'Close', () => act(() => questionClose(q.id)))}>
             {asker ? 'Mark as resolved' : 'Close this question'}

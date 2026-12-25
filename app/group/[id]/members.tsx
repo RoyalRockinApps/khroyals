@@ -47,7 +47,8 @@ export default function Members() {
         const u = getUser(m.userId);
         const muted = m.mutedUntil && new Date(m.mutedUntil) > new Date();
         return (
-          <Card key={m.userId} onPress={() => setOpen(open === m.userId ? null : m.userId)}>
+          <Card key={m.userId} onPress={() => setOpen(open === m.userId ? null : m.userId)} accessible={open !== m.userId}
+            accessibilityState={{ expanded: open === m.userId }}>
             <View style={[s.row]}>
               {u && <Avatar person={u} size={32} />}
               <View style={{ flex: 1 }}>
@@ -64,17 +65,17 @@ export default function Members() {
               <View style={{ gap: 8 }}>
                 <View style={[s.row, { flexWrap: 'wrap' }]}>
                   {ROLES.map((r) => (
-                    <Text key={r} onPress={() => change(m.userId, { role: r })}
+                    <Text accessibilityRole="button" accessibilityState={{ selected: m.role === r }} key={r} onPress={() => change(m.userId, { role: r })}
                       style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
                         backgroundColor: m.role === r ? C.primary : '#fff', color: m.role === r ? '#fff' : C.ink }}>{r}</Text>
                   ))}
                 </View>
                 <View style={[s.row, { flexWrap: 'wrap', gap: 14 }]}>
                   {muted
-                    ? <Text style={{ color: C.primary }} onPress={() => change(m.userId, { mutedUntil: null })}>Unmute</Text>
-                    : <Text style={{ color: C.primary }} onPress={() => change(m.userId, { mutedUntil: new Date(Date.now() + 24 * 3600e3).toISOString() })}>Mute 24h</Text>}
-                  <Text style={{ color: C.primary }} onPress={() => change(m.userId, { canPost: !m.canPost })}>{m.canPost ? 'Turn posting off' : 'Allow posting'}</Text>
-                  <Text style={{ color: C.danger }} onPress={() => change(m.userId, { remove: true })}>Remove</Text>
+                    ? <Text accessibilityRole="button" style={{ color: C.primary }} onPress={() => change(m.userId, { mutedUntil: null })}>Unmute</Text>
+                    : <Text accessibilityRole="button" style={{ color: C.primary }} onPress={() => change(m.userId, { mutedUntil: new Date(Date.now() + 24 * 3600e3).toISOString() })}>Mute 24h</Text>}
+                  <Text accessibilityRole="button" style={{ color: C.primary }} onPress={() => change(m.userId, { canPost: !m.canPost })}>{m.canPost ? 'Turn posting off' : 'Allow posting'}</Text>
+                  <Text accessibilityRole="button" style={{ color: C.danger }} onPress={() => change(m.userId, { remove: true })}>Remove</Text>
                 </View>
               </View>
             )}

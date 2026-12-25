@@ -17,7 +17,7 @@ export default function News() {
       ListHeaderComponent={<>{header}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
           {[null, ...data.categories].map((c) => (
-            <Text key={c ?? 'all'} onPress={() => setCat(c)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden',
+            <Text accessibilityRole="button" accessibilityState={{ selected: cat === c }} key={c ?? 'all'} onPress={() => setCat(c)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden',
               backgroundColor: cat === c ? C.primary : '#fff', color: cat === c ? '#fff' : C.ink, borderWidth: 1, borderColor: C.line }}>{c ?? 'All'}</Text>
           ))}
         </ScrollView></>}

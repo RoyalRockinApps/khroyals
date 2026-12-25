@@ -13,6 +13,7 @@ import { issueDate, listNewsletters, logExperiment, myVariant, type NewsletterSu
 import { schoolToday } from '../calendar/past';
 import { SCHOOL } from '../school';
 import { NEWS, RULE, RuledLines, SERIF, useMastheadFont } from './paper';
+import { HEADING_GROWS } from '../textSize';
 
 const KEY = 'royal_news_card';
 
@@ -56,7 +57,7 @@ export function NewsButton({ latest, onPress }: { latest: NewsletterSummary | nu
         shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2,
       })}>
       <RuledLines height={height} />
-      <Text style={[{ fontSize: 50, lineHeight: 66, textAlign: 'center', color: NEWS.accent }, script]}
+      <Text maxFontSizeMultiplier={HEADING_GROWS} style={[{ fontSize: 50, lineHeight: 66, textAlign: 'center', color: NEWS.accent }, script]}
         numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{SCHOOL.newsName}</Text>
       {latest && (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: -4 }}>

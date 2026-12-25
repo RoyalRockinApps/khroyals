@@ -1,8 +1,10 @@
 import { subscribeChanges } from './realtime';
-import { carlineConfigSchema } from './schemas';
+import { carlineConfigSchema, carlineScreensSchema } from './schemas';
 /** carline: internal API implementation. Screens import the connect facade. */
+import type { BigLine } from '../carline/BigBoard';
+import type { TvView } from '../carline/tv';
 import type { VehicleColor, VehicleKind } from '../carline/vehicles';
-import type { Arrival, BoardRow, CarlineConfig, ComingRow, OnTheWay, Person, Pickup, Spot, Vehicle } from './types';
+import type { Arrival, BoardRow, CarlineConfig, ComingRow, InsideRow, OnTheWay, Person, Pickup, Spot, Vehicle } from './types';
 import { live, rpc, run, sb } from './client';
 import { current, peopleById, session } from './session';
 import { toPickup, toVehicle } from './mappers';
@@ -89,9 +91,25 @@ export async function carlineOnWayMine(): Promise<OnTheWay[]> {
 /** Staff: who's on the way, soonest first. */
 export async function carlineComing(): Promise<ComingRow[]> { return rpc('carline_coming') as Promise<ComingRow[]>; }
 
+/** Staff: a class or some grades, for the display where they line up. Leaves out children who are gone, absent or staying. */
+export async function carlineInside(of: { section: string } | { grades: number[] }): Promise<InsideRow[]> {
+  return rpc('carline_inside', 'section' in of ? { p_section: of.section } : { p_grades: of.grades }) as Promise<InsideRow[]>;
+}
+
 export async function carlineSetConfig(c: { latitude: number; longitude: number; radius: number; start: string; end: string }): Promise<CarlineConfig> {
   return carlineConfigSchema.parse(await rpc('carline_set_config', { p_lat: c.latitude, p_lng: c.longitude, p_radius: c.radius, p_start: c.start, p_end: c.end }));
 }
+
+/** A TV asks for a code to show (nobody signed in): its own key, and the 6 digits someone at school types. */
+export async function carlineScreenStart() { return rpc('carline_screen_start') as Promise<{ key: string; code: string }>; }
+
+/** What the TV holding this key shows now. */
+export async function carlineScreenView(key: string): Promise<TvView<BigLine>> { return rpc('carline_screen_view', { p_key: key }) as Promise<TvView<BigLine>>; }
+
+/** Car line leads and the office: the TVs showing the line now; let the one showing a code show it; stop one. */
+export async function carlineScreens() { return carlineScreensSchema.parse(await rpc('carline_screens')); }
+export async function carlineScreenPair(code: string, name: string) { return carlineScreensSchema.parse(await rpc('carline_screen_pair', { p_code: code, p_name: name })); }
+export async function carlineScreenEnd(id: string) { return carlineScreensSchema.parse(await rpc('carline_screen_end', { p_id: id })); }
 
 /** Open the line for the rest of today (drills, demos, early dismissal), or close it again. */
 export async function carlineOpenNow(open: boolean): Promise<CarlineConfig> {

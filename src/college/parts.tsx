@@ -7,7 +7,7 @@ import { Linking, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { CollegeDate, CollegeOpportunity, CollegeProgress, CollegeStep, OpportunityStatus, TranscriptRequest } from '../api/connect';
 import { GOLD, NAVY } from '../sports/ui';
-import { C, Chip, P, s } from '../ui';
+import { C, Chip, P, rowActions, s } from '../ui';
 import { KIND_LABEL, MARK_LABEL, METHOD_LABEL, OPPORTUNITY_LABEL, STATUS_LABEL, activityLine, deadlineLine, progressLine, registerLine, yearShare } from './lists';
 
 const GREEN = '#15803D';
@@ -19,7 +19,8 @@ export const longDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateStr
 export function DateCard({ d, today, onPress }: { d: CollegeDate; today: string; onPress?: () => void }) {
   const reg = registerLine(d, today);
   return (
-    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
+    <Pressable onPress={onPress} disabled={!onPress} accessible={!!onPress} accessibilityRole={onPress ? 'button' : undefined}
+      {...rowActions(!!d.link && { label: 'Learn more', run: () => { Linking.openURL(d.link!); } })}
       style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: 14, gap: 6 }, pressed && { opacity: 0.85 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: NAVY, alignItems: 'center', justifyContent: 'center' }}>
@@ -86,7 +87,8 @@ export function OpportunityCard({ o, today, status, sub, onPress, children }: {
 }) {
   const due = deadlineLine(o.deadline, today);
   return (
-    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
+    <Pressable onPress={onPress} disabled={!onPress} accessible={!!onPress} accessibilityRole={onPress ? 'button' : undefined}
+      {...rowActions(!!o.link && { label: 'Learn more', run: () => { Linking.openURL(o.link!); } })}
       style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: 14, gap: 6 }, pressed && { opacity: 0.85 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: NAVY, alignItems: 'center', justifyContent: 'center' }}>

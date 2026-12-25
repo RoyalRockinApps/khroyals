@@ -61,7 +61,7 @@ export default function WriteIssue() {
         <P muted>{items} item{items === 1 ? '' : 's'}{headings.length ? `; sections: ${headings.join(', ')}` : ''}</P>
         {blocks.slice(0, 12).map((b, i) => (
           <View key={i} style={{ paddingVertical: 4, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
-            {b.kind === 'heading' && <Text style={{ fontWeight: '900', color: C.accent }}>{b.text}</Text>}
+            {b.kind === 'heading' && <Text style={{ fontWeight: '900', color: C.accentText }}>{b.text}</Text>}
             {b.kind === 'text' && (<>
               {!!b.title && <Text style={{ fontWeight: '800', color: C.ink }}>{b.title}</Text>}
               <Text style={{ color: C.muted }} numberOfLines={2}>{b.paragraphs.map((p) => p.map((x) => x.text).join('')).join(' ')}</Text>

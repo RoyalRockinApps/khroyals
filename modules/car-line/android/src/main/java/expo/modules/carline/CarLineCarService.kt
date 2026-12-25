@@ -2,8 +2,10 @@ package expo.modules.carline
 
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.location.Location
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.car.app.CarAppService
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
@@ -24,7 +26,9 @@ import kotlin.concurrent.thread
  * Android Auto: the car line on the car's screen. Parents see whether each
  * child is checked in, waiting (with their place in line) or picked up, and
  * tap "I'm here" to check in (with the phone's location; the school checks
- * the pickup radius). It uses the car pass the phone app saved at sign-in
+ * the pickup radius). "I'm on my way" tells the school when they'll get there
+ * (OnTheWay: only the minutes are sent), worked out again every two minutes
+ * while the car shows this screen. It uses the car pass the phone app saved at sign-in
  * (CarPass), so it works without opening the phone.
  */
 class CarLineCarService : CarAppService() {
@@ -46,10 +50,15 @@ class CarLineScreen(carContext: CarContext) : Screen(carContext), DefaultLifecyc
   private val main = Handler(Looper.getMainLooper())
   private var status: CarPass.Status? = null
   private var error: String? = null
-  private var busy = false
+  private var busy: String? = null   // what the pressed button says while it works
+  private var saidAt = 0L            // when "I'm on my way" was last sent from here
   private val refresher = object : Runnable {
     override fun run() {
-      fetch { CarPass.status(it) }
+      val due = onTheWay() && SystemClock.elapsedRealtime() - saidAt >= OnTheWay.REFRESH_MS
+      fetch { pass ->
+        if (!due) CarPass.status(pass)
+        else try { sayOnMyWay(pass) } catch (e: CarPass.CarLineException) { CarPass.status(pass) }   // the last time stays
+      }
       main.postDelayed(this, REFRESH_MS)
     }
   }
@@ -76,13 +85,36 @@ class CarLineScreen(carContext: CarContext) : Screen(carContext), DefaultLifecyc
     thread {
       try {
         val s = work(pass)
-        main.post { status = s; error = null; busy = false; invalidate() }
+        main.post { status = s; error = null; busy = null; invalidate() }
       } catch (e: CarPass.CarLineException) {
-        main.post { error = e.message; busy = false; invalidate() }
+        main.post { error = e.message; busy = null; invalidate() }
       } catch (e: Exception) {
-        main.post { error = "Something went wrong. Try again."; busy = false; invalidate() }
+        main.post { error = "Something went wrong. Try again."; busy = null; invalidate() }
       }
     }
+  }
+
+  /** You said you're on the way, and someone isn't in line yet. */
+  private fun onTheWay() = status?.children?.any { it.status == "none" && it.eta != null } == true
+
+  private fun here() = CarLocation.current(carContext)
+    ?: throw CarPass.CarLineException("Turn on location for $appName on your phone so the school knows you're here.")
+
+  /** Works out the drive from where the car is, and sends only the minutes. */
+  private fun sayOnMyWay(pass: CarPass.Pass): CarPass.Status {
+    val spot = status?.spot ?: throw CarPass.CarLineException("The school hasn't set where the car line is yet.")
+    val at = here()
+    val metres = FloatArray(1)
+    Location.distanceBetween(at.latitude, at.longitude, spot.lat, spot.lng, metres)
+    return CarPass.onMyWay(pass, OnTheWay.estimateMinutes(metres[0].toDouble())).also { saidAt = SystemClock.elapsedRealtime() }
+  }
+
+  /** A button that works in the background; one at a time. */
+  private fun press(doing: String, work: (CarPass.Pass) -> CarPass.Status) {
+    if (busy != null) return
+    busy = doing
+    invalidate()
+    fetch(work)
   }
 
   /** This school's app name (KH Royals, WCA), as the phone shows it. */
@@ -118,23 +150,26 @@ class CarLineScreen(carContext: CarContext) : Screen(carContext), DefaultLifecyc
     if (canCheckIn) {
       pane.addAction(
         Action.Builder()
-          .setTitle(if (busy) "Checking in…" else "I'm here")
+          .setTitle(if (busy == CHECKING_IN) CHECKING_IN else "I'm here")
           .setBackgroundColor(CarColor.GREEN)
           .setOnClickListener {
-            if (!busy) {
-              busy = true
-              invalidate()
-              fetch { pass ->
-                val at = CarLocation.current(carContext)
-                  ?: throw CarPass.CarLineException("Turn on location for $appName on your phone so the school knows you're here.")
-                CarPass.checkIn(pass, at.latitude, at.longitude, if (at.hasAccuracy()) at.accuracy else null)
-              }
+            press(CHECKING_IN) { pass ->
+              val at = here()
+              CarPass.checkIn(pass, at.latitude, at.longitude, if (at.hasAccuracy()) at.accuracy else null)
             }
           }
           .build(),
       )
     }
-    pane.addAction(Action.Builder().setTitle("Refresh").setOnClickListener { fetch { CarPass.status(it) } }.build())
+    // Two buttons at most: the line refreshes by itself, so Refresh gives way to "I'm on my way" and taking it back.
+    val second = when {
+      canCheckIn && onTheWay() -> Action.Builder().setTitle(if (busy == TELLING) TELLING else "Not coming")
+        .setOnClickListener { press(TELLING) { CarPass.notComing(it) } }
+      canCheckIn && s?.canSay == true -> Action.Builder().setTitle(if (busy == TELLING) TELLING else "On my way")
+        .setOnClickListener { press(TELLING) { sayOnMyWay(it) } }
+      else -> Action.Builder().setTitle("Refresh").setOnClickListener { fetch { CarPass.status(it) } }
+    }
+    pane.addAction(second.build())
 
     val title = when (s?.line) {
       "open" -> "Car line · Open"
@@ -148,10 +183,12 @@ class CarLineScreen(carContext: CarContext) : Screen(carContext), DefaultLifecyc
   private fun describe(c: CarPass.Child): String = when (c.status) {
     "waiting" -> if (c.position != null) "Waiting · #${c.position} in line" else "Waiting"
     "picked_up" -> "Picked up ✓"
-    else -> "Not checked in"
+    else -> if (c.eta != null) "On your way · about ${c.eta}" else "Not checked in"
   }
 
   companion object {
     private const val REFRESH_MS = 20_000L
+    private const val CHECKING_IN = "Checking in…"
+    private const val TELLING = "Telling the school…"
   }
 }

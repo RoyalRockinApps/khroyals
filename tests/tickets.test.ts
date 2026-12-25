@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
-import { money, priceText, shortCode, ticketCount, ticketQr, toCents } from '../src/tickets/labels';
+import { money, owed, priceText, refundable, refundLabel, refundOutcome, shortCode, ticketCount, ticketQr, toCents } from '../src/tickets/labels';
 import { checkoutForm, hmacHex, verifyStripeSignature } from '../supabase/functions/tickets/stripe';
 import { googleClaims, jwtParts, manifestFor, passJson, passLink, qrMessage, readPassLink, shortCode as passShort, signJwt } from '../supabase/functions/tickets/wallet';
 
@@ -20,6 +20,22 @@ test('prices as shown and as a leader types them', () => {
   assert.deepEqual([toCents(''), toCents('ten'), toCents('7.555'), toCents('-5')], [null, null, null, null]);
   assert.deepEqual([priceText(1000), priceText(750)], ['10', '7.50']);
   assert.deepEqual([ticketCount(1), ticketCount(3)], ['1 ticket', '3 tickets']);
+});
+
+test('refunds: what an order has left to refund, and what the leader is told', () => {
+  const t = (id: string, priceCents: number, refund: 'asked' | 'sent' | null = null) => ({ id, type: 'Adult', priceCents, admitted: false, refund });
+  const order = (items: ReturnType<typeof t>[]) => ({ id: 'o', buyer: 'Rosa Reyes', totalCents: 2000, paidAt: '2026-11-01', tickets: '', admitted: 0, count: items.length, items });
+  const some = order([t('a', 1000, 'sent'), t('b', 1000), t('c', 0)]), none = order([t('d', 1000, 'asked')]);
+  assert.deepEqual(refundable(some).map((x) => x.id), ['b', 'c']);
+  assert.deepEqual(owed([some, none]).length, 1);
+  assert.deepEqual(refundable({ ...some, items: undefined }), [], 'a server from before refunds');
+  assert.deepEqual([refundLabel(refundable(some)), refundLabel([t('c', 0), t('e', 0)])], ['Refund $10', 'Cancel 2 tickets']);
+  assert.deepEqual(refundOutcome({ sent: 0, refused: 0, waiting: 0 }), { ok: true, text: 'Done. The buyers were told.' });
+  assert.match(refundOutcome({ sent: 2, refused: 0, waiting: 0 }).text, /^2 refunds sent\. The buyers were told/);
+  const waiting = refundOutcome({ sent: 1, refused: 0, waiting: 3 });
+  assert.match(waiting.text, /^1 refund sent\. 3 refunds still on the way: .*don't refund again in Stripe/);
+  assert.doesNotMatch(waiting.text, /told/);
+  assert.deepEqual([refundOutcome({ sent: 1, refused: 1, waiting: 0 }).ok, /still work/.test(refundOutcome({ sent: 0, refused: 1, waiting: 0 }).text)], [false, true]);
 });
 
 test('the app and the Wallet passes show the same QR code and short code', () => {

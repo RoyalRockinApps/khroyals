@@ -14,7 +14,7 @@ import {
 import { AttachmentList } from '../../../src/schoolForms/AttachmentViews';
 import { FormsGate } from '../../../src/schoolForms/FormsGate';
 import { SCHOOL } from '../../../src/school';
-import { Button, C, Card, Loading, P, ask, s } from '../../../src/ui';
+import { Button, C, Card, Loading, P, ask, s, HEADING_GROWS } from '../../../src/ui';
 
 const STICKY = '#FFF4B8';
 const day = (at: string) => new Date(at).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -75,7 +75,7 @@ function Note({ id, me }: { id: string; me: Person }) {
             {[sticky ? `About ${mine.children.join(' and ')}` : mine.classes.join(', '), day(mine.sentAt)].join(' · ')}
           </Text>
         )}
-        {!!n.title && <Text style={{ fontSize: 24, fontWeight: '800', color: C.ink }}>{n.title}</Text>}
+        {!!n.title && <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 24, fontWeight: '800', color: C.ink }}>{n.title}</Text>}
         <Text selectable style={{ fontSize: 17, lineHeight: 26, color: C.ink }}>{n.body}</Text>
         <AttachmentList attachments={n.attachments ?? []} />
         {mine && <Text style={{ color: C.muted, fontWeight: '700' }}>— {mine.from}</Text>}

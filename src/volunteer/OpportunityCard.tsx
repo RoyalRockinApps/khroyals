@@ -51,7 +51,7 @@ export function OpportunityCard({ o, signups, me, event, invites = [], slots, ne
         {!!event && (
           <View style={[s.row, { gap: 5 }]}>
             <Ionicons name="calendar" size={14} color={C.accent} />
-            <Text style={{ flex: 1, color: C.accent, fontWeight: '800', fontSize: 13 }} numberOfLines={1}>{event}</Text>
+            <Text style={{ flex: 1, color: C.accentText, fontWeight: '800', fontSize: 13 }} numberOfLines={1}>{event}</Text>
           </View>
         )}
         <Text style={{ fontSize: 18, fontWeight: '800', color: C.ink }}>{o.title}</Text>
@@ -60,7 +60,7 @@ export function OpportunityCard({ o, signups, me, event, invites = [], slots, ne
         {!!times && (
           <View style={[s.row, { gap: 5 }]}>
             <Ionicons name="time" size={15} color={C.accent} />
-            <Text style={{ color: C.accent, fontWeight: '800' }}>
+            <Text style={{ color: C.accentText, fontWeight: '800' }}>
               {times.length} time slots{across && across.open < times.length && across.open > 0 ? ` · ${across.open} with spots left` : ''}
             </Text>
           </View>

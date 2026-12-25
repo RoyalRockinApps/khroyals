@@ -10,7 +10,7 @@ import { ActivityIndicator, Alert, AppState, Linking, Platform, Pressable, Text,
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { carlineOnMyWay, carlineOnMyWayCancel, errorText, type CarlineConfig, type OnTheWay } from '../api/connect';
-import { C, P, s } from '../ui';
+import { C, P, s, HEADING_GROWS } from '../ui';
 import { arrivalTime } from './driveTime';
 import { clock } from './format';
 import { LocationError, currentSpot } from './location';
@@ -92,7 +92,7 @@ export function OnMyWay({ config, chosen, mine, vehicleId, onSaved }: {
         </View>
         <View style={{ flex: 1 }} accessible accessibilityLabel={`You're on your way, arriving about ${clock(first.eta)}, ${comingIn(first.eta, now)}`}>
           <Text style={{ fontSize: 12, fontWeight: '800', color: C.primary, letterSpacing: 0.5 }}>YOU'RE ON YOUR WAY</Text>
-          <Text style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>Arriving about {clock(first.eta)}</Text>
+          <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>Arriving about {clock(first.eta)}</Text>
           <P muted>{comingIn(first.eta, now)} · {sourceLabel(first.source)} · updated {clock(first.updatedAt)}</P>
         </View>
       </View>

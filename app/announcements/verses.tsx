@@ -16,7 +16,7 @@ import { readVerseFile, rowsToLoad, type VerseFile } from '../../src/devotion/ve
 import { DateField } from '../../src/forms/DateTimeField';
 import { Heading } from '../../src/hub';
 import { GOLD, NAVY } from '../../src/sports/ui';
-import { Button, C, Card, Field, H, Loading, P, PLACEHOLDER, ask, s } from '../../src/ui';
+import { Button, C, Card, Field, H, Loading, P, PLACEHOLDER, ask, rowActions, s } from '../../src/ui';
 
 const AMBER = '#B45309';
 
@@ -108,7 +108,7 @@ function Verses() {
             <H>Loaded {result.saved} {result.saved === 1 ? 'verse' : 'verses'}</H>
           </View>
           {result.replaced > 0 && <P muted>{result.replaced} of them replaced {result.replaced === 1 ? 'a verse' : 'verses'} written before.</P>}
-          <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => setResult(null)}>Done</Text>
+          <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => setResult(null)}>Done</Text>
         </Card>
       )}
       {form && (
@@ -168,7 +168,7 @@ function FilePreview({ file, have, busy, onLoad, onCancel }: {
 
 function VerseRow({ v, today, onEdit, onRemove }: { v: DailyVerse; today: string; onEdit?: () => void; onRemove?: () => void }) {
   return (
-    <Pressable onPress={onEdit} disabled={!onEdit} accessibilityRole={onEdit ? 'button' : undefined}
+    <Pressable onPress={onEdit} disabled={!onEdit} accessibilityRole={onEdit ? 'button' : undefined} {...rowActions(onRemove && { label: 'Remove', run: onRemove })}
       accessibilityLabel={`${dayName(v.day)}: ${v.reference}${onEdit ? '. Change it' : ''}`}
       style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 12, gap: 4,
         borderLeftWidth: 4, borderLeftColor: v.day === today ? GOLD : NAVY, opacity: onEdit ? 1 : 0.6 }, pressed && { opacity: 0.8 }]}>

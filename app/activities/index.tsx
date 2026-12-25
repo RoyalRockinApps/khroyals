@@ -25,10 +25,10 @@ import { searchActivities } from '../../src/sports/search';
 import { EventRow, GOLD, NAVY, SportRow } from '../../src/sports/ui';
 import { ManageButton } from '../../src/ManageButton';
 import { ticketCount } from '../../src/tickets/labels';
-import { Button, C, Card, H, Loading, P, PLACEHOLDER, s } from '../../src/ui';
+import { Button, C, Card, H, Loading, P, PLACEHOLDER, s, HEADING_GROWS } from '../../src/ui';
 
 const Section = ({ title }: { title: string }) => (
-  <Text style={{ fontSize: 22, fontWeight: '800', color: C.ink, marginTop: 10 }}>{title}</Text>
+  <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 22, fontWeight: '800', color: C.ink, marginTop: 10 }}>{title}</Text>
 );
 const SmallSection = ({ title }: { title: string }) => (
   <Text style={{ fontSize: 13, fontWeight: '800', color: C.muted, letterSpacing: 0.5, marginTop: 8 }}>{title.toUpperCase()}</Text>

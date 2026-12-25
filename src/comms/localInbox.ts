@@ -5,22 +5,22 @@
  * notifyLocal(), never Notifications.scheduleNotificationAsync directly
  * (tests/inbox.test.ts checks), so nothing the phone shows is missing there.
  * Changes to the list go one at a time, so two at once both count, and clearing it when the account leaves the phone
- * comes after any still under way.
+ * comes after any still under way. They name children, so they're kept encrypted (src/api/vault.ts).
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
-import { addLocal, cancelLocalEntry, removeLocal, shownLocal, type LocalNotice } from './inbox';
+import { addLocal, cancelLocalEntry, recentLocal, removeLocal, shownLocal, type LocalNotice } from './inbox';
+import vault from '../api/vault';
 
 const KEY = 'khroyals.localNotifications';
 
 async function read(): Promise<LocalNotice[]> {
   try {
-    return JSON.parse((await AsyncStorage.getItem(KEY)) ?? '[]');
+    return JSON.parse((await vault.getItem(KEY)) ?? '[]');
   } catch {
     return [];
   }
 }
-const write = (list: LocalNotice[]) => AsyncStorage.setItem(KEY, JSON.stringify(list)).catch(() => {});
+const write = (list: LocalNotice[]) => vault.setItem(KEY, JSON.stringify(list)).catch(() => {});
 
 let turn = 0;                                    // goes up when the account leaves the phone
 let last: Promise<unknown> = Promise.resolve();  // the change under way
@@ -76,6 +76,16 @@ export async function dismissLocal(key: string) {
   await change((list) => removeLocal(list, key));
 }
 
+/** As the app starts: the ones too old for the page go, and a list an older app kept in the clear is encrypted. */
+export function tidyLocalNotifications(): Promise<void> {
+  const done = last.then(async () => {
+    const list = await read(), recent = recentLocal(list);
+    if (recent.length < list.length) await write(recent);
+  });
+  last = done.catch(() => {});
+  return done;
+}
+
 /** "Clear all" on the Notifications page. A reminder still to come stays, so it's listed once it shows. */
 export async function clearShownLocal() {
   await change((list) => { const shown = new Set(shownLocal(list).map((n) => n.key)); return list.filter((n) => !shown.has(n.key)); });
@@ -86,7 +96,7 @@ export async function clearLocalNotifications() {
   turn++;
   const done = last.then(async () => {
     const waiting = (await read()).filter((n) => Date.parse(n.showAt) > Date.now());
-    await AsyncStorage.removeItem(KEY).catch(() => {});
+    await vault.removeItem(KEY).catch(() => {});
     await Promise.all(waiting.map((n) => Notifications.cancelScheduledNotificationAsync(n.notificationId).catch(() => {})));
   });
   last = done.catch(() => {});

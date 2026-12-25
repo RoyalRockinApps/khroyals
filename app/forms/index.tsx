@@ -21,7 +21,7 @@ import { GREEN } from '../../src/schoolForms/parts';
 import { StaffFolder } from '../../src/schoolForms/StaffFolder';
 import { useStaffView } from '../../src/staffView';
 import { SectionTitle } from '../../src/volunteer/parts';
-import { Button, C, Card, Loading, P, s } from '../../src/ui';
+import { Button, C, Card, Loading, P, rowActions, s } from '../../src/ui';
 
 export default function Forms() {
   return <FormsGate title="Folder">{(me) => <Folder me={me} />}</FormsGate>;
@@ -97,7 +97,7 @@ function List({ me }: { me: Person }) {
 function PastNoteRow({ x, onPutBack }: { x: PastNote; onPutBack: () => void }) {
   const n = x.note;
   return (
-    <Pressable onPress={() => router.push(`/forms/note/${n.id}` as Href)} accessibilityRole="button"
+    <Pressable onPress={() => router.push(`/forms/note/${n.id}` as Href)} accessibilityRole="button" {...rowActions(x.canPutBack && { label: 'Put back', run: onPutBack })}
       style={({ pressed }) => [s.card, { gap: 6 }, PAST_STYLE, pressed && { opacity: 0.85 }]}>
       <View style={s.row}>
         <Ionicons name={n.kind === 'note' ? 'create-outline' : 'megaphone-outline'} size={22} color={x.why === 'removed' ? C.danger : C.muted} />
@@ -136,7 +136,7 @@ function PastRow({ x, onPutBack }: { x: ReturnType<typeof pastForms>['past'][num
   const icon = x.why === 'signed' ? 'checkmark-circle' : x.why === 'removed' ? 'trash-outline' : 'time-outline';
   const color = x.why === 'signed' ? GREEN : x.why === 'removed' ? C.danger : C.muted;
   return (
-    <Pressable onPress={() => router.push(`/forms/${f.id}`)} accessibilityRole="button"
+    <Pressable onPress={() => router.push(`/forms/${f.id}`)} accessibilityRole="button" {...rowActions(x.canPutBack && { label: 'Put back', run: onPutBack })}
       style={({ pressed }) => [s.card, { gap: 6 }, PAST_STYLE, pressed && { opacity: 0.85 }]}>
       <View style={s.row}>
         <Ionicons name={icon} size={22} color={color} />

@@ -1,7 +1,7 @@
 /**
  * Sell tickets for an event (?event=), for the activity's coaches and directors: the kinds of ticket
  * with their prices and limits, on sale or not, when sales close and how many one order may hold; then
- * what's sold, who bought, what's come in, and Scan tickets for the door.
+ * what's sold, who bought, what's come in, refunds, and Scan tickets for the door.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, Switch, Text, View } from 'react-native';
@@ -12,6 +12,7 @@ import { DateField, TimeField, toTimeString } from '../../src/forms/DateTimeFiel
 import { NAVY, GOLD, when } from '../../src/sports/ui';
 import { amountHint } from '../../src/money';
 import { money, priceText, readTicketRows, reviewTickets, TICKET_LIMITS, type TicketDraft, type TicketRow } from '../../src/tickets/labels';
+import { RefundEveryone, SaleCard } from '../../src/tickets/Refunds';
 import { ask, Button, C, Card, Field, H, Loading, P, s } from '../../src/ui';
 
 const localDate = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -89,6 +90,7 @@ export default function ManageTickets() {
           <Ionicons name="chevron-forward" size={20} color="#fff" />
         </Pressable>
       )}
+      <RefundEveryone ev={ev} sales={sales} onDone={load} />
       {!stripe && (
         <Card style={{ borderColor: '#B45309', borderWidth: 1 }}>
           <P>{"Card payments aren't set up yet, so only free tickets can be issued. Paid tickets open once the school connects its Stripe account."}</P>
@@ -137,16 +139,7 @@ export default function ManageTickets() {
       <Button label={busy ? 'Saving…' : 'Save'} disabled={busy} onPress={check} />
 
       {sales.length > 0 && <H>Who bought ({sales.length})</H>}
-      {sales.map((o) => (
-        <Card key={o.id} style={{ gap: 2 }}>
-          <View style={[s.row, { justifyContent: 'space-between' }]}>
-            <Text style={{ fontWeight: '800', color: C.ink, flex: 1 }}>{o.buyer}</Text>
-            <Text style={{ fontWeight: '800', color: C.ink }}>{money(o.totalCents)}</Text>
-          </View>
-          {o.refundDue && <Text style={{ color: '#B45309', fontWeight: '700' }}>Refund needed: paid after these sold out, so no tickets were given.</Text>}
-          <P muted>{o.tickets} · {o.refundDue ? '' : `${o.admitted} of ${o.count} in · `}{new Date(o.paidAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</P>
-        </Card>
-      ))}
+      {sales.map((o) => <SaleCard key={o.id} o={o} onDone={load} />)}
     </ScrollView>
   );
 }

@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, Text, View } from 'react-native';
 import { GOLD } from '../sports/ui';
-import { C } from '../ui';
+import { C, HEADING_GROWS } from '../ui';
 
 const native = Platform.OS !== 'web';
 const SHOWN_FOR = 2800;
@@ -88,7 +88,7 @@ export function Cheer({ title, bringing, onDone }: { title: string | null; bring
                 { translateY: v.burst.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, p.dy * 0.85, p.dy + 70] }) },
                 { rotate: v.burst.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${p.spin}deg`] }) },
               ] }}>
-              {p.emoji ? <Text style={{ fontSize: 26 }}>{p.emoji}</Text>
+              {p.emoji ? <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 26 }}>{p.emoji}</Text>
                 : <View style={{ width: p.size, height: p.round ? p.size : p.size * 1.8, borderRadius: p.round ? p.size / 2 : 2, backgroundColor: p.color }} />}
             </Animated.View>
           ))}
@@ -107,7 +107,7 @@ export function Cheer({ title, bringing, onDone }: { title: string | null; bring
         </View>
         <Animated.View style={{ alignItems: 'center', gap: 8, opacity: v.words,
           transform: [{ translateY: v.words.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}>
-          <Text style={{ fontSize: 36, fontWeight: '900', color: '#fff' }}>Thank you!</Text>
+          <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 36, fontWeight: '900', color: '#fff' }}>Thank you!</Text>
           <Text style={{ fontSize: 17, color: 'rgba(255,255,255,0.9)', textAlign: 'center' }}>
             {last.current.bringing
               ? <>You're bringing <Text style={{ fontWeight: '800', color: GOLD }}>{last.current.bringing}</Text> for {last.current.title}.</>

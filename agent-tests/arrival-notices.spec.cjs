@@ -30,7 +30,7 @@ function phone({ arrival = () => open, foreground = 'granted', background = 'gra
   };
   const entries = fixture('src/comms/inbox.ts', {}, clock);
   const inbox = fixture('src/comms/localInbox.ts', {
-    '@react-native-async-storage/async-storage': store, 'expo-notifications': expo, './inbox': entries,
+    '../api/vault': store, 'expo-notifications': expo, './inbox': entries,
   }, clock);
   const location = {
     GeofencingEventType: { Enter: 1, Exit: 2 }, Accuracy: { High: 1 },

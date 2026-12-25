@@ -2,7 +2,7 @@
 import { Image, Linking, Platform, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { Sport, SportEvent } from '../api/connect';
-import { C, Card, P, s } from '../ui';
+import { C, Card, P, s, HEADING_GROWS } from '../ui';
 import { PAST_STYLE } from '../calendar/PastToggle';
 import { isHeadline, KIND_LABELS } from './categories';
 import { directionsUrl } from './events';
@@ -12,7 +12,7 @@ export const GOLD = '#CA8A04';
 /** Gold that reads on navy. */
 export const GOLD_LIGHT = '#FFD54A';
 export const NAVY = SCHOOL.theme.dark;
-export const ORANGE = '#EA580C';
+export const ORANGE = '#C2410C';
 
 /** "Sat, Oct 24 · 4:30 PM" on the phone's clock. */
 export function when(iso: string) {
@@ -67,10 +67,10 @@ export function EventRow({ e, sport, past, onPress, footer }: {
   const d = new Date(e.startsAt);
   return (
     <Card style={{ gap: 10, opacity: past ? PAST_STYLE.opacity : e.cancelled ? 0.6 : 1 }}>
-      <Pressable onPress={onPress} disabled={!onPress} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+      <Pressable accessibilityRole={onPress ? 'button' : undefined} onPress={onPress} disabled={!onPress} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
         <View style={{ width: 48, alignItems: 'center' }}>
           <Text style={{ fontSize: 12, fontWeight: '700', color: ORANGE }}>{d.toLocaleDateString('en-US', { month: 'short' }).toUpperCase()}</Text>
-          <Text style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>{d.getDate()}</Text>
+          <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>{d.getDate()}</Text>
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontWeight: '700', color: C.ink, textDecorationLine: e.cancelled ? 'line-through' : 'none' }}>

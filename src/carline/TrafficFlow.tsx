@@ -66,7 +66,7 @@ function MapViewer({ map, open, onClose }: { map: NonNullable<typeof TRAFFIC_MAP
           <View style={[s.card, { width: w - 32, gap: 8 }]}>
             {TRAFFIC_RULES.map((r) => (
               <View key={r} style={[s.row, { gap: 10, alignItems: 'flex-start' }]}>
-                <Text style={{ color: C.accent, fontWeight: '900' }}>•</Text>
+                <Text style={{ color: C.accentText, fontWeight: '900' }}>•</Text>
                 <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, color: C.ink }}>{r}</Text>
               </View>
             ))}

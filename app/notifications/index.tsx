@@ -12,7 +12,7 @@ import { clearShownLocal, dismissLocal, localNotifications } from '../../src/com
 import { enablePush, pushStatus, type Permission } from '../../src/comms/push';
 import { clearUnread, refreshUnread } from '../../src/comms/unread';
 import { SwipeToDelete } from '../../src/comms/SwipeToDelete';
-import { Button, C, Card, H, Loading, P, s } from '../../src/ui';
+import { Button, C, Card, H, Loading, P, rowActions, s } from '../../src/ui';
 import { SCHOOL } from '../../src/school';
 
 /** The phone's own notifications (car line) are listed with ids like "local:<key>"; the rest are the school's. */
@@ -163,7 +163,7 @@ export default function NotificationsScreen() {
         const href = notificationHref(n.data);
         return (
           <SwipeToDelete onDelete={() => remove(n.id)}>
-          <Card onPress={href ? () => router.push(href) : undefined}
+          <Card onPress={href ? () => router.push(href) : undefined} {...(href ? rowActions({ label: 'Delete', run: () => remove(n.id) }) : {})}
             style={opened.has(n.id) ? undefined : { borderColor: C.primary, borderLeftWidth: 4 }}>
             <View style={[s.row, { justifyContent: 'space-between', alignItems: 'flex-start' }]}>
               {!opened.has(n.id) && <View accessibilityLabel="New" style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.primary, marginTop: 6 }} />}

@@ -110,7 +110,7 @@ export default function Photos() {
           </View>
         )}
         {editCats && <CategoryEditor categories={categories} onChange={load} />}
-        {editCats && <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => setEditCats(false)}>Done with categories</Text>}
+        {editCats && <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => setEditCats(false)}>Done with categories</Text>}
         {!others.length ? (
           <Card><P muted>{searching ? 'No albums match. Try another word.'
             : `No ${grades.length ? 'other ' : ''}albums for ${schoolYearLabel(year)} yet.${staff ? ' Start one above.' : ''}`}</P></Card>
@@ -146,13 +146,13 @@ function CategoryEditor({ categories, onChange }: { categories: GalleryCategory[
         <View key={c.id} style={[s.row, { alignItems: 'flex-end' }]}>
           <Field label="Icon" value={editing.icon} onChangeText={(icon) => setEditing({ ...editing, icon })} style={{ width: 70 }} maxLength={4} />
           <Field label="Name" value={editing.name} onChangeText={(name) => setEditing({ ...editing, name })} style={{ flex: 1, minWidth: 0 }} maxLength={40} />
-          <Text style={{ color: C.primary, fontWeight: '700', paddingBottom: 12 }} onPress={saveEdit}>Save</Text>
+          <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700', paddingBottom: 12 }} onPress={saveEdit}>Save</Text>
         </View>
       ) : (
         <View key={c.id} style={[s.row, { justifyContent: 'space-between' }]}>
           <Text style={{ color: C.ink, flex: 1 }}>{c.icon} {c.name}</Text>
-          <Text style={{ color: C.primary, marginRight: 16 }} onPress={() => setEditing({ id: c.id, name: c.name, icon: c.icon })}>Rename</Text>
-          {categories.length > 1 && <Text style={{ color: C.danger }} onPress={() => remove(c)}>Remove</Text>}
+          <Text accessibilityRole="button" style={{ color: C.primary, marginRight: 16 }} onPress={() => setEditing({ id: c.id, name: c.name, icon: c.icon })}>Rename</Text>
+          {categories.length > 1 && <Text accessibilityRole="button" style={{ color: C.danger }} onPress={() => remove(c)}>Remove</Text>}
         </View>
       ))}
       <View style={[s.row, { alignItems: 'flex-end' }]}>

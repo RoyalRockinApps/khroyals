@@ -15,7 +15,7 @@
     { "capture": "chat", "title": "Royals Connect", "subtitle": "Chats for your grade, class and team" },
     { "capture": "calendar", "title": "Never miss a school day", "subtitle": "The calendar, dress-up days and events" },
     { "capture": "activities", "title": "Games, concerts and clubs", "subtitle": "Schedules, team pages and tickets" },
-    { "capture": "student", "title": "Grades and attendance", "subtitle": "From the school's records, whenever you look" },
+    { "capture": "student", "title": "Your student's week", "subtitle": "Class times, rooms and messages with teachers" },
     { "capture": "planner", "title": "A Planner for every student", "subtitle": "Classes, assignments and the daily verse" }
   ]
 }

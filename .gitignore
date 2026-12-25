@@ -8,3 +8,8 @@ dist/
 modules/**/.gradle/
 modules/**/android/build/
 .web-smoke/
+
+# Android signing keys and built store files
+*.jks
+*.keystore
+/out/

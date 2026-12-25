@@ -16,7 +16,7 @@ import {
 } from '../../src/study/practice';
 import { shuffle } from '../../src/study/session';
 import { GREEN, StudyClosed, oops, useStudyAccess } from '../../src/study/ui';
-import { Button, C, Card, Loading, P, PLACEHOLDER, s } from '../../src/ui';
+import { Button, C, Card, Loading, P, PLACEHOLDER, s, HEADING_GROWS } from '../../src/ui';
 
 const RED = '#DC2626';
 const MODES: { key: PracticeMode; icon: React.ComponentProps<typeof Ionicons>['name']; title: string; sub: string }[] = [
@@ -204,7 +204,7 @@ export default function Practice() {
           <Text style={{ color: GOLD, fontWeight: '900', fontSize: 12, letterSpacing: 1 }}>
             {run.showing === 'term' ? 'WHAT DOES THIS MEAN?' : 'WHAT IS THE TERM?'}
           </Text>
-          <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{promptOf(card, run.showing)}</Text>
+          <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{promptOf(card, run.showing)}</Text>
         </View>
 
         {run.mode === 'quiz' ? run.choices[run.at].map((c) => {
@@ -273,7 +273,7 @@ function Score({ result, onAgain, onMissed }: { result: Result; onAgain: () => v
     <>
       <View style={{ backgroundColor: NAVY, borderRadius: 20, padding: 22, alignItems: 'center', gap: 6 }}>
         <Ionicons name={result.right === result.total ? 'trophy' : 'ribbon'} size={40} color={GOLD} />
-        <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900' }}>{cheer(result.right, result.total)}</Text>
+        <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ color: '#fff', fontSize: 24, fontWeight: '900' }}>{cheer(result.right, result.total)}</Text>
         <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>
           {result.mode === 'match' ? `${result.total} matched${mins ? ` in ${mins}` : ''} · ${result.mistakes ?? 0} ${(result.mistakes ?? 0) === 1 ? 'miss' : 'misses'}`
             : scoreLine(result.right, result.total)}

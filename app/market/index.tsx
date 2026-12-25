@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { listMarket, marketPhotoUrls, marketRemove, subscribeMarket, type Listing, type MarketLine, type Person } from '../../src/api/connect';
 import { MarketGate } from '../../src/market/MarketGate';
 import { conditionLabel, deleteWarning, inLine, money } from '../../src/market/format';
-import { Button, C, Card, Loading, P, ask, s, useContentWidth } from '../../src/ui';
+import { Button, C, Card, Loading, P, ask, rowActions, s, useContentWidth } from '../../src/ui';
 
 type Tab = 'shop' | 'selling' | 'buying';
 const GAP = 12;
@@ -29,6 +29,7 @@ function Browse({ me }: { me: Person }) {
   }, []);
   useFocusEffect(useCallback(() => { load(); return subscribeMarket(load); }, [load]));
   if (!data) return <Loading />;
+  const remove = (l: Listing) => ask('Delete this post?', deleteWarning(l), 'Delete', () => marketRemove(l.id).then(load).catch((e) => Alert.alert('Marketplace', e.message)));
 
   const myLine = (l: Listing) => [...data.lines].reverse().find((x) => x.listingId === l.id && x.buyerId === me.id);
   const lists: Record<Tab, Listing[]> = {
@@ -69,7 +70,7 @@ function Browse({ me }: { me: Person }) {
           <Button label="+ Sell an item" onPress={() => router.push('/market/new')} />
           <View style={[s.row, { gap: 6 }]}>
             {(['shop', 'selling', 'buying'] as Tab[]).map((t) => (
-              <Text key={t} onPress={() => setTab(t)}
+              <Text accessibilityRole="button" accessibilityState={{ selected: tab === t }} key={t} onPress={() => setTab(t)}
                 style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
                   backgroundColor: tab === t ? C.primary : '#fff', color: tab === t ? '#fff' : C.ink, fontWeight: '600' }}>
                 {{ shop: 'For sale', selling: 'Selling', buying: 'Buying' }[t]} ({lists[t].length})
@@ -80,6 +81,7 @@ function Browse({ me }: { me: Person }) {
       ListEmptyComponent={<Card><P muted>{empty[tab]}</P></Card>}
       renderItem={({ item: l }) => (
         <Pressable onPress={() => router.push(`/market/${l.id}`)} accessibilityRole="button" accessibilityLabel={`${l.title}, ${money(l.priceCents)}`}
+          {...rowActions(l.sellerId === me.id && { label: 'Delete', run: () => remove(l) })}
           style={({ pressed }) => ({ width: tile, borderRadius: 12, overflow: 'hidden', backgroundColor: C.card, borderWidth: 1, borderColor: C.line,
             opacity: pressed ? 0.85 : 1 })}>
           <View>
@@ -89,9 +91,7 @@ function Browse({ me }: { me: Person }) {
                   <Ionicons name="pricetag" size={36} color={C.primary} />
                 </View>}
             {l.sellerId === me.id && (
-              <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel={`Delete ${l.title}`}
-                onPress={() => ask('Delete this post?', deleteWarning(l), 'Delete',
-                  () => marketRemove(l.id).then(load).catch((e) => Alert.alert('Marketplace', e.message)))}
+              <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel={`Delete ${l.title}`} onPress={() => remove(l)}
                 style={{ position: 'absolute', top: 8, right: 8, width: 34, height: 34, borderRadius: 17, backgroundColor: '#fff',
                   alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.line }}>
                 <Ionicons name="trash-outline" size={18} color={C.danger} />

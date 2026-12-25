@@ -1074,6 +1074,10 @@ export function buildSql({ day, today = day, me, children, student = null, volle
       const [, name, cents] = ticketKinds.find(([x]) => x === t);
       return [uid(`ticket:${o.k}:${t}:${i}`), o.id, uid(`ttype:${t}`), name, cents, uid(`ticket-code:${o.k}:${t}:${i}`).replace(/-/g, '')];
     }))),
+    // One of the Chens' two, refunded (it goes with its order when the samples do).
+    `insert into app.ticket_refunds (id, order_id, amount_cents, status, asked_by, asked_at, done_at) values (${[uid('refund:chen'), uid('torder:chen'), 1000, 'sent', staff('price'),
+      at(sd(-1), '09:00'), at(sd(-1), '09:00')].map(lit).join(', ')});`,
+    `update public.tickets set refund_id = ${lit(uid('refund:chen'))} where id = ${lit(uid('ticket:chen:adult:1'))};`,
     insert('assignment_files', ['id', 'assignment_id', 'student_id', 'path', 'name', 'mime_type', 'size_bytes', 'created_at'],
       turnedIn.map((f, i) => [uid(`work:${f.student}`), JOURNAL, kid(f.student), f.path, f.name, f.type, f.size, at(sd(-1), `19:${40 + i * 7}`)])),
     insert('feedback_workshops', ['id', 'title', 'description', 'held_on', 'created_by'],

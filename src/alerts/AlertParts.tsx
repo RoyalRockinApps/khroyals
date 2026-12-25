@@ -11,7 +11,7 @@ import {
   type AlertAnswer, type AlertStatusRow, type CriticalAlert,
 } from '../api/connect';
 import { clock } from '../carline/time';
-import { C, P, PLACEHOLDER, s } from '../ui';
+import { C, P, PLACEHOLDER, SheetBack, s, HEADING_GROWS } from '../ui';
 import { alertAnswered } from './liveAlerts';
 import { locate, type Fix } from './locate';
 import { noAnswerHelp, phoneLine, rollCall, type RollCallTab } from './rollCall';
@@ -154,7 +154,7 @@ export function RollCall({ alertId, tick }: { alertId: string; tick: number }) {
               accessibilityLabel={`${groups[x.key].length} ${x.label.toLowerCase()}`}
               style={({ pressed }) => [{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12, backgroundColor: `${x.color}14`,
                 borderWidth: 2, borderColor: on ? x.color : 'transparent' }, pressed && { opacity: 0.7 }]}>
-              <Text style={{ fontSize: 24, fontWeight: '900', color: x.color }}>{groups[x.key].length}</Text>
+              <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 24, fontWeight: '900', color: x.color }}>{groups[x.key].length}</Text>
               <Text style={{ fontSize: 12, fontWeight: '700', color: x.color }}>{x.label}</Text>
             </Pressable>
           );
@@ -197,8 +197,8 @@ function PersonDetails({ r, role, onClose }: { r: AlertStatusRow; role: string; 
   ) : null);
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 16 }}>
-        <Pressable onPress={() => {}} style={[s.sheet, { backgroundColor: '#fff', borderRadius: 16, maxHeight: '90%' }]}>
+      <SheetBack center onClose={onClose}>
+        <View style={[s.sheet, { backgroundColor: '#fff', borderRadius: 16, maxHeight: '90%' }]}>
           <ScrollView contentContainerStyle={{ padding: 18, gap: 10 }}>
             <Text style={{ fontSize: 20, fontWeight: '800', color: C.ink }} accessibilityRole="header">{r.name}</Text>
             <Text style={{ color: C.muted }}>{role}</Text>
@@ -227,8 +227,8 @@ function PersonDetails({ r, role, onClose }: { r: AlertStatusRow; role: string; 
               <Text style={{ color: C.primary, fontWeight: '800' }}>Close</Text>
             </Pressable>
           </ScrollView>
-        </Pressable>
-      </Pressable>
+        </View>
+      </SheetBack>
     </Modal>
   );
 }

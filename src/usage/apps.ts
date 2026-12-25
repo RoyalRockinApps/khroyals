@@ -14,7 +14,7 @@ export const USAGE_APPS: UsageApp[] = [
   { key: 'share', label: 'Share the app', paths: ['share'] },
   // Once the More tab; the key stays so earlier counts carry on.
   { key: 'more', label: 'About the school (website pages)', paths: ['about', 'page', 'video'] },
-  { key: 'carline', label: 'Car Line', paths: ['carline', 'carline-board', 'carline-settings', 'carline-transfer', 'vehicle'] },
+  { key: 'carline', label: 'Car Line', paths: ['carline', 'carline-board', 'carline-inside', 'carline-settings', 'carline-transfer', 'carline-code', 'vehicle', 'tv'] },
   { key: 'classes', label: 'Classes', paths: ['attendance', 'checkout', 'checkin', 'onsite', 'extended-care', 'subs'] },
   { key: 'sub', label: 'Sub Days', paths: ['sub'] },
   { key: 'student', label: 'Student', paths: ['student'] },

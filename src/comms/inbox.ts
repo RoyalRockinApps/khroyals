@@ -28,6 +28,9 @@ export function addLocal(list: LocalNotice[], n: LocalNotice, now = Date.now()):
     .slice(0, KEEP);
 }
 
+/** Without the ones too old for the page. */
+export const recentLocal = (list: LocalNotice[], now = Date.now()): LocalNotice[] => list.filter((x) => now - at(x) < MAX_AGE_MS);
+
 /** A scheduled notification was taken back before it showed. */
 export function cancelLocalEntry(list: LocalNotice[], notificationId: string, now = Date.now()): LocalNotice[] {
   return list.filter((x) => !(x.notificationId === notificationId && at(x) > now));

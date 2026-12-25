@@ -15,7 +15,7 @@ import { schoolToday } from '../../src/calendar/past';
 import { gradeLabel } from '../../src/comms/grades';
 import { Pills } from '../../src/feedback/ui';
 import { DateField, TimeField } from '../../src/forms/DateTimeField';
-import { Button, C, Card, Field, H, Loading, P, ask, s } from '../../src/ui';
+import { Button, C, Card, Field, H, Loading, P, ask, rowActions, s } from '../../src/ui';
 
 const GRADES = Array.from({ length: 16 }, (_, i) => i - 3).map((g) => ({ key: String(g), label: gradeLabel(g) }));
 const EMPTY = { id: null as string | null, name: '', weekdays: [1, 2, 3, 4, 5], startTime: '11:30', endTime: '12:00', gradeFrom: 0, gradeTo: 12, capacity: 6, active: true };
@@ -54,7 +54,8 @@ export default function LunchSettings() {
       <H>Lunch times open to visits</H>
       {windows.length === 0 && <Card><P muted>None yet. Add one so families can book.</P></Card>}
       {windows.map((w) => (
-        <Card key={w.id} style={{ gap: 4, opacity: w.active ? 1 : 0.5 }} onPress={() => { setForm({ ...w }); setEditing(true); }}>
+        <Card key={w.id} style={{ gap: 4, opacity: w.active ? 1 : 0.5 }} onPress={() => { setForm({ ...w }); setEditing(true); }}
+          {...rowActions({ label: 'Remove', run: () => remove(w) })}>
           <Text style={{ fontWeight: '800', color: C.ink }}>{w.name}{w.active ? '' : ' (paused)'}</Text>
           <P muted>Every school day · {clock(w.startTime)}–{clock(w.endTime)} · {gradeLabel(w.gradeFrom)}–{gradeLabel(w.gradeTo)} · {w.capacity} visitors a day</P>
           <Text style={{ color: C.danger, fontWeight: '700' }} accessibilityRole="button" onPress={() => remove(w)}>Remove</Text>
@@ -75,9 +76,9 @@ export default function LunchSettings() {
           <Pills options={GRADES.filter((g) => Number(g.key) >= form.gradeFrom)} value={String(form.gradeTo)} onChange={(g) => set({ gradeTo: Number(g) })} />
           <Field label="Visitors a day (guests count)" keyboardType="number-pad" value={String(form.capacity || '')}
             onChangeText={(t) => set({ capacity: Number(t.replace(/\D/g, '')) || 0 })} />
-          {!!form.id && <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => set({ active: !form.active })}>{form.active ? 'Pause it (no new bookings)' : 'Open it again'}</Text>}
+          {!!form.id && <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => set({ active: !form.active })}>{form.active ? 'Pause it (no new bookings)' : 'Open it again'}</Text>}
           <Button label={busy ? 'Saving…' : 'Save'} onPress={save} disabled={busy || !valid} />
-          <Text style={{ color: C.muted, fontWeight: '700' }} onPress={() => { setForm(EMPTY); setEditing(false); }}>Cancel</Text>
+          <Text accessibilityRole="button" style={{ color: C.muted, fontWeight: '700' }} onPress={() => { setForm(EMPTY); setEditing(false); }}>Cancel</Text>
         </Card>
       )}
 
@@ -89,7 +90,7 @@ export default function LunchSettings() {
             <Text style={{ fontWeight: '700', color: C.ink }}>{new Date(`${d.day}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</Text>
             {!!d.reason && <P muted>{d.reason}</P>}
           </View>
-          <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => closeLunchDay(d.day, false).then(load).catch(fail)}>Open</Text>
+          <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => closeLunchDay(d.day, false).then(load).catch(fail)}>Open</Text>
         </Card>
       ))}
       <Card style={{ gap: 8 }}>

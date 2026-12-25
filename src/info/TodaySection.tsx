@@ -104,7 +104,7 @@ function UniformCard({ u }: { u: Uniform }) {
           {!open && themes.length > 0 && (
             <View style={[s.row, { gap: 6, marginTop: 2 }]}>
               <Ionicons name="sparkles" size={14} color={C.accent} />
-              <Text style={{ flex: 1, color: C.accent, fontWeight: '700' }} numberOfLines={1}>
+              <Text style={{ flex: 1, color: C.accentText, fontWeight: '700' }} numberOfLines={1}>
                 {themes.map((t) => t.title).join(' · ')}
               </Text>
             </View>
@@ -149,7 +149,7 @@ function DressUp({ dress }: { dress: NonNullable<Uniform['dress']> }) {
     <View style={{ gap: 8, padding: 12, borderRadius: 12, backgroundColor: `${C.accent}12`, borderWidth: 1, borderColor: `${C.accent}55` }}>
       <View style={[s.row, { gap: 8 }]}>
         <Ionicons name="sparkles" size={18} color={C.accent} />
-        <Text style={{ fontSize: 12, fontWeight: '800', letterSpacing: 1, color: C.accent }}>{(dress.week ?? 'Dress-up day').toUpperCase()}</Text>
+        <Text style={{ fontSize: 12, fontWeight: '800', letterSpacing: 1, color: C.accentText }}>{(dress.week ?? 'Dress-up day').toUpperCase()}</Text>
       </View>
       {dress.themes.map((t) => (
         <View key={t.title} style={{ gap: 2 }}>

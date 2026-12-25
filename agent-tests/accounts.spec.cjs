@@ -66,7 +66,8 @@ test('A folder asked for by the last family is not kept for the next one', async
   change('family-b');
   save({ folder: ['Example'] });
   await home.saveHomeSnapshot({ kids: false });
-  assert.deepEqual(await home.loadHomeSnapshot(), { uid: 'family-b', kids: false });
+  const { at, ...kept } = await home.loadHomeSnapshot();
+  assert.deepEqual(kept, { uid: 'family-b', kids: false });
   assert.doesNotMatch(store.values.get('khroyals.home.v1'), /Example/);
 });
 
@@ -93,7 +94,7 @@ test('Concurrent Home saves keep all completed updates after restart', async () 
   const inMemory = await home.loadHomeSnapshot();
   const onDisk = await phone(store).home.loadHomeSnapshot();
   assert.deepEqual(inMemory, onDisk);
-  assert.deepEqual(Object.keys(onDisk).sort(), ['admin', 'folder', 'kids', 'uid']);
+  assert.deepEqual(Object.keys(onDisk).sort(), ['admin', 'at', 'folder', 'kids', 'uid']);
 });
 
 test('Cache refuses late reads after an account switch even when the new request finishes first', async () => {

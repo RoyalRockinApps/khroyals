@@ -8,7 +8,7 @@ import { Image, Platform, Pressable, ScrollView, Text, View, type LayoutChangeEv
 import Svg, { Circle, Ellipse, Line, Path, Rect } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import type { BoardItem } from '../api/types';
-import { FONT_STYLE } from '../ui';
+import { FONT_STYLE, HEADING_GROWS } from '../ui';
 import { NAVY } from '../sports/ui';
 import { BACKGROUNDS, BORDERS, PAPERS, PINS, idHash, tilt, type Background, type Border, type Paper } from './decor';
 
@@ -115,7 +115,7 @@ export function BoardHeading({ title, byline, background }: { title: string; byl
   if (background === 'chalk') {
     return (
       <View style={{ alignItems: 'center', paddingVertical: 4 }}>
-        <Text style={{ ...FONT_STYLE.heading, fontSize: 28, color: '#F5F5F0', textAlign: 'center', textShadowColor: '#FFFFFF55', textShadowRadius: 3 }}>{title}</Text>
+        <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ ...FONT_STYLE.heading, fontSize: 28, color: '#F5F5F0', textAlign: 'center', textShadowColor: '#FFFFFF55', textShadowRadius: 3 }}>{title}</Text>
         {!!byline && <Text style={{ fontSize: 16, color: '#E9EFE9', fontStyle: 'italic', marginTop: 2 }}>{byline}</Text>}
       </View>
     );
@@ -125,7 +125,7 @@ export function BoardHeading({ title, byline, background }: { title: string; byl
       transform: [{ rotate: '-1deg' }], shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 3 }}>
       <Pushpin color={PINS[0]} style={{ position: 'absolute', left: 8, top: -6 }} />
       <Pushpin color={PINS[1]} style={{ position: 'absolute', right: 8, top: -6 }} />
-      <Text style={{ ...FONT_STYLE.heading, fontSize: 26, color: NAVY, textAlign: 'center' }}>{title}</Text>
+      <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ ...FONT_STYLE.heading, fontSize: 26, color: NAVY, textAlign: 'center' }}>{title}</Text>
       {!!byline && <Text style={{ fontSize: 15, color: '#5B6577', textAlign: 'center', fontStyle: 'italic', marginTop: 1 }}>{byline}</Text>}
     </View>
   );

@@ -18,14 +18,15 @@ ROADMAP's Phase 4 says the release starts once penetration testing has passed an
 
 ## Before submitting
 
-### Blockers in the app (code changes)
+### Blockers in the app
 
 | Item | Store | Why |
 |---|---|---|
-| **Report and Block** for messages and posts | Apple | Guideline 1.2: an app with user content must let people report offensive content and block abusive users. Moderators can remove posts and stop someone posting, but nobody else can report or block. Apple rejects apps without both |
-| **Location disclosure before "Allow all the time"** | Google | Google requires an in-app notice before Android asks for background location, saying the app collects location "even when the app is closed or not in use" and for what. The Check in automatically card doesn't say that, and it says "your location isn't shared with the school" although the arrival check sends the position to confirm it. Add a notice before `requestBackgroundPermissionsAsync` and fix the card's wording |
-| **Drop unused permissions** | Google | The release APK asks for `FOREGROUND_SERVICE_LOCATION` (unused: geofencing needs no foreground service) and `SYSTEM_ALERT_WINDOW`. Block them in `app.json` (`android.blockedPermissions`) so Google doesn't ask for more declarations, then check emergency alerts still take over the screen |
-| **A Play release build** | Google | Play takes an Android App Bundle (`.aab`) signed with an upload key, not the CI's APK signed with the development key (ROADMAP: Google Play release signing). The APK already targets Android 16 (API 36), which meets Play's target level |
+| **A Play release build** | Google | Play takes an Android App Bundle (`.aab`) signed with an upload key, not the CI's APK signed with the development key. The build is ready and waits for the key (DEVELOPING → Google Play). The APK already targets Android 16 (API 36), which meets Play's target level |
+
+Built since this list was written: reporting and blocking in every chat (Apple's guideline 1.2), the notice before "Allow all
+the time" (Google's location rule), and dropping the two permissions the app didn't use (`tests/report-block.test.ts` keeps
+all three).
 
 ### Decisions
 
@@ -58,10 +59,11 @@ Both addresses are already in the listing and forms. If the website uses other a
 | Apple: icon | 1024 × 1024 | Comes with the build |
 
 The captions are in [screenshots.json](screenshots.json). The **demo build** can only show screens that don't need
-the server (the Main Page and website content), so the rest come from the live app signed in as the **test parent**
-(sample families and staff, all made up; ROADMAP: sample data on live):
+the server (the Main Page and website content), so the rest need an app with made-up families signed in as a parent. The live app
+has none since it was cleared on Dec 18, 2026: use a test project (ROADMAP → Production setup) with `scripts/presentation_data.mjs`
+loaded, never real families:
 
-1. On the simulator, sign in as the test parent and open each screen in `screenshots.json`.
+1. On the simulator, sign in as the made-up parent and open each screen in `screenshots.json`.
 2. Save each with `xcrun simctl io booted screenshot --type=jpeg captures/iphone/<capture>.jpg`. Do the same on the
    iPad Pro 13-inch simulator into `captures/ipad/`. Set the status bar first: `xcrun simctl status_bar booted
    override --time 9:41 --batteryState charged --batteryLevel 100`.

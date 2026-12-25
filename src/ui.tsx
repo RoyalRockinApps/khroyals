@@ -1,12 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActivityIndicator, Alert, Image, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextInputProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Alert, Image, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type AccessibilityProps, type TextInputProps, type ViewStyle } from 'react-native';
 import site from '@school/content/site/site.json';
 import { SCHOOL } from './school';
+import { readable, tint } from './contrast';
+import { HEADING_GROWS } from './textSize';
+
+export { HEADING_GROWS };
 
 export const C = {
   primary: site.school.colors.primary,
   accent: site.school.colors.secondary,
+  /** The accent for words, dark enough to read on white and on the page (./contrast). */
+  accentText: readable(site.school.colors.secondary, '#F5F7FC'),
   ink: site.school.colors.ink,
   bg: '#F5F7FC',
   card: '#FFFFFF',
@@ -35,38 +41,68 @@ export function ask(title: string, message: string, yes: string, onYes: () => vo
   Alert.alert(title, message, [{ text: 'Not now', style: 'cancel' }, { text: yes, onPress: onYes }]);
 }
 
-export const Loading = () => <View style={s.center}><ActivityIndicator color={C.primary} /></View>;
+export const Loading = () => <View style={s.center}><ActivityIndicator color={C.primary} accessibilityLabel="Loading" /></View>;
 
-export const Card = ({ children, style, onPress, onLongPress }: { children: React.ReactNode; style?: ViewStyle; onPress?: () => void; onLongPress?: () => void }) =>
-  onPress ? <Pressable onPress={onPress} onLongPress={onLongPress} style={({ pressed }) => [s.card, style, pressed && { opacity: 0.85 }]}>{children}</Pressable>
-          : <View style={[s.card, style]}>{children}</View>;
+/**
+ * Small actions inside something that is one button itself (Delete on a row that opens): a screen reader reads that as a single
+ * thing and can't reach what's inside, so it offers these instead (VoiceOver: swipe up or down on it; TalkBack: Actions).
+ * Leave out the ones that don't apply (false or null).
+ */
+export function rowActions(...actions: ({ label: string; run: () => void } | false | null | undefined)[]): AccessibilityProps {
+  const real = actions.filter((a) => !!a);
+  if (!real.length) return {};
+  return {
+    accessibilityActions: real.map(({ label }) => ({ name: label, label })),
+    onAccessibilityAction: (e) => real.find((a) => a.label === e.nativeEvent.actionName)?.run(),
+  };
+}
 
-export const H = ({ children }: { children: React.ReactNode }) => <Text style={s.h}>{children}</Text>;
+export const Card = ({ children, style, onPress, onLongPress, ...a11y }: { children: React.ReactNode; style?: ViewStyle; onPress?: () => void; onLongPress?: () => void } & AccessibilityProps) =>
+  onPress ? <Pressable onPress={onPress} onLongPress={onLongPress} accessibilityRole="button" {...a11y} style={({ pressed }) => [s.card, style, pressed && { opacity: 0.85 }]}>{children}</Pressable>
+          : <View {...a11y} style={[s.card, style]}>{children}</View>;
+
+export const H = ({ children }: { children: React.ReactNode }) => <Text accessibilityRole="header" maxFontSizeMultiplier={HEADING_GROWS} style={s.h}>{children}</Text>;
 export const P = ({ children, muted }: { children: React.ReactNode; muted?: boolean }) =>
   <Text style={[s.p, muted && { color: C.muted }]}>{children}</Text>;
 
 export const Chip = ({ label, color = C.primary }: { label: string; color?: string }) =>
-  <View style={[s.chip, { backgroundColor: color + '1A' }]}><Text style={[s.chipT, { color }]}>{label}</Text></View>;
+  <View style={[s.chip, { backgroundColor: color + '1A' }]}><Text style={[s.chipT, { color: readable(color, tint(color, 0.1, C.bg)) }]}>{label}</Text></View>;
 
 export const Button = ({ label, onPress, kind = 'primary', disabled }: { label: string; onPress: () => void; kind?: 'primary' | 'ghost'; disabled?: boolean }) =>
-  <Pressable disabled={disabled} onPress={onPress}
+  <Pressable disabled={disabled} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }}
     style={[s.btn, kind === 'ghost' && { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.line }, disabled && { opacity: 0.4 }]}>
     <Text style={[s.btnT, kind === 'ghost' && { color: C.primary }]}>{label}</Text>
   </Pressable>;
 
 /** Readable placeholder colour on every platform (Android dark mode hides the default). */
-export const PLACEHOLDER = '#8A93A6';
+export const PLACEHOLDER = '#6B7488';
 
-/** A labelled text box: the label sits above the input so it never disappears while typing. */
-/** Profile photo, or the person's initials on a colored circle when they haven't added one or it can't be shown. */
+/**
+ * What's behind a pop-up sheet, in a transparent Modal: a tap outside closes it. The sheet sits beside the tap area, never
+ * inside it: a button with things in it is one thing to VoiceOver, so nothing in the sheet could be reached.
+ */
+export function SheetBack({ onClose, children, center, style }: { onClose: () => void; children: React.ReactNode; center?: boolean; style?: ViewStyle }) {
+  return (
+    <View accessibilityViewIsModal onAccessibilityEscape={onClose}
+      style={[{ flex: 1, backgroundColor: '#0008' }, center ? { justifyContent: 'center', padding: 16 } : { justifyContent: 'flex-end' }, style]}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+      {children}
+    </View>
+  );
+}
+
+/**
+ * Profile photo, or the person's initials on a colored circle when they haven't added one or it can't be shown. Screen readers
+ * skip it: the name is always beside it, or on the button it's in.
+ */
 export function Avatar({ person, size = 32 }: { person?: { firstName?: string; lastName?: string; avatar?: string } | null; size?: number }) {
   const [failed, setFailed] = useState<string>();   // a link that doesn't open (it ran out, or no connection)
   const box = { width: size, height: size, borderRadius: size / 2 }, photo = person?.avatar;
-  if (photo && photo !== failed) return <Image source={{ uri: photo }} onError={() => setFailed(photo)} style={box} accessibilityIgnoresInvertColors />;
+  if (photo && photo !== failed) return <Image source={{ uri: photo }} onError={() => setFailed(photo)} style={box} accessibilityIgnoresInvertColors aria-hidden />;
   const initials = `${person?.firstName?.[0] ?? ''}${person?.lastName?.[0] ?? ''}`.toUpperCase() || '?';
   return (
-    <View style={[box, { backgroundColor: C.primary + '22', alignItems: 'center', justifyContent: 'center' }]}>
-      <Text style={{ color: C.primary, fontWeight: '800', fontSize: size * 0.38 }}>{initials}</Text>
+    <View aria-hidden style={[box, { backgroundColor: C.primary + '22', alignItems: 'center', justifyContent: 'center' }]}>
+      <Text allowFontScaling={false} style={{ color: C.primary, fontWeight: '800', fontSize: size * 0.38 }}>{initials}</Text>
     </View>
   );
 }
@@ -91,15 +127,16 @@ export function useBottomInset() {
   return kb ? 0 : bottom;
 }
 
+/** A labelled text box: the label sits above the input so it never disappears while typing. */
 export function Field({ label, hint, error, style, ...input }: TextInputProps & { label: string; hint?: string; error?: string | null }) {
   // Layout props (flex/width) size the label+box together; the rest style the box.
   const { flex, minWidth, width, ...boxStyle } = (StyleSheet.flatten(style) ?? {}) as any;
   return (
     <View style={{ gap: 4, flex, minWidth, width }}>
       <Text style={{ fontSize: 13, fontWeight: '700', color: C.ink }}>{label}</Text>
-      <TextInput placeholderTextColor={PLACEHOLDER} accessibilityLabel={label} {...input}
+      <TextInput placeholderTextColor={PLACEHOLDER} accessibilityLabel={label} accessibilityHint={error ? undefined : hint} {...input}
         style={[s.input, error ? { borderColor: C.danger } : null, boxStyle]} />
-      {error ? <Text style={{ fontSize: 12, color: C.danger }}>{error}</Text>
+      {error ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ fontSize: 12, color: C.danger }}>{error}</Text>
         : hint ? <Text style={{ fontSize: 12, color: C.muted }}>{hint}</Text> : null}
     </View>
   );
@@ -140,7 +177,7 @@ export const s = StyleSheet.create({
   chip: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
   chipT: { fontSize: 12, fontWeight: '600' },
   btn: { backgroundColor: C.primary, borderRadius: 10, paddingVertical: 11, paddingHorizontal: 16, alignItems: 'center' },
-  btnT: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  btnT: { color: '#fff', fontWeight: '700', fontSize: 15, textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   input: { backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 12, fontSize: 15, color: C.ink },
 });

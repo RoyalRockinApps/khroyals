@@ -65,18 +65,18 @@ function ChildCard({ c, pending, onChange }: { c: Child; pending: FamilyRequest 
       {!!c.allergies && <Text style={{ color: C.danger, fontWeight: '600' }}>⚠️ Allergies: {c.allergies}</Text>}
       {pending && <P muted>⏳ Waiting for the office to approve: {pending.details.firstName} {pending.details.lastName}, {gradeLabel(pending.details.grade)}</P>}
       <View style={[s.row, { flexWrap: 'wrap', gap: 18 }]}>
-        <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => setOpen(!open)}>{open ? 'Close' : `Edit ${c.firstName}'s details`}</Text>
-        <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => setPickups(!pickups)}>{pickups ? 'Hide pickup list' : 'Who can pick up'}</Text>
-        <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => setLogin(!login)}>{login ? 'Hide login' : `${c.firstName}'s login`}</Text>
+        <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => setOpen(!open)}>{open ? 'Close' : `Edit ${c.firstName}'s details`}</Text>
+        <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => setPickups(!pickups)}>{pickups ? 'Hide pickup list' : 'Who can pick up'}</Text>
+        <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => setLogin(!login)}>{login ? 'Hide login' : `${c.firstName}'s login`}</Text>
       </View>
       {pickups && <PickupPeople studentId={c.id} childName={c.firstName} />}
       {login && <StudentLogin studentId={c.id} childName={c.firstName} onChange={onChange} />}
       {open && (
         <View style={{ gap: 10 }}>
           <View style={[s.row, { flexWrap: 'wrap', gap: 16 }]}>
-            {Platform.OS !== 'web' && <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => photo(true)}>Take photo</Text>}
-            <Text style={{ color: C.primary, fontWeight: '700' }} onPress={() => photo(false)}>{c.photo ? 'Change photo' : 'Add a photo'}</Text>
-            {!!c.photoPath && <Text style={{ color: C.danger, fontWeight: '600' }} onPress={() => step(() => removeChildPhoto(c.id, c.photoPath))}>Remove photo</Text>}
+            {Platform.OS !== 'web' && <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => photo(true)}>Take photo</Text>}
+            <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '700' }} onPress={() => photo(false)}>{c.photo ? 'Change photo' : 'Add a photo'}</Text>
+            {!!c.photoPath && <Text accessibilityRole="button" style={{ color: C.danger, fontWeight: '600' }} onPress={() => step(() => removeChildPhoto(c.id, c.photoPath))}>Remove photo</Text>}
           </View>
           <DateField label="Birthday" optional value={birthday} onChange={setBirthday} min={birthdayMin()} max={birthdayMax()} initial={birthdayStart()} />
           <Field label="About" placeholder="Interests, favorite subjects…" multiline maxLength={500} value={bio} onChangeText={setBio} style={{ minHeight: 70 }} />
@@ -95,10 +95,10 @@ function ChildCard({ c, pending, onChange }: { c: Child; pending: FamilyRequest 
               <GradePicker value={edit.grade} onChange={(grade) => setEdit({ ...edit, grade })} />
               <Field label="Note for the office (optional)" value={edit.note} onChangeText={(note) => setEdit({ ...edit, note })} />
               <Button label="Send request" disabled={busy || !edit.first.trim() || !edit.last.trim()} onPress={sendEdit} />
-              <Text style={{ color: C.muted }} onPress={() => setEdit(null)}>Cancel</Text>
+              <Text accessibilityRole="button" style={{ color: C.muted }} onPress={() => setEdit(null)}>Cancel</Text>
             </View>
           ) : (
-            <Text style={{ color: C.primary, fontWeight: '600' }}
+            <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '600' }}
               onPress={() => setEdit({ first: c.firstName, last: c.lastName, grade: c.grade, note: '' })}>
               Change name or grade… (the office approves)
             </Text>
@@ -192,7 +192,7 @@ export default function Children() {
         <Card key={r.id}>
           <Text style={{ fontWeight: '700', color: C.ink }}>{r.details.firstName} {r.details.lastName}</Text>
           <P muted>{gradeLabel(r.details.grade)} · ⏳ Waiting for the school office</P>
-          <Text style={{ color: C.danger }} onPress={() => cancelFamilyRequest(r.id).then(load).catch(fail)}>Cancel request</Text>
+          <Text accessibilityRole="button" style={{ color: C.danger }} onPress={() => cancelFamilyRequest(r.id).then(load).catch(fail)}>Cancel request</Text>
         </Card>
       ))}
       {adding ? <AddChild onDone={() => { setAdding(false); load(); }} />

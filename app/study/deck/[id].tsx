@@ -14,7 +14,7 @@ import { ManageButton } from '../../../src/ManageButton';
 import { GOLD, NAVY } from '../../../src/sports/ui';
 import { subjectColor } from '../../../src/study/subjects';
 import { AMBER, GREEN, KnownBar, StudyClosed, SubjectTag, dayLabel, oops, useStudyAccess } from '../../../src/study/ui';
-import { Button, C, Card, Loading, P, PLACEHOLDER, ask, s } from '../../../src/ui';
+import { Button, C, Card, Loading, P, PLACEHOLDER, ask, s, HEADING_GROWS } from '../../../src/ui';
 
 export default function DeckScreen() {
   const access = useStudyAccess();
@@ -57,7 +57,7 @@ export default function DeckScreen() {
         borderTopWidth: 6, borderTopColor: subjectColor(deck.subject) }}>
         <View style={{ gap: 4 }}>
           <SubjectTag subject={deck.subject} />
-          <Text style={{ fontSize: 24, fontWeight: '900', color: NAVY }}>{deck.title}</Text>
+          <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 24, fontWeight: '900', color: NAVY }}>{deck.title}</Text>
         </View>
         {deck.cards > 0 && (
           <>
@@ -138,7 +138,7 @@ function CardRow({ card: c, today, onPress }: { card: StudyCard; today: string; 
               backgroundColor: c.reviewedAt && b <= c.box ? (c.box >= 4 ? GREEN : AMBER) : C.line }} />
           ))}
         </View>
-        {due && c.reviewedAt && <Text style={{ color: AMBER, fontSize: 11, fontWeight: '800' }}>DUE</Text>}
+        {due && c.reviewedAt && <Text style={{ color: '#92400E', fontSize: 11, fontWeight: '800' }}>DUE</Text>}
         {!c.reviewedAt && <Text style={{ color: C.muted, fontSize: 11, fontWeight: '800' }}>NEW</Text>}
       </View>
     </Pressable>

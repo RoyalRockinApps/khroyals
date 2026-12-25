@@ -37,7 +37,7 @@ export default function NewEvent() {
   }).catch((e) => Alert.alert('Not allowed', e.message));
 
   const pill = (label: string, on: boolean, onPress: () => void) => (
-    <Text key={label} onPress={onPress} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1,
+    <Text accessibilityRole="button" accessibilityState={{ selected: on }} key={label} onPress={onPress} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1,
       borderColor: C.line, backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink }}>{label}</Text>
   );
 

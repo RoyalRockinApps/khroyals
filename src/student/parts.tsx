@@ -7,7 +7,7 @@ import { Modal, Platform, Pressable, Text, View, type GestureResponderEvent } fr
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import type { RecordStudent } from '../api/connect';
-import { Avatar, C, s } from '../ui';
+import { Avatar, C, SheetBack, s } from '../ui';
 import type { Scale } from './grades';
 
 type Icon = React.ComponentProps<typeof Ionicons>['name'];
@@ -78,8 +78,8 @@ export function StudentPicker({ students, value, onChange }: { students: RecordS
         {many && <Ionicons name="chevron-down" size={20} color={C.primary} />}
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }} onPress={() => setOpen(false)} accessibilityLabel="Close">
-          <Pressable style={[s.sheet, { backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, paddingBottom: 36, gap: 4 }]}>
+        <SheetBack onClose={() => setOpen(false)}>
+          <View style={[s.sheet, { backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, paddingBottom: 36, gap: 4 }]}>
             <Text style={{ fontSize: 13, fontWeight: '800', letterSpacing: 1, color: C.muted, marginBottom: 6 }}>STUDENTS</Text>
             {students.map((x) => (
               <Pressable key={x.id} onPress={() => { setOpen(false); if (x.id !== pick.id) onChange(x.id); }} accessibilityRole="button"
@@ -94,8 +94,8 @@ export function StudentPicker({ students, value, onChange }: { students: RecordS
                 {x.id === pick.id && <Ionicons name="checkmark-circle" size={22} color={C.primary} />}
               </Pressable>
             ))}
-          </Pressable>
-        </Pressable>
+          </View>
+        </SheetBack>
       </Modal>
     </>
   );
@@ -162,7 +162,7 @@ export function ProgressChart({ points, scale, height = 220 }: { points: { day: 
   return (
     <View ref={box} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height }} accessible accessibilityLabel={summary}>
       {geo && (
-        <Pressable onPress={tap} style={{ flex: 1 }}>
+        <Pressable accessibilityRole="button" onPress={tap} style={{ flex: 1 }}>
           <Svg width={width} height={height}>
             {/* Letter cutoffs and 100%: solid hairlines, labeled on the left. */}
             {[{ letter: '', min: geo.yMax }, ...geo.cut].map((c) => (

@@ -20,7 +20,7 @@ import { gradeLabel } from '../../src/comms/grades';
 import { KidCircles } from '../../src/lunch/KidCircles';
 import { LunchCalendar } from '../../src/lunch/LunchCalendar';
 import { ManageButton } from '../../src/ManageButton';
-import { Avatar, C, Card, H, Loading, P, ask, s } from '../../src/ui';
+import { Avatar, C, Card, H, Loading, P, ask, s, HEADING_GROWS } from '../../src/ui';
 
 const longDay = (d: string) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 const span = (a: string, b: string) => `${clock(a)}–${clock(b)}`;
@@ -112,9 +112,9 @@ export default function Lunch() {
         <View style={{ gap: 8, marginTop: 10 }}>
           <H>Who’s coming to lunch</H>
           <View style={[s.row, { alignItems: 'center', justifyContent: 'space-between' }]}>
-            <Text onPress={() => setDay(addDays(day, -1))} accessibilityRole="button" style={{ fontSize: 22, color: C.primary, paddingHorizontal: 8 }}>‹</Text>
-            <Pressable onPress={() => setDay(schoolToday())}><Text style={{ fontWeight: '800', color: C.ink }}>{day === schoolToday() ? 'Today' : longDay(day)}</Text></Pressable>
-            <Text onPress={() => setDay(addDays(day, 1))} accessibilityRole="button" style={{ fontSize: 22, color: C.primary, paddingHorizontal: 8 }}>›</Text>
+            <Text maxFontSizeMultiplier={HEADING_GROWS} onPress={() => setDay(addDays(day, -1))} accessibilityRole="button" style={{ fontSize: 22, color: C.primary, paddingHorizontal: 8 }}>‹</Text>
+            <Pressable accessibilityRole="button" onPress={() => setDay(schoolToday())}><Text style={{ fontWeight: '800', color: C.ink }}>{day === schoolToday() ? 'Today' : longDay(day)}</Text></Pressable>
+            <Text maxFontSizeMultiplier={HEADING_GROWS} onPress={() => setDay(addDays(day, 1))} accessibilityRole="button" style={{ fontSize: 22, color: C.primary, paddingHorizontal: 8 }}>›</Text>
           </View>
           {!visitors ? <Loading /> : visitors.length === 0 ? <Card><P muted>No lunch visitors {day === schoolToday() ? 'today' : 'that day'}.</P></Card>
             : visitors.map((v) => (

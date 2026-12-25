@@ -27,5 +27,11 @@ export const BROWSE_WHILE_WAITING: readonly { path: string; label: string }[] = 
   { path: '/about', label: 'About the school' },
 ];
 
+/**
+ * The car line on a TV (app/tv.tsx) needs nobody signed in, so the welcome screen lifts on it: it shows only a code until
+ * someone at school types it, then the board and nothing else. Only this one path, and only in a browser.
+ */
+export const isTvPage = (path: string, web: boolean): boolean => web && path === '/tv';
+
 export const browsable = (path: string): boolean =>
   BROWSE_WHILE_WAITING.some((b) => path === b.path || path.startsWith(`${b.path}/`));

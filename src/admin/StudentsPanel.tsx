@@ -46,7 +46,7 @@ function AdultSearch({ label, onPick, exclude = [] }: { label: string; onPick: (
     <View style={{ gap: 6 }}>
       <Field label={label} placeholder="Search by name or email" autoCapitalize="none" value={q} onChangeText={setQ} />
       {hits.map((p) => (
-        <Text key={p.id} style={{ color: C.primary }} onPress={() => { setQ(''); onPick(p); }}>+ {name(p)} <Text style={{ color: C.muted }}>· {ROLE_LABELS[p.schoolRole] ?? p.schoolRole} · {p.email}</Text></Text>
+        <Text accessibilityRole="button" key={p.id} style={{ color: C.primary }} onPress={() => { setQ(''); onPick(p); }}>+ {name(p)} <Text style={{ color: C.muted }}>· {ROLE_LABELS[p.schoolRole] ?? p.schoolRole} · {p.email}</Text></Text>
       ))}
     </View>
   );
@@ -65,7 +65,7 @@ function StudentSearch({ label, onPick }: { label: string; onPick: (s: AdminStud
     <View style={{ gap: 6 }}>
       <Field label={label} placeholder="Search students" value={q} onChangeText={setQ} />
       {hits.map((x) => (
-        <Text key={x.id} style={{ color: C.primary }} onPress={() => { setQ(''); onPick(x); }}>
+        <Text accessibilityRole="button" key={x.id} style={{ color: C.primary }} onPress={() => { setQ(''); onPick(x); }}>
           → {name(x)} <Text style={{ color: C.muted }}>· {gradeLabel(x.grade)}{x.parents.length ? ` · ${x.parents.map((p) => p.name).join(', ')}` : ''}</Text>
         </Text>
       ))}
@@ -123,7 +123,7 @@ function RequestCard({ r, onDone }: { r: AdminFamilyRequest; onDone: () => void 
       {r.kind === 'add_child' && (linking
         ? <StudentSearch label="Already a student? Link this parent to them" onPick={(x) => confirm('Link to existing student?',
             `${r.requestedBy.name} becomes a parent of ${name(x)} (no new student is created).`, () => decide(true, x))} />
-        : <Text style={{ color: C.primary, fontWeight: '600' }} onPress={() => setLinking(true)}>Already a student? Link to them instead…</Text>)}
+        : <Text accessibilityRole="button" style={{ color: C.primary, fontWeight: '600' }} onPress={() => setLinking(true)}>Already a student? Link to them instead…</Text>)}
     </Card>
   );
 }
@@ -164,7 +164,7 @@ function StudentCard({ x, number, onChange }: { x: AdminStudent; number?: string
           <H>Parents and family</H>
           {x.parents.map((p) => (
             <Text key={p.id} style={{ color: C.ink }}>{p.family ? '🚗' : '👪'} {p.name}{p.family ? ' · Family (car line pickup)' : ''}{'  '}
-              <Text style={{ color: C.danger }} onPress={() => confirm(p.family ? 'Unlink family member?' : 'Unlink parent?',
+              <Text accessibilityRole="button" style={{ color: C.danger }} onPress={() => confirm(p.family ? 'Unlink family member?' : 'Unlink parent?',
                 p.family ? `${p.name} will no longer be able to pick up ${x.firstName}.` : `${p.name} will no longer see ${x.firstName}.`,
                 () => adminLinkGuardian(p.id, x.id, false).then(onChange).catch(fail))}>unlink</Text>
             </Text>
@@ -181,7 +181,7 @@ function StudentCard({ x, number, onChange }: { x: AdminStudent; number?: string
                   </View>
                 ))}
               </View>
-              <Text style={{ color: C.muted }} onPress={() => setLinking(null)}>Cancel</Text>
+              <Text accessibilityRole="button" style={{ color: C.muted }} onPress={() => setLinking(null)}>Cancel</Text>
             </View>
           ) : (
             <AdultSearch label="Link a parent or family member" exclude={x.parents.map((p) => p.id)}
@@ -192,11 +192,11 @@ function StudentCard({ x, number, onChange }: { x: AdminStudent; number?: string
           <StudentLogin studentId={x.id} childName={x.firstName} onChange={onChange} />
           <View style={[s.row, { justifyContent: 'space-between' }]}>
             {x.managed ? (
-              <Text style={{ color: C.danger, fontWeight: '600' }}
+              <Text accessibilityRole="button" style={{ color: C.danger, fontWeight: '600' }}
                 onPress={() => confirm(`Remove ${x.firstName}?`, 'For students who have left the school. Their details, links and car line history are deleted.',
                   () => adminDeleteStudent(x.id).then(onChange).catch(fail))}>Remove student…</Text>
             ) : <View />}
-            <Text style={{ color: C.muted }} onPress={() => setOpen(false)}>Close</Text>
+            <Text accessibilityRole="button" style={{ color: C.muted }} onPress={() => setOpen(false)}>Close</Text>
           </View>
         </View>
       )}
@@ -243,7 +243,7 @@ function AddStudent({ onDone }: { onDone: () => void }) {
       {parent
         ? (
           <View style={{ gap: 6 }}>
-            <Text style={{ color: C.ink }}>👪 Parent: {name(parent)}  <Text style={{ color: C.danger }} onPress={() => { setParent(null); setRelation(null); }}>change</Text></Text>
+            <Text style={{ color: C.ink }}>👪 Parent: {name(parent)}  <Text accessibilityRole="button" style={{ color: C.danger }} onPress={() => { setParent(null); setRelation(null); }}>change</Text></Text>
             {parent.schoolRole !== 'family' && (
               <View style={[s.row, { gap: 6 }]}>
                 {(['mother', 'father'] as const).map((r) => (

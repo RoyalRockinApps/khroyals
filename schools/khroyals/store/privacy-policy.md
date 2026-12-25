@@ -36,7 +36,9 @@ relatives such as grandparents get a Family account the office sets up.
   Students' work they turn in, study notes and flash cards, College & Career checklists and the scholarships they mark
   applied or won, and Tell Someone reports.
 - **School records the staff keep in the app:** class attendance, check-ins and check-outs, hall passes, absence
-  reports, student schedules, lunch visits, and pickup records with who released each child and when.
+  reports, student schedules, lunch visits, and pickup records with who released each child, who took them, how staff
+  checked who they were (a pickup code, a photo ID, or known to staff) and when. The office can also keep a note on a
+  child whose pickup needs care, such as a custody arrangement; only the office and the staff releasing that child see it.
 - **Health notes:** allergy notes for lunch visits, doctor's notes parents attach to absences, and the reason a
   student was sent to the school nurse. Only the people who need them see them (for doctor's notes, the child's
   parents and the office).
@@ -53,9 +55,8 @@ relatives such as grandparents get a Family account the office sets up.
     30 days after the alert.
 
   The app never tracks your location over time. "I'm on my way" sends only your arrival time, never your location.
-- **Grades and attendance from the school's records:** the Student app reads these from the school's student
-  information system each time you open it and doesn't store them. The app keeps only the link between a student
-  and their record there, and notes of which missing-work and grade alerts it has already sent.
+- **Not grades:** the app doesn't keep or show grades or report cards. They stay in the school's own system, which the
+  app isn't connected to.
 - **Purchases:** event ticket orders, and fees the school records as paid. Card details are entered on Stripe's
   payment page and never reach the app or the school.
 - **How the app is used:** which parts of the app each person opens each day, counted so the school knows what's
@@ -87,7 +88,6 @@ These companies store or carry information for the school and may not use it for
 - Expo, Apple and Google (delivering notifications; Sign in with Apple and Google if you use them)
 - Apple Maps on iPhone (working out the drive time for "I'm on my way")
 - Stripe (ticket payments)
-- The school's student information system (where grades and attendance come from)
 
 ## Children's privacy
 
@@ -108,7 +108,9 @@ attendance records, may be kept as part of the school's records. To ask for dele
 ## Security
 
 Information travels only over encrypted connections. Sign-in uses one-time codes instead of passwords, each sign-in
-works only on the device that made it, and administrator tools need a second sign-in step.
+works only on the device that made it, and administrator tools need a second sign-in step. On a phone, your sign-in and
+the school information kept for when there's no signal are encrypted, stay out of the phone's backups, and are removed
+when you sign out.
 
 ## Changes and questions
 

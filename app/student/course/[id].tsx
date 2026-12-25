@@ -11,7 +11,7 @@ import { errorText, studentCourse, type CourseAssignment, type CourseDetail } fr
 import { schoolToday } from '../../../src/calendar/past';
 import { average, counts, letterFor, percent, progress, termFor } from '../../../src/student/grades';
 import { AMBER, LetterBadge, ProgressChart, SubjectIcon, letterColor } from '../../../src/student/parts';
-import { Button, C, Card, H, Loading, P, s, useBottomInset } from '../../../src/ui';
+import { Button, C, Card, H, Loading, P, s, useBottomInset, HEADING_GROWS } from '../../../src/ui';
 
 type Range = 'term' | 'year';
 const dateLabel = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -57,7 +57,7 @@ export default function Course() {
         <View style={[s.row, { gap: 14, padding: 14, borderRadius: 14, backgroundColor: letterColor(letter) + '0F' }]}>
           <LetterBadge letter={letter} size="large" />
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 30, fontWeight: '900', color: C.ink }}>{percent(shown)}</Text>
+            <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 30, fontWeight: '900', color: C.ink }}>{percent(shown)}</Text>
             <Text style={{ color: C.muted, fontWeight: '700' }}>{range === 'term' ? `${term?.name ?? 'Current'} average` : 'School year so far'}</Text>
           </View>
         </View>

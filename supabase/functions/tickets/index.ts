@@ -7,8 +7,10 @@
  *   POST /tickets/checkout    { eventId, items, back: 'app' | 'web' } as the buyer → { url } (or { free, orderId })
  *   GET  /tickets/back        Stripe sends the buyer here after paying or cancelling; on to the app or the web app
  *   POST /tickets/cancel      { orderId } as the buyer, who left without paying: closes the payment page, then lets the seats go
- *   POST /tickets/stripe      Stripe's webhook: checkout.session.completed / expired
- *   POST /tickets/settle      the database, every few minutes: asks Stripe about payment pages past their time
+ *   POST /tickets/refund      { orderId, ticketIds? } or { eventId } (a cancelled event) as its leader: sends the money back
+ *   POST /tickets/stripe      Stripe's webhook: checkout.session.completed / expired, charge.refunded, refund.failed
+ *   POST /tickets/settle      the database, every few minutes: asks Stripe about payment pages past their time, and sends refunds
+ *                             an earlier try didn't settle
  *   POST /tickets/wallet      { ticketId, kind: 'apple' | 'google' } as the buyer → { url }
  *   GET  /tickets/pass        ?token=… → the signed .pkpass (the token came from /wallet and lasts ten minutes)
  *
@@ -53,9 +55,10 @@ function asCaller(req: Request) {
   return createClient(SUPABASE, apikey, { auth: { persistSession: false }, global: { headers: { Authorization: auth, 'x-device-proof': req.headers.get('x-device-proof') ?? '' } } });
 }
 
-const stripe = (path: string, init: RequestInit = {}) => fetch(`https://api.stripe.com/v1/checkout/sessions${path}`, {
+const stripeApi = (path: string, init: RequestInit = {}) => fetch(`https://api.stripe.com/v1${path}`, {
   ...init, headers: { Authorization: `Bearer ${env('STRIPE_SECRET_KEY')}`, ...init.headers }, signal: AbortSignal.timeout(15_000),
 });
+const stripe = (path: string, init: RequestInit = {}) => stripeApi(`/checkout/sessions${path}`, init);
 
 /** A database change that has to have happened before going on. */
 async function saved(name: string, args: Record<string, unknown>) {
@@ -90,6 +93,76 @@ async function settleAll(order: string | null) {
     return null;   // asked again in a few minutes; its seats stay held
   })));
   return outcomes;
+}
+
+type StripeRefund = { id: string; status?: string; failure_reason?: string; metadata?: { refund_id?: string } };
+type Refund = { refund_id: string; payment: string; amount_cents: number; again: boolean };
+
+/**
+ * Sends one refund, and writes down how it went. With no clear answer it throws, and is tried again later under the same id;
+ * a later try first looks whether Stripe has it (Stripe forgets ids after a day), so it's never paid twice.
+ */
+async function sendRefund(d: Refund): Promise<'sent' | 'refused'> {
+  const sent = async (x: { id: string | null; status?: string; failure_reason?: string }) => {
+    if (x.status === 'failed' || x.status === 'canceled') return refused(`The bank didn't take it (${x.failure_reason ?? x.status}).`);
+    await saved('ticket_refund_sent', { p_refund: d.refund_id, p_stripe: x.id });
+    return 'sent' as const;
+  };
+  const refused = async (why: string) => {
+    await saved('ticket_refund_refused', { p_refund: d.refund_id, p_why: why });
+    return 'refused' as const;
+  };
+  if (d.again) {
+    const r = await stripeApi(`/refunds?limit=100&payment_intent=${encodeURIComponent(d.payment)}`);
+    if (!r.ok) throw new Error(`Stripe didn't say whether it has the refund (${r.status}).`);
+    const had = ((await r.json()).data as StripeRefund[] ?? []).find((x) => x.metadata?.refund_id === d.refund_id);
+    if (had) return sent(had);
+  }
+  const r = await stripeApi('/refunds', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Idempotency-Key': `refund-${d.refund_id}` },
+    body: new URLSearchParams({ payment_intent: d.payment, amount: String(d.amount_cents), reason: 'requested_by_customer', 'metadata[refund_id]': d.refund_id }),
+  });
+  const s = await r.json().catch(() => null);
+  if (r.ok && s?.id) return sent(s);
+  // Someone refunded it in Stripe's dashboard first: it has gone back all the same.
+  if (s?.error?.code === 'charge_already_refunded') return sent({ id: null });
+  // Only a plain no counts as one: a wrong key, too many requests or a try still under way says nothing about the refund.
+  if (r.status !== 400 && r.status !== 402 && r.status !== 404) throw new Error(`Stripe didn't take the refund (${r.status}).`);
+  return refused(s?.error?.message ?? 'Stripe refused it.');
+}
+
+/** These refunds, or the ones earlier tries didn't settle; a few at a time, as Stripe asks. Null: no clear answer yet. */
+async function sendRefunds(ids: string[] | null) {
+  const due = (await saved('ticket_refunds_due', { p_refunds: ids }) ?? []) as Refund[];
+  const outcomes: ('sent' | 'refused' | null)[] = [];
+  for (let i = 0; i < due.length; i += 8) {
+    outcomes.push(...await Promise.all(due.slice(i, i + 8).map((d) => sendRefund(d).catch((e) => {
+      console.error('Refund not settled:', d.refund_id, String(e));
+      return null;
+    }))));
+  }
+  return outcomes;
+}
+
+/** An event's leader refunds an order's tickets, or everyone's when the event was cancelled. */
+async function refund(req: Request) {
+  const db = asCaller(req);
+  if (!db) return reply(401, { error: 'Sign in first.' });
+  const { orderId, ticketIds, eventId } = await req.json().catch(() => ({})) as { orderId?: string; ticketIds?: string[]; eventId?: string };
+  if (!orderId && !eventId) return reply(400, { error: 'Which order?' });
+  if (ticketIds !== undefined && !(Array.isArray(ticketIds) && ticketIds.length)) return reply(400, { error: 'Choose the tickets to refund.' });
+  // The database decides whether the caller may, and writes the refund down before any money moves.
+  const { data, error } = orderId
+    ? await db.rpc('ticket_refund_start', { p_order: orderId, p_tickets: ticketIds ?? null })
+    : await db.rpc('ticket_refund_event', { p_event: eventId });
+  if (error) return reply(400, { error: error.message });
+  // A cancelled event may have hundreds: the first ones now, the rest by the regular check.
+  const all = (orderId ? data ? [data] : [] : data ?? []) as string[], now = all.slice(0, 40);
+  const outcomes = now.length && setup().stripe ? await sendRefunds(now) : [];
+  const count = (x: string) => outcomes.filter((o) => o === x).length;
+  const sent = count('sent'), refused = count('refused');
+  return reply(200, { sent, refused, waiting: all.length - sent - refused });
 }
 
 async function checkout(req: Request) {
@@ -171,6 +244,15 @@ async function webhook(req: Request) {
   }
   const event = JSON.parse(payload);
   const s = event.data?.object ?? {};
+  if (event.type === 'charge.refunded') {
+    // The whole payment went back: refunded here (then there's nothing left to do) or in Stripe's own dashboard.
+    if (s.refunded === true && s.payment_intent) await saved('ticket_refunded_outside', { p_payment: s.payment_intent });
+    return reply(200, { received: true });
+  }
+  if (event.type === 'refund.failed') {
+    if (s.metadata?.refund_id) await saved('ticket_refund_failed', { p_refund: s.metadata.refund_id, p_why: s.failure_reason ?? null });
+    return reply(200, { received: true });
+  }
   const order = s.metadata?.order_id ?? s.client_reference_id;
   if (!order) return reply(200, { ignored: true });
   if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
@@ -223,11 +305,13 @@ Deno.serve(async (req) => {
     if (req.method !== 'POST') return reply(405, { error: 'Not here.' });
     if (route === 'checkout') return await checkout(req);
     if (route === 'cancel') return await cancel(req);
+    if (route === 'refund') return await refund(req);
     if (route === 'stripe') return await webhook(req);
     if (route === 'settle') {
       if (!setup().stripe) return reply(200, { settled: 0 });
-      const outcomes = await settleAll(null);
-      return reply(outcomes.includes(null) ? 500 : 200, { settled: outcomes.filter((x) => x && x !== 'waiting').length, of: outcomes.length });
+      const outcomes = await settleAll(null), refunds = await sendRefunds(null);
+      return reply(outcomes.includes(null) || refunds.includes(null) ? 500 : 200,
+        { settled: outcomes.filter((x) => x && x !== 'waiting').length, of: outcomes.length, ...(refunds.length ? { refunds: refunds.length } : {}) });
     }
     if (route === 'wallet') return await wallet(req);
     return reply(404, { error: 'Not here.' });

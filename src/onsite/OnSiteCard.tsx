@@ -7,7 +7,7 @@
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { OnSiteBucket, OnSiteToday } from '../api/connect';
-import { C, Card, s } from '../ui';
+import { C, Card, s, HEADING_GROWS } from '../ui';
 import { STUDENT_GROUPS, onSiteParts } from './labels';
 
 const AMBER = '#B45309';
@@ -27,7 +27,7 @@ export function OnSiteCard({ t, onOpen }: { t: OnSiteToday; onOpen?: (group: OnS
   return (
     <Card style={{ gap: 12 }}>
       <View style={[s.row, { alignItems: 'baseline', gap: 8 }]}>
-        <Text style={{ fontSize: 28, fontWeight: '700', color: C.ink }}>{total.toLocaleString()}</Text>
+        <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 28, fontWeight: '700', color: C.ink }}>{total.toLocaleString()}</Text>
         <Text style={{ flex: 1, fontSize: 15, color: C.muted, fontWeight: '600' }}>on site now</Text>
         <Text style={{ fontSize: 13, color: C.muted }}>{t.afterDismissal ? 'Dismissed' : 'Dismissal'} {hm(t.dismissal)}</Text>
       </View>

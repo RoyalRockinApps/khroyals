@@ -8,7 +8,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { Stack, useFocusEffect } from 'expo-router';
 import { deviceStatus, errorText, makeLinkCode, unlinkComputer, type DeviceStatus } from '../../src/api/connect';
 import { timeLabel } from '../../src/forms/dates';
-import { Button, C, Card, H, Loading, P, s } from '../../src/ui';
+import { Button, C, Card, H, Loading, P, s, HEADING_GROWS } from '../../src/ui';
 
 /** "3:45 PM" in the school's time, from an ISO time. */
 function clock(iso: string): string {
@@ -76,7 +76,7 @@ export default function UseOnComputer() {
           <H>Type this on the computer</H>
           <P muted>Log in on the computer, then choose Link this computer.</P>
           <View style={{ alignItems: 'center', paddingVertical: 12 }}>
-            <Text accessibilityLabel={`Code ${code.code.split('').join(' ')}`}
+            <Text maxFontSizeMultiplier={HEADING_GROWS} accessibilityLabel={`Code ${code.code.split('').join(' ')}`}
               style={{ fontSize: 40, fontWeight: '800', letterSpacing: 10, color: C.ink, fontVariant: ['tabular-nums'] }}>{code.code}</Text>
             <Text style={{ color: C.muted }}>Good for {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</Text>
           </View>

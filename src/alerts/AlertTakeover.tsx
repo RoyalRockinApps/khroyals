@@ -6,7 +6,7 @@
  * saying when it was last confirmed (watch.ts).
  */
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -15,8 +15,10 @@ import { clock } from '../carline/time';
 import { AnswerButtons } from './AlertParts';
 import { alertKind } from './kinds';
 import { followAlerts, useAlerts } from './liveAlerts';
+import { OverEverything } from './OverEverything';
 import { pingCleared, pingStarted } from './ping';
 import { unansweredAlerts, unverified } from './watch';
+import { HEADING_GROWS } from '../textSize';
 
 export function AlertTakeover() {
   const insets = useSafeAreaInsets();
@@ -44,10 +46,10 @@ export function AlertTakeover() {
   const closeAllClear = () => setCleared((was) => was.slice(1));
   if (!alert && allClear) {
     return (
-      <Modal visible animationType="fade" onRequestClose={closeAllClear} statusBarTranslucent>
+      <OverEverything key={`clear-${allClear.id}`} onBack={closeAllClear}>
         <View style={{ flex: 1, backgroundColor: '#1B7F3B', paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16, padding: 20, justifyContent: 'center', gap: 16 }}>
           <MaterialCommunityIcons name="check-circle" size={56} color="#fff" />
-          <Text style={{ color: '#fff', fontSize: 32, fontWeight: '900' }} accessibilityRole="header">All clear</Text>
+          <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ color: '#fff', fontSize: 32, fontWeight: '900' }} accessibilityRole="header">All clear</Text>
           <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700' }}>{allClear.title}</Text>
           <Text style={{ color: '#fff', fontSize: 19, lineHeight: 27 }}>{allClear.endNote || 'The alert is over.'}</Text>
           <Pressable onPress={closeAllClear} accessibilityRole="button"
@@ -55,7 +57,7 @@ export function AlertTakeover() {
             <Text style={{ color: '#1B7F3B', fontWeight: '800', fontSize: 17 }}>OK</Text>
           </Pressable>
         </View>
-      </Modal>
+      </OverEverything>
     );
   }
   if (!alert) return null;
@@ -64,7 +66,7 @@ export function AlertTakeover() {
   const offline = unverified(known);
 
   return (
-    <Modal visible animationType="fade" onRequestClose={() => setLater(new Set([...later, alert.id]))} statusBarTranslucent>
+    <OverEverything key={alert.id} onBack={() => setLater(new Set([...later, alert.id]))}>
       {/* Keeps "Send for help" above the keyboard while they type where they are. */}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, backgroundColor: kind.color, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }}>
@@ -76,7 +78,7 @@ export function AlertTakeover() {
               CRITICAL ALERT · {kind.label.toUpperCase()}
             </Text>
           </View>
-          <Text style={{ color: '#fff', fontSize: 32, fontWeight: '900', lineHeight: 38 }} accessibilityRole="header">{alert.title}</Text>
+          <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ color: '#fff', fontSize: 32, fontWeight: '900', lineHeight: 38 }} accessibilityRole="header">{alert.title}</Text>
           {!!alert.body && <Text style={{ color: '#fff', fontSize: 19, lineHeight: 27 }}>{alert.body}</Text>}
           <Text style={{ color: 'rgba(255,255,255,0.85)' }}>
             Sent {clock(alert.createdAt)}{sender ? ` by ${sender.firstName} ${sender.lastName}`.trimEnd() : ''} to every teacher and staff member.
@@ -91,6 +93,6 @@ export function AlertTakeover() {
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
-    </Modal>
+    </OverEverything>
   );
 }

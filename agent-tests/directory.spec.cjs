@@ -52,7 +52,7 @@ function device({ store = memoryStore(), page, one, sign, some, links = [] } = {
   const clock = { Date: class extends Date { static now() { return now; } } };
   const media = fixture('src/api/storage.ts', { './client': client, './errors': {} }, clock);
   const api = fixture('src/api/session.ts', {
-    './client': client, './storage': media, '@react-native-async-storage/async-storage': store,
+    './client': client, './storage': media, './vault': store,
     './mappers': { toPerson: (p, avatar) => ({ id: p.id, schoolRole: p.school_role, avatar }) },
     './oneSession': { claimSession: async () => {}, deviceChoice: () => null, leaveScope: async () => 'global' }, './offline': require('../src/api/offline.ts'), './mockApi': {},
     '../homeSnapshot': { clearHomeSnapshot() {} },

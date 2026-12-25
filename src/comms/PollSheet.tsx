@@ -23,7 +23,7 @@ export function PollSheet({ onClose, onSend, note }: {
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#0008' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={{ flex: 1, minHeight: 60 }} onPress={onClose} accessibilityLabel="Close" />
+        <Pressable accessibilityRole="button" style={{ flex: 1, minHeight: 60 }} onPress={onClose} accessibilityLabel="Close" />
         <View style={[s.sheet, { maxHeight: '90%', backgroundColor: C.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden' }]}>
           <View style={[s.row, { justifyContent: 'space-between', padding: 16, paddingBottom: 8 }]}>
             <Text style={{ fontSize: 18, fontWeight: '800', color: C.ink }} accessibilityRole="header">New poll</Text>

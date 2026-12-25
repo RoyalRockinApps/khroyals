@@ -16,12 +16,13 @@ import {
 import { pauseAutoCheckIn, resumeAutoCheckIn } from './carline/autoCheckIn';
 import { forgetCarPass } from './carline/carPass';
 import { forgetChatFileLinks } from './chat/fileUrls';
-import { clearLocalNotifications } from './comms/localInbox';
+import { clearLocalNotifications, tidyLocalNotifications } from './comms/localInbox';
 import { clearMessages } from './comms/messages';
 import { forgetPush } from './comms/push';
 import { clearUnread } from './comms/unread';
-import { clearHomeSnapshot } from './homeSnapshot';
+import { clearHomeSnapshot, loadHomeSnapshot } from './homeSnapshot';
 import { forgetRecentActivities } from './sports/recent';
+import { clearTempFiles } from './tempFiles';
 import { stopTour } from './tour/tour';
 import { dropWebMessages } from './webMessage';
 
@@ -35,7 +36,7 @@ const inMemory = [clearUnread, clearMessages, forgetChatFileLinks, forgetGallery
 
 /** What's kept on the phone or set up on it. Each starts at once, so an answer still on its way is already too late. */
 const onPhone = (uid: string) => Promise.all([
-  dropKeptDirectory, clearHomeSnapshot, clearLocalNotifications, forgetRecentActivities, forgetCarPass, forgetPush, () => pauseAutoCheckIn(uid),
+  dropKeptDirectory, clearHomeSnapshot, clearLocalNotifications, forgetRecentActivities, forgetCarPass, forgetPush, clearTempFiles, () => pauseAutoCheckIn(uid),
 ].map(attempt));
 
 let work: Promise<unknown> = Promise.resolve();
@@ -67,6 +68,8 @@ async function settle() {
 /** Keep the phone clean between accounts, for as long as the app runs (app/_layout.tsx). */
 export function watchAccounts(): () => void {
   if (!live) return () => {};
+  // Reading what an older app kept in the clear encrypts it, and what's too old goes, whichever screen opens first.
+  [clearTempFiles, tidyLocalNotifications, loadHomeSnapshot].forEach(attempt);
   const offLeft = onAccountLeft(left);
   const offAuth = onAuthChange(() => { next(settle); });   // told once at the start, too
   return () => { offLeft(); offAuth(); };

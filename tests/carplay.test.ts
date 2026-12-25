@@ -61,6 +61,22 @@ test('one child: no "Your children" header, but their row stays for status and C
   assert.equal(sections[1].items.length, 1);
 });
 
+test('on the way: said for everyone not in line yet, then the time to update and a way to take it back', () => {
+  const ready = { ...parent([]), canSay: true } as CarState;
+  const { sections: [top] } = carScreen(ready);
+  assert.deepEqual(top.items.map((i) => [i.id, i.text]), [['checkin:s1,s2', "I'm here"], ['onway:s1,s2', "I'm on my way"]]);
+  assert.equal(carScreen(parent([])).sections[0].items.length, 1, 'not too early, and not when closed');
+  const eta = '2026-10-16T20:05:00Z';
+  const said = carScreen({ ...ready, onWay: [{ studentId: 's1', eta }, { studentId: 's2', eta }] } as CarState).sections[0].items;
+  assert.deepEqual(said.map((i) => i.id), ['checkin:s1,s2', 'onway:s1,s2', 'notcoming:s1,s2']);
+  assert.equal(said[1].detail, 'Arriving about 3:05 PM. Tap to update the time.');
+  assert.ok(said[2].confirm);
+  // Once Emma is in line, it's about Noah only; with both in, nothing is left to say.
+  const one = carScreen({ ...ready, pickups: [pickup('s1', 'waiting')], onWay: [{ studentId: 's2', eta }] } as CarState).sections[0].items;
+  assert.deepEqual(one.map((i) => i.id), ['', 'onway:s2', 'notcoming:s2']);
+  assert.equal(carScreen({ ...ready, pickups: [pickup('s1', 'waiting'), pickup('s2', 'waiting')] } as CarState).sections[0].items.length, 1);
+});
+
 test('signed out, waiting for approval, no children, offline and errors each get one clear row', () => {
   const only = (s: CarState) => { const { sections } = carScreen(s); assert.equal(sections.length, 1); return sections[0].items[0]; };
   assert.equal(only({ kind: 'signed-out' }).text, 'Sign in on your iPhone');
@@ -74,6 +90,8 @@ test('signed out, waiting for approval, no children, offline and errors each get
 test('taps turn into car line actions', () => {
   assert.deepEqual(parseAction('checkin:s1,s2'), { checkIn: ['s1', 's2'] });
   assert.deepEqual(parseAction('cancel:p-1'), { cancel: 'p-1' });
+  assert.deepEqual(parseAction('onway:s1,s2'), { onWay: ['s1', 's2'] });
+  assert.deepEqual(parseAction('notcoming:s2'), { notComing: ['s2'] });
   assert.equal(parseAction(''), null);
   assert.equal(parseAction('checkin:'), null);
   assert.equal(names(['Emma', 'Noah', 'Ava']), 'Emma, Noah and Ava');

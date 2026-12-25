@@ -20,8 +20,9 @@ import {
 import { GradePicker } from '../comms/GradePicker';
 import { gradeLabel } from '../comms/grades';
 import type { SchoolRole } from '../comms/types';
-import { Avatar, Button, C, Card, Chip, Field, Loading, P, s } from '../ui';
+import { Avatar, Button, C, Card, Chip, Field, Loading, P, s, HEADING_GROWS } from '../ui';
 import { SCHOOL } from '../school';
+import { PickupRecordCard } from './PickupRecordCard';
 import { SectionPage } from './SectionPage';
 
 /** The kinds of account, in the order the picker shows them. */
@@ -243,7 +244,7 @@ export function PersonPage({ id, access }: { id: string; access: Access }) {
       <View style={[s.row, { gap: 14 }]}>
         <Avatar person={getUser(p.id) ?? { firstName: p.firstName, lastName: p.lastName }} size={64} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>{fullName(p)}{self ? ' (you)' : ''}</Text>
+          <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>{fullName(p)}{self ? ' (you)' : ''}</Text>
           <Text style={{ color: C.muted }}>{p.email ?? 'No login'}</Text>
           <Text style={{ color: C.muted, fontSize: 13 }}>
             {p.managed && !p.email ? 'Added by the office' : `Joined ${day(p.createdAt)}`}{student && p.grade != null ? ` · ${gradeLabel(p.grade)}` : ''}
@@ -448,7 +449,8 @@ export function PersonPage({ id, access }: { id: string; access: Access }) {
 
   const keyed = (els: ReactNode[]) => els.filter(Boolean).map((el, i) => <Fragment key={i}>{el}</Fragment>);
   const left = keyed([requestBox, account, gradeBox, accessBox]);
-  const right = keyed([duties, powers, family, extras]);
+  const pickup = student && (can('checkin.manage') || can('people.family')) && <PickupRecordCard studentId={p.id} name={p.firstName || fullName(p)} />;
+  const right = keyed([duties, powers, family, pickup, extras]);
   return (
     <SectionPage>
       <View style={{ gap: 12 }}>

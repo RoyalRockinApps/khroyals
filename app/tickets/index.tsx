@@ -82,7 +82,7 @@ export default function MyTickets() {
               <Text style={{ color: GOLD, fontSize: 12, fontWeight: '900', letterSpacing: 1 }}>{ticketCount(mine.length).toUpperCase()}</Text>
               <Text style={{ color: '#fff', fontSize: 18, fontWeight: '900' }}>{first.title}</Text>
               <Text style={{ color: '#fff', opacity: 0.9 }}>{[when(first.startsAt), first.location].filter(Boolean).join(' · ')}</Text>
-              {first.cancelled && <Text style={{ color: '#FCA5A5', fontWeight: '800' }}>This event was cancelled. The school will be in touch about refunds.</Text>}
+              {first.cancelled && <Text style={{ color: '#FCA5A5', fontWeight: '800' }}>{mine.some((t) => t.priceCents > 0) ? "This event was cancelled. We'll tell you here when your refund is on its way." : 'This event was cancelled.'}</Text>}
             </View>
             {mine.map((t, i) => <TicketCard key={t.id} t={t} n={i + 1} of={mine.length} setup={setup} />)}
           </View>

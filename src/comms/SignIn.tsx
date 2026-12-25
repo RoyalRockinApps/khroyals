@@ -118,8 +118,8 @@ export function SignIn({ onDone, embedded }: { onDone: () => void; embedded?: bo
               onSubmitEditing={() => code.length >= 6 && verify()} />
             <Button label={busy ? 'Checking…' : creating ? 'Create account' : 'Log in'} disabled={busy || code.length < 6} onPress={verify} />
             <View style={[s.row, { justifyContent: 'space-between', flexWrap: 'wrap' }]}>
-              <Text style={{ color: C.primary }} onPress={() => { switchTo(creating ? 'signup' : 'login'); setCode(''); }}>Use a different email</Text>
-              <Text style={{ color: wait > 0 ? C.muted : C.primary }}
+              <Text accessibilityRole="button" style={{ color: C.primary }} onPress={() => { switchTo(creating ? 'signup' : 'login'); setCode(''); }}>Use a different email</Text>
+              <Text accessibilityRole="button" style={{ color: wait > 0 ? C.muted : C.primary }}
                 onPress={wait > 0 || busy ? undefined : () => send(creating).then(() => Alert.alert('Code sent', 'Check your email for the new code.'))}>
                 {wait > 0 ? `Resend code in ${wait}s` : 'Resend code'}
               </Text>

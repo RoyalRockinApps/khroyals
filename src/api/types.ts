@@ -70,6 +70,9 @@ export type BoardRow = {
   birthday?: boolean;
 };
 
+/** A TV or other screen showing the car line now, without anyone signed in on it (app/tv.tsx). */
+export type CarlineScreen = { id: string; name: string; pairedAt: string; pairedBy: string };
+
 /** "I'm on my way" for one of your children today (yours, or another of their pickup people's). */
 export type OnTheWay = {
   studentId: string; driverId: string; driver: string; mine: boolean; eta: string; source: 'maps' | 'estimate'; updatedAt: string;
@@ -79,6 +82,11 @@ export type OnTheWay = {
 export type ComingRow = {
   id: string; studentId: string; number: string | null; name: string; grade: number | null; driver: string;
   vehicle: string | null; vehicleColor: string | null; vehicleKind: string | null; eta: string; source: 'maps' | 'estimate'; updatedAt: string;
+};
+
+/** A child on the display where they line up (app/carline-inside.tsx): their car is in line, on its way, or nobody yet. */
+export type InsideRow = {
+  id: string; name: string; grade: number | null; number: string | null; state: 'line' | 'coming' | 'none'; since: string | null; eta: string | null;
 };
 
 export type Arrival =
@@ -293,6 +301,13 @@ export type SchoolCheck = {
 };
 /** Someone a child may go home with: `relation` is mother, father, parent, family, or a pickup person's relationship. */
 export type CheckoutPerson = { id: string; name: string; relation: string };
+/** Checking who takes a child (src/api/release.ts): on the list, or why not. */
+export type ReleaseCheck = { ok: true; person: CheckoutPerson } | { ok: false; message: string };
+export type PickupFlag = { studentId: string; note: string };
+export type PickupRecord = {
+  flag: { note: string; by: string; at: string } | null;
+  releases: { at: string; place: 'carline' | 'event' | 'office'; title: string | null; person: string | null; how: 'code' | 'photo_id' | 'know' | null; by: string | null }[];
+};
 export type CheckoutListSummary = { id: string; title: string; day: string; sportEventId: string | null; students: number; released: number; mine: boolean };
 export type CheckoutList = {
   id: string; title: string; day: string; sportEventId: string | null; canDelete: boolean;
@@ -347,9 +362,16 @@ export type MyTicket = {
   id: string; code: string; type: string; priceCents: number; admittedAt: string | null; orderId: string; eventId: string | null;
   title: string; startsAt: string; location: string | null; address: string | null; cancelled: boolean; holder: string;
 };
-export type TicketSale = { id: string; buyer: string; totalCents: number; paidAt: string; tickets: string; admitted: number; count: number; refundDue?: boolean };
+/** One order, for the event's leaders. A ticket's `refund`: 'asked' while it's on its way, else how it ended; `refundTrouble`: why the last one didn't go through. */
+export type TicketSale = {
+  id: string; buyer: string; totalCents: number; paidAt: string; tickets: string; admitted: number; count: number; refundDue?: boolean;
+  refundedCents?: number; refundTrouble?: string | null;
+  items?: { id: string; type: string; priceCents: number; admitted: boolean; refund: 'asked' | 'sent' | 'failed' | null }[];
+};
+/** Refunds asked for: sent back, refused by Stripe, or still on their way (tried again by itself). */
+export type RefundResult = { sent: number; refused: number; waiting: number };
 /** `refund`: the payment came through after the seats were sold to someone else, so there are no tickets and the school refunds it. */
-export type TicketOrderStatus = { status: 'pending' | 'paid' | 'cancelled' | 'refund'; tickets: number; title: string };
+export type TicketOrderStatus = { status: 'pending' | 'paid' | 'cancelled' | 'refund' | 'refunded'; tickets: number; title: string };
 export type TicketSetup = { stripe: boolean; apple: boolean; google: boolean };
 export type AdmitResult = { ok: boolean; message?: string; holder?: string; type?: string; admitted?: number; sold?: number };
 

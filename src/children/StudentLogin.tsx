@@ -51,7 +51,7 @@ export function StudentLogin({ studentId, childName, onChange }: { studentId: st
           <Field label={`${childName}'s email`} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none"
             autoCorrect={false} autoComplete="off" value={email} onChangeText={setEmail} />
           <Button label={busy ? 'Setting up…' : 'Give login and email them'} onPress={give} disabled={busy || !email.trim()} />
-          <Text style={{ color: C.muted, textAlign: 'center' }} onPress={() => setAdding(false)}>Cancel</Text>
+          <Text accessibilityRole="button" style={{ color: C.muted, textAlign: 'center' }} onPress={() => setAdding(false)}>Cancel</Text>
         </>
       ) : (
         <>

@@ -67,7 +67,8 @@ function start(phone, { net = { up: true }, rpc = () => undefined, unregister = 
     }) }),
     storage: { from: () => ({ createSignedUrls: async paths => net.up ? ok(paths.map(path => ({ path, signedUrl: 'link-' + path }))) : { data: null, error: offline } }) },
   };
-  const storage = { '@react-native-async-storage/async-storage': phone.store };
+  // Both the plain storage and the encrypted one (its own tests are in phone-storage.spec.cjs).
+  const storage = Object.fromEntries(['@react-native-async-storage/async-storage', './vault', './api/vault', '../api/vault'].map(name => [name, phone.store]));
   const native = { Platform: { OS: 'ios' }, AppState: { addEventListener: () => ({ remove() {} }) } };
   const expo = {
     SchedulableTriggerInputTypes: { DATE: 'date' }, setNotificationHandler() {}, setNotificationCategoryAsync: async () => {},
@@ -131,7 +132,7 @@ function start(phone, { net = { up: true }, rpc = () => undefined, unregister = 
   const cleanup = fixture('src/accountCleanup.ts', {
     ...storage, react, './api/connect': connect, './carline/autoCheckIn': auto, './carline/carPass': car, './chat/fileUrls': files,
     './comms/localInbox': inbox, './comms/messages': messages, './comms/push': push, './comms/unread': unread, './sports/recent': recent, './homeSnapshot': home,
-    './tour/tour': { stopTour() { toured++; } }, './webMessage': require('../src/webMessage.ts'),
+    './tour/tour': { stopTour() { toured++; } }, './webMessage': require('../src/webMessage.ts'), './tempFiles': { clearTempFiles() { phone.temp = []; } },
   });
   const stop = cleanup.watchAccounts();
   // What app/_layout.tsx does for whoever is signed in.
@@ -259,6 +260,21 @@ test('A sign-in that ended while the app was closed is cleaned up at the next st
     assert.doesNotMatch(String(phone.pass), /pass-a/);
     assert.equal(await app.home.loadHomeSnapshot(), null);
     if (!next) assert.doesNotMatch(JSON.stringify([...phone.store.values].filter(([k]) => k !== 'khroyals.autoCheckIn.paused')), /of a|of-a|"a\\?"|photo-a/);
+  }
+});
+
+test('What is kept is looked over at every start, whichever screen opens first', async t => {
+  for (const [days, left] of [[1, true], [8, false]]) {
+    const phone = newPhone();
+    await phone.store.setItem(SIGN_IN, signInOf('a'));
+    await phone.store.setItem('khroyals.account', 'a');
+    await phone.store.setItem('khroyals.home.v1', JSON.stringify({ uid: 'a', folder: ['Folder of a'], at: Date.now() - days * 24 * 3600_000 }));
+    phone.temp = ['doctor’s note'];
+    const app = start(phone);   // and the Main Page is never opened
+    t.after(app.stop);
+    await settled();
+    assert.equal(phone.store.values.has('khroyals.home.v1'), left, days + ' days');
+    assert.deepEqual(phone.temp, []);
   }
 });
 

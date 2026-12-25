@@ -1,6 +1,6 @@
 /** Runtime checks for JSON RPC payloads, whose shapes Postgres cannot express. */
 import { z } from 'zod';
-import type { Abilities, Access, CarlineConfig, Child, FamilyRequest, FamilyThread, TeacherThread } from './types';
+import type { Abilities, Access, CarlineConfig, CarlineScreen, Child, FamilyRequest, FamilyThread, TeacherThread } from './types';
 import type { ChatPlan, GroupSettings } from '../comms/types';
 import { asChatFiles } from '../chat/files';
 
@@ -53,6 +53,7 @@ export const carlineConfigSchema = z.object({
   line: z.object({ state: z.enum(['open', 'early', 'closed']), opensAt: text.optional(), openedNow: boolean.optional() }),
   festive: z.object({ enabled: boolean, off: text.array() }).optional(),
 }) satisfies z.ZodType<CarlineConfig>;
+export const carlineScreensSchema = z.object({ id: text, name: text, pairedAt: text, pairedBy: text }).array() satisfies z.ZodType<CarlineScreen[]>;
 /** Group Chat's events and sign-up lists by post id (post_extras). */
 export const postExtrasSchema = z.record(z.string(), z.object({
   event: z.object({
