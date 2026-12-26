@@ -140,7 +140,7 @@ function AddChild({ onDone }: { onDone: () => void }) {
         {(['mother', 'father'] as const).map((r) => (
           <Text key={r} onPress={() => setRelation(r)} accessibilityRole="button" accessibilityState={{ selected: relation === r }}
             style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', borderWidth: 1,
-              borderColor: relation === r ? C.primary : C.line, backgroundColor: relation === r ? C.primary : '#fff',
+              borderColor: relation === r ? C.primary : C.outline, backgroundColor: relation === r ? C.primary : '#fff',
               color: relation === r ? '#fff' : C.ink, fontWeight: '600' }}>{r === 'mother' ? 'Mother' : 'Father'}</Text>
         ))}
       </View>

@@ -62,14 +62,14 @@ export default function SubDays() {
           </Card>
           <Pressable onPress={() => router.push('/carline-board')} accessibilityRole="button"
             style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, backgroundColor: '#fff',
-              borderWidth: 1, borderColor: C.line }, pressed && { opacity: 0.85 }]}>
+              borderWidth: 1, borderColor: C.outline }, pressed && { opacity: 0.85 }]}>
             <Ionicons name="car" size={22} color={C.primary} />
             <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: C.ink }}>Car line board</Text>
             <Ionicons name="chevron-forward" size={18} color={C.muted} />
           </Pressable>
           <Pressable onPress={() => router.push('/attendance/hall-pass')} accessibilityRole="button"
             style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, backgroundColor: '#fff',
-              borderWidth: 1, borderColor: C.line }, pressed && { opacity: 0.85 }]}>
+              borderWidth: 1, borderColor: C.outline }, pressed && { opacity: 0.85 }]}>
             <Ionicons name="walk" size={22} color={C.primary} />
             <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: C.ink }}>Hall Pass</Text>
             <Ionicons name="chevron-forward" size={18} color={C.muted} />

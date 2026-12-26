@@ -47,7 +47,7 @@ export default function ClassTimes() {
           accessibilityRole="button" accessibilityLabel={`${daysLabel(m.weekdays)}, ${clock(m.startTime)} to ${clock(m.endTime)}${m.room ? `, ${m.room}` : ''}. Change`}
           {...rowActions({ label: 'Remove this class time', run: () => remove(m) })}
           style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1,
-            borderColor: C.line, padding: 12, borderLeftWidth: 4, borderLeftColor: GOLD }, pressed && { opacity: 0.85 }]}>
+            borderColor: C.outline, padding: 12, borderLeftWidth: 4, borderLeftColor: GOLD }, pressed && { opacity: 0.85 }]}>
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: '800', color: NAVY }}>{daysLabel(m.weekdays)}</Text>
             <Text style={{ color: C.ink }}>{clock(m.startTime)}–{clock(m.endTime)}{m.room ? ` · ${m.room}` : ''}</Text>
@@ -67,7 +67,7 @@ export default function ClassTimes() {
               return (
                 <Pressable key={d} onPress={() => set({ weekdays: on ? form.weekdays.filter((x) => x !== i + 1) : [...form.weekdays, i + 1].sort() })}
                   accessibilityRole="checkbox" accessibilityState={{ checked: on }}
-                  style={{ flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 12, backgroundColor: on ? NAVY : C.bg, borderWidth: 1, borderColor: on ? NAVY : C.line }}>
+                  style={{ flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 12, backgroundColor: on ? NAVY : C.bg, borderWidth: 1, borderColor: on ? NAVY : C.outline }}>
                   <Text style={{ fontWeight: '800', color: on ? '#fff' : C.ink }}>{d}</Text>
                 </Pressable>
               );

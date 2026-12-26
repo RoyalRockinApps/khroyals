@@ -41,7 +41,7 @@ export function ResultsView({ r, busy, onRun: run, onRefresh }: {
           : run(true))} />
 
       {r.startedAt && verdicts.map((v, i) => (
-        <Card key={i} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', borderColor: v.sure ? `${GREEN}66` : C.line }}>
+        <Card key={i} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', borderColor: v.sure ? GREEN : C.outline }}>
           <Ionicons name={v.sure ? 'checkmark-circle' : 'time-outline'} size={20} color={v.sure ? GREEN : C.muted} />
           <Text style={{ flex: 1, color: C.ink, lineHeight: 21 }}>{v.text}</Text>
         </Card>

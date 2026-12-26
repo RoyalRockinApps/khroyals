@@ -52,7 +52,7 @@ export function AttachmentList({ attachments }: { attachments: FolderAttachment[
         <Pressable key={a.id} onPress={() => { const u = a.kind === 'link' ? a.url : srcOf(a, urls); if (u) openLink(u); }}
           accessibilityRole="link" accessibilityLabel={`${a.kind === 'pdf' ? 'Open the PDF' : 'Open the link'}: ${a.name}`}
           style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 14, borderWidth: 1,
-            borderColor: C.line, padding: 12 }, pressed && { opacity: 0.8 }]}>
+            borderColor: C.outline, padding: 12 }, pressed && { opacity: 0.8 }]}>
           <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: a.kind === 'pdf' ? '#FEE4E2' : `${C.primary}14`, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name={a.kind === 'pdf' ? 'document-text' : 'link'} size={22} color={a.kind === 'pdf' ? '#B42318' : C.primary} />
           </View>

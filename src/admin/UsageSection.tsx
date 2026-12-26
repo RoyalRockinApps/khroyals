@@ -38,7 +38,7 @@ export function UsageSection() {
         {PERIODS.map((d) => (
           <Pressable key={d} onPress={() => setDays(d)} accessibilityRole="tab" accessibilityState={{ selected: days === d }}
             style={{ flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: 'center', borderWidth: 1,
-              backgroundColor: days === d ? C.primary : '#fff', borderColor: days === d ? C.primary : C.line }}>
+              backgroundColor: days === d ? C.primary : '#fff', borderColor: days === d ? C.primary : C.outline }}>
             <Text style={{ fontWeight: '800', color: days === d ? '#fff' : C.ink }}>Last {d} days</Text>
           </Pressable>
         ))}

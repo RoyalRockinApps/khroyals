@@ -61,7 +61,7 @@ export function Board({ sportId, posts, leader, leaders, onChange }: {
         </Card>
       )}
       {posts.map((b) => (
-        <Card key={b.id} style={{ gap: 6, borderLeftWidth: b.pinned ? 4 : 1, borderLeftColor: b.pinned ? GOLD : C.line }}>
+        <Card key={b.id} style={{ gap: 6, borderLeftWidth: b.pinned ? 4 : 1, borderLeftColor: b.pinned ? GOLD : C.outline }}>
           {b.pinned && (
             <View style={[s.row, { gap: 4 }]}>
               <Ionicons name="pin" size={14} color={GOLD} />

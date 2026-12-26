@@ -58,7 +58,7 @@ export function CoverPhotoField({ value, onPick, onRemove, busy, title = 'Cover 
       ) : (
         // Without one the card shows a drawing; tapping here picks one.
         <Pressable onPress={busy ? undefined : () => pick(false)} accessibilityRole="button" accessibilityLabel="Add a cover photo"
-          style={({ pressed }) => [s.row, { gap: 12, padding: 14, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.line,
+          style={({ pressed }) => [s.row, { gap: 12, padding: 14, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.outline,
             backgroundColor: C.bg }, pressed && { opacity: 0.7 }]}>
           <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: NAVY, alignItems: 'center', justifyContent: 'center' }}>
             <MaterialCommunityIcons name="image-plus" size={24} color={GOLD} />

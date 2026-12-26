@@ -140,9 +140,9 @@ function Chips<T extends string>({ value, onChange, options, small }: { value: T
       {options.map(([k, label]) => (
         <Text key={k} onPress={() => onChange(k)} accessibilityRole="button" accessibilityState={{ selected: value === k }}
           style={small
-            ? { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: value === k ? C.accent : C.line,
+            ? { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: value === k ? C.accent : C.outline,
               color: value === k ? C.accent : C.muted, fontWeight: '700', fontSize: 13 }
-            : { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
+            : { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.outline,
               backgroundColor: value === k ? C.primary : '#fff', color: value === k ? '#fff' : C.ink, fontWeight: '600' }}>
           {label}
         </Text>

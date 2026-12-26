@@ -34,7 +34,7 @@ type Tab = 'students' | 'aid' | 'requests' | 'dates';
 const TABS: [Tab, string][] = [['students', 'Students'], ['aid', 'Aid'], ['requests', 'Requests'], ['dates', 'Dates']];
 const FILTERS: [ProgressFilter, string][] = [['all', 'All'], [9, '9th'], [10, '10th'], [11, '11th'], [12, '12th'], ['behind', 'Behind']];
 const oops = (e: unknown) => Alert.alert('College counseling', errorText(e));
-const box = { minHeight: 70, fontSize: 16, color: C.ink, backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.line, padding: 12,
+const box = { minHeight: 70, fontSize: 16, color: C.ink, backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.outline, padding: 12,
   textAlignVertical: 'top' } as const;
 
 export default function Counsel() {
@@ -59,7 +59,7 @@ function Pill({ label, on, onPress, flex }: { label: string; on: boolean; onPres
   return (
     <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected: on }}
       style={{ flex: flex ? 1 : undefined, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12,
-        backgroundColor: on ? NAVY : C.bg, borderWidth: 1, borderColor: C.line }}>
+        backgroundColor: on ? NAVY : C.bg, borderWidth: 1, borderColor: C.outline }}>
       <Text style={{ fontWeight: '800', color: on ? '#fff' : C.ink }}>{label}</Text>
     </Pressable>
   );

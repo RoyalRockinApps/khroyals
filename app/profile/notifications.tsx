@@ -24,7 +24,7 @@ const Toggle = ({ label, hint, value, onChange }: { label: string; hint?: string
       <Text style={{ fontWeight: '600', color: C.ink, fontSize: 16 }}>{label}</Text>
       {!!hint && <P muted>{hint}</P>}
     </View>
-    <Switch value={value} onValueChange={onChange} trackColor={{ true: C.primary }} accessibilityLabel={label} />
+    <Switch value={value} onValueChange={onChange} trackColor={{ true: C.primary, false: C.outline }} accessibilityLabel={label} />
   </View>
 );
 
@@ -131,7 +131,7 @@ export default function NotificationSettings() {
                 <View style={[s.row, { flexWrap: 'wrap', gap: 6 }]}>
                   {LEVELS.map(([k, l]) => (
                     <Text key={k} onPress={() => setGroupPref(g, k)} accessibilityRole="button" accessibilityState={{ selected: g.pref === k }}
-                      style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
+                      style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.outline,
                         backgroundColor: g.pref === k ? C.primary : '#fff', color: g.pref === k ? '#fff' : C.ink, fontSize: 13 }}>{l}</Text>
                   ))}
                 </View>

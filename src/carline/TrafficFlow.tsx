@@ -21,7 +21,7 @@ export function TrafficFlow({ grades }: { grades?: (number | null | undefined)[]
     <>
       <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="Traffic flow map. Open full screen"
         style={({ pressed }) => [s.card, s.row, { gap: 14, alignItems: 'flex-start' }, pressed && { opacity: 0.85 }]}>
-        <Image source={map.image} style={{ width: 92, height: 92, borderRadius: 12, borderWidth: 1, borderColor: C.line }} accessible={false} />
+        <Image source={map.image} style={{ width: 92, height: 92, borderRadius: 12, borderWidth: 1, borderColor: C.outline }} accessible={false} />
         <View style={{ flex: 1, gap: 6 }}>
           <Text style={{ fontSize: 17, fontWeight: '800', color: C.ink }}>Traffic flow</Text>
           {lines.length === 0 ? <P muted>{TRAFFIC_HINT}</P>

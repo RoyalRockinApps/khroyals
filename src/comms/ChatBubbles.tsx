@@ -136,7 +136,7 @@ export function ChatBubbles<M extends ChatMessage>({ messages, empty, ...look }:
 export function PlusButton({ onPress, label = 'More' }: { onPress: () => void; label?: string }) {
   return (
     <Pressable onPress={() => { Keyboard.dismiss(); onPress(); }} accessibilityRole="button" accessibilityLabel={label} hitSlop={4}
-      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.line, backgroundColor: C.bg,
+      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.outline, backgroundColor: C.bg,
         alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
       <Ionicons name="add" size={26} color={C.primary} />
     </Pressable>

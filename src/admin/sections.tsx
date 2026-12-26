@@ -26,7 +26,7 @@ const FILTERS: [PeopleFilter, string][] = [
 const pill = (label: string, on: boolean, onPress: () => void, color = C.primary) => (
   <Text key={label} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
     style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', borderWidth: 1,
-      borderColor: C.line, backgroundColor: on ? color : '#fff', color: on ? '#fff' : C.ink }}>{label}</Text>
+      borderColor: C.outline, backgroundColor: on ? color : '#fff', color: on ? '#fff' : C.ink }}>{label}</Text>
 );
 /** Choices in one line that scrolls sideways, so a pinned filter row stays short. */
 const pillRow = (pills: ReactNode[]) => (
@@ -71,7 +71,7 @@ function PersonRow({ p, roles, links, waiting }: { p: AdminPerson; roles: AdminR
     <Pressable onPress={() => router.push({ pathname: '/admin/person/[id]', params: { id: p.id } })} accessibilityRole="button"
       accessibilityLabel={fullName(p)}
       style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 12,
-        backgroundColor: pressed ? C.bg : '#fff', borderWidth: 1, borderColor: C.line }]}>
+        backgroundColor: pressed ? C.bg : '#fff', borderWidth: 1, borderColor: C.outline }]}>
       <Avatar person={getUser(p.id) ?? p} size={40} />
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{fullName(p)}</Text>

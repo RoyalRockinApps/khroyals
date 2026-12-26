@@ -65,7 +65,7 @@ export default function Course() {
           {([['term', term?.name ?? 'This term'], ['year', 'Year to date']] as [Range, string][]).map(([k, label]) => (
             <Text key={k} onPress={() => setRange(k)} accessibilityRole="button" accessibilityState={{ selected: range === k }}
               style={{ flex: 1, textAlign: 'center', paddingVertical: 8, borderRadius: 999, overflow: 'hidden', fontWeight: '700',
-                borderWidth: 1, borderColor: range === k ? C.primary : C.line, backgroundColor: range === k ? C.primary : C.card, color: range === k ? '#fff' : C.ink }}>
+                borderWidth: 1, borderColor: range === k ? C.primary : C.outline, backgroundColor: range === k ? C.primary : C.card, color: range === k ? '#fff' : C.ink }}>
               {label}
             </Text>
           ))}

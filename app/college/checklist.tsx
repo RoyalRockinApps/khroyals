@@ -13,7 +13,7 @@ import { NAVY } from '../../src/sports/ui';
 import { Button, C, Card, Field, H, Loading, P, ask, s } from '../../src/ui';
 
 const oops = (e: unknown) => Alert.alert('Checklist', errorText(e));
-const box = { minHeight: 70, fontSize: 16, color: C.ink, backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.line, padding: 12,
+const box = { minHeight: 70, fontSize: 16, color: C.ink, backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.outline, padding: 12,
   textAlignVertical: 'top' } as const;
 
 export default function Checklist() {
@@ -47,7 +47,7 @@ function Steps() {
           <View style={[s.row, { gap: 6 }]}>
             {GRADES.map((g) => (
               <Pressable key={g} onPress={() => set({ grade: g })} accessibilityRole="radio" accessibilityState={{ selected: form.grade === g }}
-                style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12, backgroundColor: form.grade === g ? NAVY : C.bg, borderWidth: 1, borderColor: C.line }}>
+                style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12, backgroundColor: form.grade === g ? NAVY : C.bg, borderWidth: 1, borderColor: C.outline }}>
                 <Text style={{ fontWeight: '800', color: form.grade === g ? '#fff' : C.ink }}>{g}th</Text>
               </Pressable>
             ))}

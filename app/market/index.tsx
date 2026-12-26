@@ -71,7 +71,7 @@ function Browse({ me }: { me: Person }) {
           <View style={[s.row, { gap: 6 }]}>
             {(['shop', 'selling', 'buying'] as Tab[]).map((t) => (
               <Text accessibilityRole="button" accessibilityState={{ selected: tab === t }} key={t} onPress={() => setTab(t)}
-                style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
+                style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.outline,
                   backgroundColor: tab === t ? C.primary : '#fff', color: tab === t ? '#fff' : C.ink, fontWeight: '600' }}>
                 {{ shop: 'For sale', selling: 'Selling', buying: 'Buying' }[t]} ({lists[t].length})
               </Text>
@@ -82,7 +82,7 @@ function Browse({ me }: { me: Person }) {
       renderItem={({ item: l }) => (
         <Pressable onPress={() => router.push(`/market/${l.id}`)} accessibilityRole="button" accessibilityLabel={`${l.title}, ${money(l.priceCents)}`}
           {...rowActions(l.sellerId === me.id && { label: 'Delete', run: () => remove(l) })}
-          style={({ pressed }) => ({ width: tile, borderRadius: 12, overflow: 'hidden', backgroundColor: C.card, borderWidth: 1, borderColor: C.line,
+          style={({ pressed }) => ({ width: tile, borderRadius: 12, overflow: 'hidden', backgroundColor: C.card, borderWidth: 1, borderColor: C.outline,
             opacity: pressed ? 0.85 : 1 })}>
           <View>
             {l.photoPath && photos[l.photoPath]
@@ -93,7 +93,7 @@ function Browse({ me }: { me: Person }) {
             {l.sellerId === me.id && (
               <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel={`Delete ${l.title}`} onPress={() => remove(l)}
                 style={{ position: 'absolute', top: 8, right: 8, width: 34, height: 34, borderRadius: 17, backgroundColor: '#fff',
-                  alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.line }}>
+                  alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.outline }}>
                 <Ionicons name="trash-outline" size={18} color={C.danger} />
               </Pressable>
             )}

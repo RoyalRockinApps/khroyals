@@ -55,7 +55,7 @@ export function CheckInCard() {
             ? ask('Check out?', 'On-Site Attendance shows you’ve left school.', 'Check out', () => run('out'))
             : run('in'))}
           style={({ pressed }) => [{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10,
-            backgroundColor: st.here ? '#fff' : C.primary, borderWidth: st.here ? 1 : 0, borderColor: C.line },
+            backgroundColor: st.here ? '#fff' : C.primary, borderWidth: st.here ? 1 : 0, borderColor: C.outline },
             (pressed || busy) && { opacity: 0.7 }]}>
           <Text style={{ fontWeight: '800', color: st.here ? C.primary : '#fff' }}>{busy ? '…' : st.here ? 'Check out' : 'Check in'}</Text>
         </Pressable>

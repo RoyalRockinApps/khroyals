@@ -201,7 +201,7 @@ export default function SportPage() {
               {team.onTeam && latest && (
                 <>
                   <Label title={`From the ${leaders(sport.category, sport.coachIds.length === 1 ? 1 : 2).toLowerCase()}`} />
-                  <Card onPress={() => go('board')} style={{ gap: 4, borderLeftWidth: latest.pinned ? 4 : 1, borderLeftColor: latest.pinned ? GOLD : C.line }}>
+                  <Card onPress={() => go('board')} style={{ gap: 4, borderLeftWidth: latest.pinned ? 4 : 1, borderLeftColor: latest.pinned ? GOLD : C.outline }}>
                     {!!latest.title && <Text style={{ fontSize: 16, fontWeight: '800', color: C.ink }}>{latest.title}</Text>}
                     <Text style={{ color: C.ink, lineHeight: 20 }} numberOfLines={3}>{latest.body}</Text>
                     <Text style={[more, { marginTop: 4 }]}>
@@ -346,7 +346,7 @@ function ChildSignUp({ kid, season, reg, open, leader, onChange }: {
     : reg?.status === 'pending' ? `Waiting for the ${leader} to approve`
       : reg?.status === 'declined' ? `Not accepted${reg.decisionNote ? `: ${reg.decisionNote}` : ''}` : !can ? `Not eligible (${gradesLabel(season)})` : '';
   return (
-    <View style={{ gap: 6, borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
+    <View style={{ gap: 6, borderTopWidth: 1, borderColor: C.outline, paddingTop: 8 }}>
       <View style={[s.row, { justifyContent: 'space-between' }]}>
         <View style={{ flex: 1 }}>
           <Text style={{ fontWeight: '700', color: C.ink }}>{kid.firstName} {kid.lastName}</Text>

@@ -12,7 +12,7 @@ export function AlbumCard({ a, width, category }: { a: GalleryAlbum; width?: num
   return (
     <Pressable onPress={() => router.push(`/photos/${a.id}`)} accessibilityRole="button" accessibilityLabel={`${a.title}, ${a.count} photos`}
       style={({ pressed }) => [{ width, flexGrow: width ? 0 : 1, flexBasis: width ? undefined : '45%', backgroundColor: '#fff', borderRadius: 14,
-        borderWidth: 1, borderColor: C.line, overflow: 'hidden' }, pressed && { opacity: 0.8 }]}>
+        borderWidth: 1, borderColor: C.outline, overflow: 'hidden' }, pressed && { opacity: 0.8 }]}>
       <View style={{ width: '100%', aspectRatio: 4 / 3, backgroundColor: C.bg }}>
         {a.cover ? <Image source={{ uri: a.cover }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} resizeMode="cover" />
           : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="images-outline" size={32} color={C.muted} /></View>}
@@ -38,7 +38,7 @@ export function GradeTile({ a }: { a: GalleryAlbum }) {
   return (
     <Pressable onPress={() => router.push(`/photos/${a.id}`)} accessibilityRole="button" accessibilityLabel={`${a.title}, ${a.count} photos`}
       style={({ pressed }) => [{ width: (room - (cols - 1) * 8) / cols, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1,
-        borderColor: C.line, overflow: 'hidden' }, pressed && { opacity: 0.8 }]}>
+        borderColor: C.outline, overflow: 'hidden' }, pressed && { opacity: 0.8 }]}>
       <View style={{ width: '100%', aspectRatio: 4 / 3, backgroundColor: C.bg }}>
         {a.cover ? <Image source={{ uri: a.cover }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} resizeMode="cover" />
           : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 24 }}>🎒</Text></View>}

@@ -118,7 +118,7 @@ export function StaffFolder({ me }: { me: Person }) {
 /** The three tabs across the top: a name and a count under it. */
 function Tabs({ tabs, value, onChange }: { tabs: { key: Tab; label: string; sub: string; alert?: boolean }[]; value: Tab; onChange: (t: Tab) => void }) {
   return (
-    <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 4, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line }}>
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 4, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: C.outline }}>
       {tabs.map((t) => {
         const on = t.key === value;
         return (

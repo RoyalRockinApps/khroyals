@@ -227,7 +227,7 @@ function ChildrenView({ top, me, kids, data, kidIds }: { top: React.ReactNode; m
 /** Students / Parents / My children at the top, with a dot where something's new. */
 function ViewSwitch({ views, view, onChange, dot }: { views: [View_, string][]; view: View_; onChange: (v: View_) => void; dot: (v: View_) => boolean }) {
   return (
-    <View style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, marginBottom: 12 }}>
+    <View style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: '#fff', borderWidth: 1, borderColor: C.outline, marginBottom: 12 }}>
       {views.map(([k, label]) => (
         <Pressable key={k} onPress={() => onChange(k)} accessibilityRole="button" accessibilityState={{ selected: view === k }}
           accessibilityLabel={`${label}${dot(k) ? ', new messages' : ''}`}

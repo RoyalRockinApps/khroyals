@@ -52,7 +52,7 @@ function Request({ r, onDone }: { r: MfaResetRequest; onDone: () => void }) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {RESET_METHODS.map(([m, label]) => (
               <Text key={m} onPress={() => setMethod(m)} accessibilityRole="button" accessibilityState={{ selected: method === m }}
-                style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
+                style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.outline,
                   backgroundColor: method === m ? C.primary : '#fff', color: method === m ? '#fff' : C.ink }}>{label}</Text>
             ))}
           </View>

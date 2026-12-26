@@ -145,7 +145,7 @@ function PastePreview({ rows, unused }: { rows: ReviewedRow[]; unused: string[] 
   const counts = ROLES.map((r) => [r, rows.filter((x) => x.role === r && x.state !== 'same').length] as const).filter(([, n]) => n);
   const same = rows.filter((r) => r.state === 'same').length;
   return (
-    <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 10, gap: 6 }}>
+    <View style={{ borderWidth: 1, borderColor: C.outline, borderRadius: 10, padding: 10, gap: 6 }}>
       <Text accessibilityRole="header" style={{ fontWeight: '800', color: C.ink }}>Check before saving</Text>
       {counts.length > 0 && <Text style={{ color: C.ink }}>{counts.map(([r, n]) => `${roleName(r)}: ${n}`).join(' · ')}</Text>}
       {same > 0 && <P muted>{`${same} already on the list like this, left alone.`}</P>}
@@ -179,7 +179,7 @@ function RolePicker({ value, onChange }: { value: string | null; onChange: (r: s
     <View style={[s.row, { flexWrap: 'wrap' }]}>
       {ROLES.map((r) => (
         <Text key={r} onPress={() => onChange(r)} accessibilityRole="radio" accessibilityState={{ selected: value === r }}
-          style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
+          style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.outline,
             backgroundColor: value === r ? C.primary : '#fff', color: value === r ? '#fff' : C.ink }}>
           {roleName(r)}
         </Text>

@@ -44,7 +44,7 @@ export function OpportunityCard({ o, signups, me, event, invites = [], slots, ne
   return (
     <Pressable onPress={() => router.push(`/volunteer/${o.id}`)} accessibilityRole="button"
       accessibilityLabel={`${o.title}, ${whenLabel(o)}${times ? `, ${times.length} time slots` : ''}${o.location ? `, ${o.location}` : ''}${event ? `, part of ${event}` : ''}`}
-      style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, overflow: 'hidden' },
+      style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.outline, overflow: 'hidden' },
         isPast(o) && PAST_STYLE, pressed && { opacity: 0.85 }]}>
       <OpportunityBanner o={o} />
       <View style={{ padding: 14, gap: 6 }}>

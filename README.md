@@ -545,7 +545,7 @@ Planner when they get to school (only at school, by location, like the car line)
 out when they leave. Students are checked in by their teacher's roll, and sent home by the
 car line, the office's check-out, a check-out list, extended care, or their teacher: the
 class roll's **Going home** view (where it opens after dismissal) marks the rest Walked,
-Drove, Bus or Other, and parents are told. **Extended care** (Classes → Extended care): the
+Drove, Bus or Other, and parents are told. For a child the office marked (check who takes them), only the office can. **Extended care** (Classes → Extended care): the
 office sets which students stay on which days and who its staff are (the gear); its staff
 open today's check-out list and release each child only to someone on their pickup list.
 

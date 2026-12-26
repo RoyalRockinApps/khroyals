@@ -67,7 +67,7 @@ export function DayPager({ plans, index, onIndex, render }: {
               accessibilityLabel={`${d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}${p.busy ? ', something on' : ''}`}
               style={({ pressed }) => [{
                 width: chip, paddingVertical: 8, borderRadius: 14, alignItems: 'center', gap: 2,
-                backgroundColor: on ? C.primary : '#fff', borderWidth: 1.5, borderColor: on || i === 0 ? C.primary : C.line,
+                backgroundColor: on ? C.primary : '#fff', borderWidth: 1.5, borderColor: on || i === 0 ? C.primary : C.outline,
               }, pressed && { opacity: 0.7 }]}>
               <Text style={{ fontSize: 11, fontWeight: '700', color: on ? '#fff' : C.muted }}>
                 {i === 0 ? 'TODAY' : d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()}

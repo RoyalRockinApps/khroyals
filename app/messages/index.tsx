@@ -33,9 +33,9 @@ function Row({ c, onMenu }: { c: Conversation; onMenu: (c: Conversation) => void
       onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'markRead' ? markAndTell([c]) : router.push(conversationHref(c)))}
       style={({ pressed }) => [{
         flexDirection: 'row', gap: 12, paddingVertical: 12, paddingHorizontal: 12, backgroundColor: C.card,
-        borderRadius: 14, borderWidth: 1, borderColor: fresh ? C.primary : C.line, marginBottom: 8,
+        borderRadius: 14, borderWidth: 1, borderColor: fresh ? C.primary : C.outline, marginBottom: 8,
       }, pressed && { opacity: 0.7 }]}>
-      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.bg, borderWidth: 1, borderColor: C.line,
+      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.bg, borderWidth: 1, borderColor: C.outline,
         alignItems: 'center', justifyContent: 'center' }}>
         <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 22 }} accessible={false}>{c.icon || KIND_ICON[c.kind]}</Text>
       </View>
@@ -105,7 +105,7 @@ export default function MessagesScreen() {
   const tab = (label: string, on: boolean, press: () => void) => (
     <Pressable onPress={press} accessibilityRole="tab" accessibilityState={{ selected: on }}
       style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1,
-        borderColor: on ? C.primary : C.line, backgroundColor: on ? C.primary : C.card }}>
+        borderColor: on ? C.primary : C.outline, backgroundColor: on ? C.primary : C.card }}>
       <Text style={{ color: on ? '#fff' : C.ink, fontWeight: '700', fontSize: 14 }}>{label}</Text>
     </Pressable>
   );

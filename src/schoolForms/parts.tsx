@@ -47,7 +47,7 @@ function Pills({ options, value, onChange }: { options: { value: string; label: 
         return (
           <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ selected: on }}
             style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5,
-              borderColor: on ? C.primary : C.line, backgroundColor: on ? C.primary : '#fff' }}>
+              borderColor: on ? C.primary : C.outline, backgroundColor: on ? C.primary : '#fff' }}>
             <Text style={{ fontWeight: '700', color: on ? '#fff' : C.ink }}>{o.label}</Text>
           </Pressable>
         );

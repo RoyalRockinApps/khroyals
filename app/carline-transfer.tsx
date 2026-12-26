@@ -21,7 +21,7 @@ type When = 'today' | 'tomorrow' | 'other';
 
 const pill = (label: string, on: boolean, onPress: () => void) => (
   <Text key={label} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
-    style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: on ? C.primary : C.line,
+    style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: on ? C.primary : C.outline,
       backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink, fontWeight: '700' }}>{label}</Text>
 );
 const label = (text: string) => <Text style={{ fontSize: 13, fontWeight: '800', color: C.muted, letterSpacing: 0.5 }}>{text}</Text>;
@@ -139,7 +139,7 @@ export default function TransferPickup() {
             autoCorrect={false} hint="Only people with an approved account in the app show up." />
           {found.map((f) => (
             <Pressable key={f.id} onPress={() => setTo(f)} accessibilityRole="button" accessibilityLabel={`Choose ${f.name}`}
-              style={({ pressed }) => [s.row, { gap: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' },
+              style={({ pressed }) => [s.row, { gap: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: C.outline, backgroundColor: '#fff' },
                 pressed && { opacity: 0.7 }]}>
               <Ionicons name="person-circle-outline" size={26} color={C.muted} />
               <Text style={{ flex: 1, fontSize: 16, color: C.ink }}>{f.name}</Text>

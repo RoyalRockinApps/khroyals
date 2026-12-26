@@ -96,7 +96,7 @@ export default function Practice() {
                 <Pressable key={m.key} onPress={ok ? () => start(m.key) : undefined} disabled={!ok} accessibilityRole="button"
                   accessibilityLabel={`${m.title}: ${m.sub}`} accessibilityState={{ disabled: !ok }}
                   style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.card, borderRadius: 18,
-                    borderWidth: 1, borderColor: C.line, padding: 16, opacity: ok ? 1 : 0.45 }, pressed && { opacity: 0.8 }]}>
+                    borderWidth: 1, borderColor: C.outline, padding: 16, opacity: ok ? 1 : 0.45 }, pressed && { opacity: 0.8 }]}>
                   <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: NAVY, alignItems: 'center', justifyContent: 'center' }}>
                     <Ionicons name={m.icon} size={24} color={GOLD} />
                   </View>
@@ -109,7 +109,7 @@ export default function Practice() {
               );
             })}
             <Text style={{ fontWeight: '800', color: C.ink, marginTop: 6 }}>Quiz and Type it show</Text>
-            <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: C.card, borderWidth: 1, borderColor: C.line }}>
+            <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: C.card, borderWidth: 1, borderColor: C.outline }}>
               {([['term', 'The term'], ['meaning', 'The meaning']] as [Showing, string][]).map(([key, label]) => (
                 <Pressable key={key} onPress={() => setShowing(key)} accessibilityRole="radio" accessibilityState={{ selected: showing === key }}
                   style={{ flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 999, backgroundColor: showing === key ? NAVY : 'transparent' }}>
@@ -156,7 +156,7 @@ export default function Practice() {
         <Pressable key={`${side}:${c.id}`} disabled={done} onPress={() => (side === 'left' ? setLeft(on ? null : c.id) : tapRight(c))}
           accessibilityRole="button" accessibilityState={{ selected: on, disabled: done }}
           style={{ minHeight: 64, justifyContent: 'center', padding: 10, borderRadius: 14, borderWidth: 2,
-            borderColor: bad ? RED : on ? GOLD : done ? 'transparent' : C.line,
+            borderColor: bad ? RED : on ? GOLD : done ? 'transparent' : C.outline,
             backgroundColor: done ? `${GREEN}22` : on ? NAVY : C.card, opacity: done ? 0.55 : 1 }}>
           <Text style={{ fontWeight: side === 'left' ? '800' : '600', color: on ? '#fff' : done ? GREEN : C.ink, fontSize: 14 }} numberOfLines={5}>
             {side === 'left' ? c.front : c.back}
@@ -210,7 +210,7 @@ export default function Practice() {
         {run.mode === 'quiz' ? run.choices[run.at].map((c) => {
           const isRight = c === answer;
           const mine = picked === c;
-          const tint = !answered ? C.line : isRight ? GREEN : mine ? RED : C.line;
+          const tint = !answered ? C.outline : isRight ? GREEN : mine ? RED : C.outline;
           return (
             <Pressable key={c} disabled={answered} onPress={() => setPicked(c)} accessibilityRole="button"
               accessibilityLabel={`${c}${answered && isRight ? ', the right answer' : answered && mine ? ', your answer, wrong' : ''}`}
@@ -285,7 +285,7 @@ function Score({ result, onAgain, onMissed }: { result: Result; onAgain: () => v
             {result.missed.length === 1 ? '1 TO GO OVER' : `${result.missed.length} TO GO OVER`}
           </Text>
           {result.missed.map((c) => (
-            <View key={c.id} style={{ backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.line, padding: 10, borderLeftWidth: 4, borderLeftColor: RED }}>
+            <View key={c.id} style={{ backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.outline, padding: 10, borderLeftWidth: 4, borderLeftColor: RED }}>
               <Text style={{ fontWeight: '800', color: NAVY }}>{c.front}</Text>
               <Text style={{ color: C.muted }}>{c.back}</Text>
             </View>

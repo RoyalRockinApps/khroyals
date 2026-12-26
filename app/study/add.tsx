@@ -76,7 +76,7 @@ export default function AddCards() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
       {header}
       <ScrollView style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
-        <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: C.card, borderWidth: 1, borderColor: C.line }}>
+        <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: C.card, borderWidth: 1, borderColor: C.outline }}>
           {([['one', 'One at a time'], ['list', 'A list or file']] as [Mode, string][]).map(([key, label]) => (
             <Pressable key={key} onPress={() => setMode(key)} accessibilityRole="tab" accessibilityState={{ selected: mode === key }}
               style={{ flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 999, backgroundColor: mode === key ? NAVY : 'transparent' }}>
@@ -107,7 +107,7 @@ export default function AddCards() {
               : 'A text file with a card per line, or a spreadsheet saved as CSV: the term in the first column, its meaning in the second.'}</P>
             <TextInput value={list} onChangeText={(t) => { setList(t); if (!t) setFileName(null); }} multiline textAlignVertical="top" autoFocus accessibilityLabel="Cards, one per line"
               placeholder={'la manzana - the apple\nel pan - the bread\nla leche - the milk'} placeholderTextColor={PLACEHOLDER}
-              style={{ minHeight: 200, fontSize: 16, lineHeight: 23, color: C.ink, backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.line, padding: 12 }} />
+              style={{ minHeight: 200, fontSize: 16, lineHeight: 23, color: C.ink, backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.outline, padding: 12 }} />
             <Text style={{ fontWeight: '700', color: parsed.length ? GREEN : C.muted }}>
               {parsed.length ? `${parsed.length === 1 ? '1 card' : `${parsed.length} cards`} found` : 'No cards found yet'}
               {parsed.length > MOST_AT_ONCE ? ` (the first ${MOST_AT_ONCE} go in now)` : ''}
@@ -125,7 +125,7 @@ export default function AddCards() {
               <Text style={{ fontWeight: '800', color: C.ink }}>{added.length === 1 ? 'Added 1 card' : `Added ${added.length} cards`}</Text>
             </View>
             {added.slice(0, 30).map((c, i) => (
-              <View key={`${i}:${c.front}`} style={{ backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.line, padding: 10,
+              <View key={`${i}:${c.front}`} style={{ backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.outline, padding: 10,
                 borderLeftWidth: 4, borderLeftColor: GOLD }}>
                 <Text style={{ fontWeight: '800', color: NAVY }}>{c.front}</Text>
                 <Text style={{ color: C.muted }}>{c.back}</Text>

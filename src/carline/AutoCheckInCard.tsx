@@ -54,7 +54,7 @@ export function AutoCheckInCard() {
     <Card>
       <View style={s.row}>
         <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: C.ink }}>Check in automatically</Text>
-        <Switch value={on} disabled={busy} onValueChange={toggle} trackColor={{ true: C.primary }} accessibilityLabel="Check in automatically" />
+        <Switch value={on} disabled={busy} onValueChange={toggle} trackColor={{ true: C.primary, false: C.outline }} accessibilityLabel="Check in automatically" />
       </View>
       <P muted>
         When you arrive at the car line on a school day{cfg ? ` (${hoursLabel(cfg.start, cfg.end)})` : ''}, we check in your

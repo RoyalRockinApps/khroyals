@@ -219,4 +219,4 @@ export function EventCard({ e, sport, now, footer, onPress }: {
   );
 }
 
-const card = { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line } as const;
+const card = { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.outline } as const;

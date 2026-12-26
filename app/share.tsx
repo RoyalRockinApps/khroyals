@@ -84,7 +84,7 @@ export default function Share() {
           return (
             <Text key={t.key} onPress={() => setKey(t.key)} accessibilityRole="tab" accessibilityState={{ selected: on }}
               style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', borderWidth: 1.5,
-                borderColor: on ? C.primary : C.line, backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink, fontWeight: '700' }}>
+                borderColor: on ? C.primary : C.outline, backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink, fontWeight: '700' }}>
               {t.label}
             </Text>
           );

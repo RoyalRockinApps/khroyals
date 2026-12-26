@@ -245,7 +245,7 @@ function ViewSwitch({ staffView, onChange }: { staffView: boolean; onChange: (st
     );
   };
   return (
-    <View style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line }}>
+    <View style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: '#fff', borderWidth: 1, borderColor: C.outline }}>
       {option(false, 'person-outline', 'Standard')}
       {option(true, 'shield-checkmark', 'Staff')}
     </View>

@@ -11,7 +11,7 @@ export function VehicleIcon({ kind, color, size = 40 }: { kind: string | null | 
   return (
     <View accessible={false} style={{
       width: size, height: size, borderRadius: size / 2, backgroundColor: c.hex, alignItems: 'center', justifyContent: 'center',
-      borderWidth: light ? 1 : 0, borderColor: C.line,
+      borderWidth: light ? 1 : 0, borderColor: C.outline,
     }}>
       <MaterialCommunityIcons name={kindInfo(kind).icon} size={size * 0.55} color={light ? C.ink : '#fff'} />
     </View>

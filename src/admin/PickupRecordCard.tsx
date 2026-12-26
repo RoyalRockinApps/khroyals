@@ -26,7 +26,7 @@ export function PickupRecordCard({ studentId, name }: { studentId: string; name:
       {note !== null ? (
         <View style={{ gap: 8 }}>
           <Field label="What should staff do?" value={note} onChangeText={setNote} multiline maxLength={300} placeholder="Only their mother. Call the office before anyone else takes them." />
-          <P muted>Staff releasing this child see this. Parents and students never do.</P>
+          <P muted>{`Staff releasing this child see this. Parents and students never do. Until you take it off, only the office can mark ${name} as walked, drove or bus on the class roll.`}</P>
           <Button label="Save" disabled={!note.trim()} onPress={() => save(note)} />
           <Button kind="ghost" label="Cancel" onPress={() => setNote(null)} />
         </View>
@@ -36,7 +36,7 @@ export function PickupRecordCard({ studentId, name }: { studentId: string; name:
           <P>{flag.note}</P>
           <P muted>{`Set by ${flag.by}, ${new Date(flag.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`}</P>
           <Button kind="ghost" label="Change the note" onPress={() => setNote(flag.note)} />
-          <Button kind="ghost" label="Take this off" onPress={() => ask('Take this off?', `Staff can release ${name} to anyone on the pickup list without signing off.`, 'Take it off', () => save(''))} />
+          <Button kind="ghost" label="Take this off" onPress={() => ask('Take this off?', `Staff can release ${name} to anyone on the pickup list without signing off, and their teacher can mark how they went home.`, 'Take it off', () => save(''))} />
         </View>
       ) : (
         <View style={{ gap: 8 }}>

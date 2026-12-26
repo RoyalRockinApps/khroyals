@@ -19,7 +19,7 @@ type Span = 'today' | 'until' | 'ongoing';
 
 const pill = (label: string, on: boolean, onPress: () => void) => (
   <Text key={label} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
-    style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: on ? C.primary : C.line,
+    style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: on ? C.primary : C.outline,
       backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink, fontSize: 13, fontWeight: '600' }}>{label}</Text>
 );
 const ask = (title: string, msg: string, onYes: () => void) => {

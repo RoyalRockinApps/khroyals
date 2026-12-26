@@ -78,7 +78,7 @@ function List({ me }: { me: Person }) {
             <View style={[s.row, { gap: 6, flexWrap: 'wrap' }]}>
               {tabs.map((t) => (
                 <Text key={t} onPress={() => { picked.current = true; setTab(t); }} accessibilityRole="button" accessibilityState={{ selected: shown === t }}
-                  style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
+                  style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.outline,
                     backgroundColor: shown === t ? C.primary : '#fff', color: shown === t ? '#fff' : C.ink, fontWeight: '600' }}>
                   {label(t)}
                 </Text>

@@ -112,7 +112,7 @@ export default function College() {
         <View style={[s.row, { gap: 6, flexWrap: 'wrap' }]}>
           {data.kids.map((k) => (
             <Pressable key={k.id} onPress={() => { setKid(k.id); setData(null); }} accessibilityRole="radio" accessibilityState={{ selected: plan?.student.id === k.id }}
-              style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: plan?.student.id === k.id ? NAVY : C.card, borderWidth: 1, borderColor: C.line }}>
+              style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: plan?.student.id === k.id ? NAVY : C.card, borderWidth: 1, borderColor: C.outline }}>
               <Text style={{ fontWeight: '800', color: plan?.student.id === k.id ? '#fff' : C.ink }}>{k.firstName}</Text>
             </Pressable>
           ))}
@@ -202,7 +202,7 @@ export default function College() {
               <Text style={{ fontWeight: '700', color: C.ink }}>Note for the counselor (optional)</Text>
               <TextInput value={form.note} onChangeText={(note) => set({ note })} multiline maxLength={500} accessibilityLabel="Note for the counselor"
                 placeholder="Early action deadline, a scholarship, …" placeholderTextColor={PLACEHOLDER}
-                style={{ minHeight: 70, fontSize: 16, color: C.ink, backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.line, padding: 12, textAlignVertical: 'top' }} />
+                style={{ minHeight: 70, fontSize: 16, color: C.ink, backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.outline, padding: 12, textAlignVertical: 'top' }} />
               <Button label={busy ? 'Sending…' : 'Send request'} onPress={send}
                 disabled={busy || !form.sendTo.trim() || (form.method !== 'portal' && !form.address.trim())} />
               <Button label="Cancel" kind="ghost" onPress={() => setForm(null)} />

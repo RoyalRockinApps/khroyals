@@ -21,7 +21,7 @@ export function DateCard({ d, today, onPress }: { d: CollegeDate; today: string;
   return (
     <Pressable onPress={onPress} disabled={!onPress} accessible={!!onPress} accessibilityRole={onPress ? 'button' : undefined}
       {...rowActions(!!d.link && { label: 'Learn more', run: () => { Linking.openURL(d.link!); } })}
-      style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: 14, gap: 6 }, pressed && { opacity: 0.85 }]}>
+      style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.outline, padding: 14, gap: 6 }, pressed && { opacity: 0.85 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: NAVY, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name={ICON[d.kind] ?? 'calendar-outline'} size={20} color={GOLD} />
@@ -56,7 +56,7 @@ export function StepRow({ step, onToggle, onPress }: { step: CollegeStep; onTogg
 export function RequestCard({ r, children }: { r: TranscriptRequest; children?: React.ReactNode }) {
   const tint = r.status === 'sent' ? GREEN : r.status === 'cancelled' ? C.muted : GOLD;
   return (
-    <View style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: 14, gap: 6, borderLeftWidth: 5, borderLeftColor: tint,
+    <View style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.outline, padding: 14, gap: 6, borderLeftWidth: 5, borderLeftColor: tint,
       opacity: r.status === 'cancelled' ? 0.6 : 1 }}>
       <View style={[s.row, { gap: 8 }]}>
         <Text style={{ flex: 1, fontSize: 16, fontWeight: '900', color: NAVY }}>{r.student ? `${r.student} → ${r.sendTo}` : r.sendTo}</Text>
@@ -89,7 +89,7 @@ export function OpportunityCard({ o, today, status, sub, onPress, children }: {
   return (
     <Pressable onPress={onPress} disabled={!onPress} accessible={!!onPress} accessibilityRole={onPress ? 'button' : undefined}
       {...rowActions(!!o.link && { label: 'Learn more', run: () => { Linking.openURL(o.link!); } })}
-      style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: 14, gap: 6 }, pressed && { opacity: 0.85 }]}>
+      style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.outline, padding: 14, gap: 6 }, pressed && { opacity: 0.85 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: NAVY, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name={o.kind === 'grant' ? 'ribbon-outline' : 'cash-outline'} size={20} color={GOLD} />

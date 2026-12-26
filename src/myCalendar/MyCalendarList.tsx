@@ -94,7 +94,7 @@ export function MyCalendarList({ top }: { top?: ReactNode }) {
     <View style={{ flexDirection: 'row', gap: 8 }}>
       {([['all', 'All'], ['mine', 'Mine'], ['students', 'My students’']] as [Filter, string][]).map(([k, label]) => (
         <Pressable key={k} onPress={() => setFilter(k)} accessibilityRole="button" accessibilityState={{ selected: filter === k }}
-          style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: C.line,
+          style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: C.outline,
             backgroundColor: filter === k ? C.primary : '#fff' }}>
           <Text style={{ fontWeight: '700', color: filter === k ? '#fff' : C.ink }}>{label}</Text>
         </Pressable>

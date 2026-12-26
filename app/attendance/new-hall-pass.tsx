@@ -161,7 +161,7 @@ export default function NewHallPass() {
           <Input value={find} onChangeText={setFind} placeholder="Find a teacher or staff member" autoCorrect={false} />
           {found.map((p) => (
             <Pressable key={p.id} onPress={() => pickTo(p)} accessibilityRole="button" accessibilityLabel={p.name}
-              style={({ pressed }) => [s.row, { paddingVertical: 10, paddingHorizontal: 4, borderBottomWidth: 1, borderColor: C.line }, pressed && { opacity: 0.6 }]}>
+              style={({ pressed }) => [s.row, { paddingVertical: 10, paddingHorizontal: 4, borderBottomWidth: 1, borderColor: C.outline }, pressed && { opacity: 0.6 }]}>
               <Text style={{ flex: 1, fontSize: 16, color: C.ink }}>{p.name}</Text>
               <Text style={{ color: C.muted }}>{p.nurse ? 'School nurse' : ROLE[p.role] ?? 'Staff'}</Text>
             </Pressable>
@@ -181,7 +181,7 @@ export default function NewHallPass() {
                 <Pressable key={r.key} onPress={() => setReasons(toggleReason(reasons, r.key))} accessibilityRole="checkbox"
                   accessibilityState={{ checked: on }} accessibilityLabel={r.label}
                   style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 9, paddingHorizontal: 14,
-                    borderRadius: 20, borderWidth: 1, borderColor: on ? C.primary : C.line, backgroundColor: on ? C.primary : '#fff' },
+                    borderRadius: 20, borderWidth: 1, borderColor: on ? C.primary : C.outline, backgroundColor: on ? C.primary : '#fff' },
                     pressed && { opacity: 0.7 }]}>
                   {on && <Ionicons name="checkmark" size={16} color="#fff" />}
                   <Text style={{ fontSize: 15, fontWeight: '600', color: on ? '#fff' : C.ink }}>{r.label}</Text>
@@ -227,7 +227,7 @@ function Where({ s: x }: { s: HallPassStudent }) {
 function Step({ icon, label, disabled, onPress }: { icon: 'add' | 'remove'; label: string; disabled: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} hitSlop={8}
-      style={({ pressed }) => [{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff',
+      style={({ pressed }) => [{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.outline, backgroundColor: '#fff',
         alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }, pressed && { opacity: 0.6 }]}>
       <Ionicons name={icon} size={22} color={C.primary} />
     </Pressable>

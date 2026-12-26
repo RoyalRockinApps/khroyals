@@ -53,7 +53,7 @@ export default function DeckScreen() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
       {header(deck.title, deck)}
-      <View style={{ backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 16, gap: 12,
+      <View style={{ backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.outline, padding: 16, gap: 12,
         borderTopWidth: 6, borderTopColor: subjectColor(deck.subject) }}>
         <View style={{ gap: 4 }}>
           <SubjectTag subject={deck.subject} />
@@ -126,7 +126,7 @@ function CardRow({ card: c, today, onPress }: { card: StudyCard; today: string; 
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${c.front}: ${c.back}. ${c.reviewedAt ? `Box ${c.box} of 5` : 'New'}. Change`}
       style={({ pressed }) => [{ flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: C.card, borderRadius: 14, borderWidth: 1,
-        borderColor: C.line, padding: 12 }, pressed && { opacity: 0.85 }]}>
+        borderColor: C.outline, padding: 12 }, pressed && { opacity: 0.85 }]}>
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={{ fontWeight: '800', color: NAVY, fontSize: 15 }}>{c.front}</Text>
         <Text style={{ color: C.muted }} numberOfLines={3}>{c.back}</Text>
@@ -154,7 +154,7 @@ function CardEditor({ card, onDone }: { card: StudyCard; onDone: () => void }) {
     editStudyCard(card.id, front, back).then(onDone).catch(oops).finally(() => setBusy(false));
   };
   const remove = () => ask('Delete this card?', card.front, 'Delete', () => deleteStudyCard(card.id).then(onDone).catch(oops));
-  const box = { fontSize: 15, color: C.ink, backgroundColor: C.bg, borderRadius: 10, borderWidth: 1, borderColor: C.line, padding: 10 } as const;
+  const box = { fontSize: 15, color: C.ink, backgroundColor: C.bg, borderRadius: 10, borderWidth: 1, borderColor: C.outline, padding: 10 } as const;
   return (
     <Card style={{ gap: 8, borderColor: C.primary, borderWidth: 2 }}>
       <Text style={{ fontSize: 12, fontWeight: '800', color: C.muted }}>FRONT</Text>

@@ -111,7 +111,7 @@ export function ToolTile({ icon, title, sub, onPress, badge, color = NAVY }: {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={badge ? `${title}, ${badge} new. ${sub}` : `${title}. ${sub}`}
       style={({ pressed }) => [{ flexBasis: '47%', flexGrow: 1, minHeight: 112, backgroundColor: C.card, borderRadius: 16, borderWidth: 1,
-        borderColor: C.line, padding: 12, gap: 8 }, pressed && { opacity: 0.8 }]}>
+        borderColor: C.outline, padding: 12, gap: 8 }, pressed && { opacity: 0.8 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
         <IconTile icon={icon} color={color} size={40} />
         {!!badge && (

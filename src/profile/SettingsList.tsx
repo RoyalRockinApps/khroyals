@@ -17,7 +17,7 @@ export function Group({ title, children }: { title?: string; children: ReactNode
   return (
     <View style={{ gap: 6 }}>
       {!!title && <Text style={{ fontSize: 12, fontWeight: '800', letterSpacing: 1.2, color: C.muted, marginLeft: 6 }}>{title.toUpperCase()}</Text>}
-      <View style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, overflow: 'hidden' }}>{children}</View>
+      <View style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.outline, overflow: 'hidden' }}>{children}</View>
     </View>
   );
 }

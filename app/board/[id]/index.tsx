@@ -127,7 +127,7 @@ export default function BoardScreen() {
           <SectionHead icon="chatbubbles" title="Parent chat" />
           <Pressable onPress={() => router.push({ pathname: '/board/[id]/chat', params: { id: board.id } })} accessibilityRole="button"
             accessibilityLabel="Open the parent chat"
-            style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 14, gap: 10 }, pressed && { opacity: 0.85 }]}>
+            style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.outline, padding: 14, gap: 10 }, pressed && { opacity: 0.85 }]}>
             {chat.length === 0 ? <P muted>No messages yet. Say hello to the class's other parents.</P> : chat.slice(-4).map((m) => (
               <View key={m.id} style={{ flexDirection: 'row', gap: 8 }}>
                 <Text numberOfLines={2} style={{ flex: 1, color: C.ink, lineHeight: 20 }}>
@@ -137,7 +137,7 @@ export default function BoardScreen() {
                 <Text style={{ color: C.muted, fontSize: 12 }}>{stamp(m.createdAt)}</Text>
               </View>
             ))}
-            <View style={[s.row, { gap: 6, borderTopWidth: 1, borderColor: C.line, paddingTop: 10 }]}>
+            <View style={[s.row, { gap: 6, borderTopWidth: 1, borderColor: C.outline, paddingTop: 10 }]}>
               <Ionicons name="lock-closed" size={13} color={C.muted} />
               <Text style={{ flex: 1, color: C.muted, fontSize: 13 }}>Just the class's parents and {teacherLabel ?? 'its teacher'}</Text>
               <NewMessages n={chatState?.member ? chatState.unread : 0} />

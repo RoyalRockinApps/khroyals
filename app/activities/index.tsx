@@ -50,7 +50,7 @@ function CategoryPills({ value, onChange }: { value: Category | 'all'; onChange:
     return (
       <Text key={key} onPress={() => onChange(key)} accessibilityRole="button" accessibilityState={{ selected: on }}
         style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, overflow: 'hidden', borderWidth: 1,
-          borderColor: on ? C.primary : C.line, backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink, fontWeight: '700' }}>
+          borderColor: on ? C.primary : C.outline, backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink, fontWeight: '700' }}>
         {label}
       </Text>
     );

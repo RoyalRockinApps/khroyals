@@ -173,13 +173,13 @@ function Composer() {
             </View>
             {push && (
               <View style={[s.row, { gap: 10, padding: 10, borderRadius: 12, borderWidth: 1,
-                borderColor: urgent ? C.danger : C.line, backgroundColor: urgent ? `${C.danger}0D` : C.card }]}>
+                borderColor: urgent ? C.danger : C.outline, backgroundColor: urgent ? `${C.danger}0D` : C.card }]}>
                 <Ionicons name={urgent ? 'alert-circle' : 'alert-circle-outline'} size={22} color={C.danger} />
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontWeight: '800', color: urgent ? C.danger : C.ink }}>Urgent</Text>
                   <Text style={{ color: C.muted, fontSize: 12 }}>Reaches phones even in quiet hours or with school notifications off. Save it for what can’t wait.</Text>
                 </View>
-                <Switch value={urgent} onValueChange={setUrgent} accessibilityLabel="Urgent" trackColor={{ true: C.danger }} />
+                <Switch value={urgent} onValueChange={setUrgent} accessibilityLabel="Urgent" trackColor={{ true: C.danger, false: C.outline }} />
               </View>
             )}
           </Step>
@@ -316,13 +316,13 @@ function Step({ n, title, right, onPress, children }: { n: number; title: string
 function ShowTile({ icon, label, sub, on, onPress }: { icon: 'notifications' | 'phone-portrait'; label: string; sub: string; on: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label}
-      style={({ pressed }) => [{ flex: 1, padding: 12, gap: 6, borderRadius: 14, borderWidth: on ? 2 : 1, borderColor: on ? NAVY : C.line,
+      style={({ pressed }) => [{ flex: 1, padding: 12, gap: 6, borderRadius: 14, borderWidth: on ? 2 : 1, borderColor: on ? NAVY : C.outline,
         backgroundColor: on ? `${NAVY}0D` : C.card }, pressed && { opacity: 0.8 }]}>
       <View style={[s.row, { justifyContent: 'space-between' }]}>
         <View style={{ width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? NAVY : C.bg }}>
           <Ionicons name={icon} size={20} color={on ? GOLD_LIGHT : C.muted} />
         </View>
-        <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={on ? NAVY : C.line} />
+        <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={on ? NAVY : C.outline} />
       </View>
       <Text style={{ fontWeight: '800', fontSize: 15, color: on ? NAVY : C.ink }}>{label}</Text>
       <Text style={{ color: C.muted, fontSize: 12 }}>{sub}</Text>

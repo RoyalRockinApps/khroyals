@@ -23,7 +23,7 @@ export function RoutingList({ questions }: { questions: SchoolQuestion[] }) {
   const shown = filter === 'waiting' ? open : questions.filter((q) => q.status === filter);
   const pill = (f: Filter, label: string) => (
     <Text key={f} onPress={() => setFilter(f)} accessibilityRole="button" accessibilityState={{ selected: filter === f }}
-      style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
+      style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.outline,
         backgroundColor: filter === f ? C.primary : '#fff', color: filter === f ? '#fff' : C.ink }}>{label}</Text>
   );
 

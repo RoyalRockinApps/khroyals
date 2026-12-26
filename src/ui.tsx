@@ -17,7 +17,10 @@ export const C = {
   bg: '#F5F7FC',
   card: '#FFFFFF',
   muted: '#5B6577',
+  /** Thin lines between rows, and the empty part of a progress bar. For the edge of a box, button or card, `outline`. */
   line: '#E1E6F0',
+  /** The edge of anything to fill in, tap or read as one card: 3 to 1 against white and the page (WCAG 1.4.11). */
+  outline: '#828EA5',
   danger: '#B42318',
 };
 
@@ -70,7 +73,7 @@ export const Chip = ({ label, color = C.primary }: { label: string; color?: stri
 
 export const Button = ({ label, onPress, kind = 'primary', disabled }: { label: string; onPress: () => void; kind?: 'primary' | 'ghost'; disabled?: boolean }) =>
   <Pressable disabled={disabled} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }}
-    style={[s.btn, kind === 'ghost' && { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.line }, disabled && { opacity: 0.4 }]}>
+    style={[s.btn, kind === 'ghost' && { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.outline }, disabled && { opacity: 0.4 }]}>
     <Text style={[s.btnT, kind === 'ghost' && { color: C.primary }]}>{label}</Text>
   </Pressable>;
 
@@ -171,7 +174,7 @@ export const s = StyleSheet.create({
   /** A bottom sheet's panel: full width on phones, a centered panel on iPads and tablets. */
   sheet: { width: '100%', maxWidth: 560, alignSelf: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  card: { backgroundColor: C.card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: C.line, gap: 6 },
+  card: { backgroundColor: C.card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: C.outline, gap: 6 },
   h: { fontSize: 18, ...(fonts ? { fontFamily: fonts.heading } : { fontWeight: '700' }), color: C.ink },
   p: { fontSize: 15, lineHeight: 21, color: C.ink },
   chip: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
@@ -179,5 +182,5 @@ export const s = StyleSheet.create({
   btn: { backgroundColor: C.primary, borderRadius: 10, paddingVertical: 11, paddingHorizontal: 16, alignItems: 'center' },
   btnT: { color: '#fff', fontWeight: '700', fontSize: 15, textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 12, fontSize: 15, color: C.ink },
+  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: C.outline, borderRadius: 10, padding: 12, fontSize: 15, color: C.ink },
 });

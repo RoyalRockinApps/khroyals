@@ -76,7 +76,7 @@ function Verses() {
       .catch((e) => Alert.alert('Not loaded', errorText(e))).finally(() => setBusy(false));
   };
   const box = { minHeight: 90, fontSize: 16, lineHeight: 22, color: C.ink, backgroundColor: C.bg, borderRadius: 12, borderWidth: 1,
-    borderColor: C.line, padding: 12, textAlignVertical: 'top' } as const;
+    borderColor: C.outline, padding: 12, textAlignVertical: 'top' } as const;
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
@@ -170,7 +170,7 @@ function VerseRow({ v, today, onEdit, onRemove }: { v: DailyVerse; today: string
   return (
     <Pressable onPress={onEdit} disabled={!onEdit} accessibilityRole={onEdit ? 'button' : undefined} {...rowActions(onRemove && { label: 'Remove', run: onRemove })}
       accessibilityLabel={`${dayName(v.day)}: ${v.reference}${onEdit ? '. Change it' : ''}`}
-      style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 12, gap: 4,
+      style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.outline, padding: 12, gap: 4,
         borderLeftWidth: 4, borderLeftColor: v.day === today ? GOLD : NAVY, opacity: onEdit ? 1 : 0.6 }, pressed && { opacity: 0.8 }]}>
       <View style={[s.row, { gap: 8 }]}>
         <Text style={{ flex: 1, fontWeight: '800', color: NAVY }}>{v.day === today ? 'Today' : dayName(v.day)} · {v.reference}</Text>

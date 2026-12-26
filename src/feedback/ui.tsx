@@ -9,7 +9,7 @@ export function Pills<K extends string>({ options, value, onChange }: { options:
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
       {options.map((o) => (
         <Text key={o.key} onPress={() => onChange(o.key)} accessibilityRole="button" accessibilityState={{ selected: o.key === value }}
-          style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
+          style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.outline,
             backgroundColor: o.key === value ? C.primary : '#fff', color: o.key === value ? '#fff' : C.ink, fontWeight: '600' }}>
           {o.label}
         </Text>

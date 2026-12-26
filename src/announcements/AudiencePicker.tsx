@@ -19,7 +19,7 @@ export function Chip({ label, on, onPress }: { label: string; on: boolean; onPre
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
       style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999,
-        borderWidth: 1.5, borderColor: on ? C.primary : C.line, backgroundColor: on ? `${C.primary}14` : C.card }, pressed && { opacity: 0.7 }]}>
+        borderWidth: 1.5, borderColor: on ? C.primary : C.outline, backgroundColor: on ? `${C.primary}14` : C.card }, pressed && { opacity: 0.7 }]}>
       {on && <Ionicons name="checkmark" size={14} color={C.primary} />}
       <Text style={{ fontWeight: '700', fontSize: 13, color: on ? C.primary : C.ink }}>{label}</Text>
     </Pressable>

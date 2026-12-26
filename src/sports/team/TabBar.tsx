@@ -26,7 +26,7 @@ const TABS: Record<TabKey, { label: string; icon: Icon; on: Icon }> = {
 export function TabBar({ tabs, value, onChange, dot }: { tabs: TabKey[]; value: TabKey; onChange: (t: TabKey) => void; dot?: TabKey | null }) {
   return (
     <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: C.bg, marginHorizontal: -16, paddingHorizontal: 8,
-      borderBottomWidth: 1, borderColor: C.line }}>
+      borderBottomWidth: 1, borderColor: C.outline }}>
       {tabs.map((key) => {
         const t = TABS[key];
         const on = key === value;

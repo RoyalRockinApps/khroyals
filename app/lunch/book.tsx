@@ -62,7 +62,7 @@ export default function BookLunch() {
         <Pills options={(['0', '1', '2', '3'] as const).map((k) => ({ key: k, label: k === '0' ? 'Just me' : `+${k}` }))} value={guests} onChange={setGuests} />
         <Field label="Note for the school (optional)" value={note} onChangeText={setNote} maxLength={300} placeholder="Grandma is coming with me" />
         <View style={[s.row, { alignItems: 'center', gap: 10 }]}>
-          <Switch value={read} onValueChange={setRead} trackColor={{ true: C.primary }} accessibilityLabel="I've read the allergy notes and lunch rules" />
+          <Switch value={read} onValueChange={setRead} trackColor={{ true: C.primary, false: C.outline }} accessibilityLabel="I've read the allergy notes and lunch rules" />
           <Text style={{ flex: 1, color: C.ink }}>I’ve read the allergy notes and lunch rules{Number(guests) ? ', and will share them with my guests' : ''}.</Text>
         </View>
       </Card>

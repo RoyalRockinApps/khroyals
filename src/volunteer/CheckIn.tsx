@@ -50,7 +50,7 @@ export function MyCheckIn({ o, mine, showTitle }: { o: Opportunity; mine: Volunt
   );
 
   let body: React.ReactNode;
-  let edge = C.line;
+  let edge = C.outline;
   if (mine?.status === 'here') {
     edge = GREEN;
     body = (
@@ -88,7 +88,7 @@ export function MyCheckIn({ o, mine, showTitle }: { o: Opportunity; mine: Volunt
   }
 
   return (
-    <View style={[s.card, { padding: 16, gap: 10, borderColor: edge, borderWidth: edge === C.line ? 1 : 2 }]}>
+    <View style={[s.card, { padding: 16, gap: 10, borderColor: edge, borderWidth: edge === C.outline ? 1 : 2 }]}>
       {showTitle && (
         <Pressable onPress={() => router.push(`/volunteer/${o.id}`)} accessibilityRole="link" style={[s.row, { gap: 8 }]}>
           <View style={{ flex: 1 }}>
@@ -174,7 +174,7 @@ export function RollCall({ o, signups, attendance, busy, onMark }: {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
           {days.map((d) => (
             <Text key={d} onPress={() => { setPicked(d); setEditing(null); }} accessibilityRole="button" accessibilityState={{ selected: d === day }}
-              style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
+              style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.outline,
                 backgroundColor: d === day ? C.primary : '#fff', color: d === day ? '#fff' : C.ink, fontWeight: '600' }}>
               {d === today ? 'Today' : dayLabel(d)}
             </Text>

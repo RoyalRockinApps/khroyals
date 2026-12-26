@@ -120,7 +120,7 @@ function Form() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
       <View style={{ gap: 6 }}>
-        <View style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line }}>
+        <View style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: '#fff', borderWidth: 1, borderColor: C.outline }}>
           {option('help', 'people', 'Volunteers')}
           {option('items', 'gift', 'Items')}
         </View>
@@ -189,7 +189,7 @@ function Form() {
       {!items && (
         <Card>
           <Text style={{ fontSize: 13, fontWeight: '700', color: C.ink }}>Who can say yes</Text>
-          <View style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line }}>
+          <View style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: '#fff', borderWidth: 1, borderColor: C.outline }}>
             {([[false, 'people-outline', 'Everyone'], [true, 'mail-outline', 'Only people I invite']] as const).map(([value, icon, label]) => (
               <Pressable key={label} onPress={() => setInviteOnly(value)} accessibilityRole="button" accessibilityState={{ selected: inviteOnly === value }}
                 style={{ flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', paddingVertical: 9, borderRadius: 999,

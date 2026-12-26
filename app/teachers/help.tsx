@@ -134,7 +134,7 @@ export default function HelpSessions() {
               return (
                 <Pressable key={sec.id} onPress={() => set({ sections: on ? form.sections.filter((x) => x !== sec.id) : [...form.sections, sec.id] })}
                   accessibilityRole="checkbox" accessibilityState={{ checked: on }}
-                  style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: on ? NAVY : C.line,
+                  style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: on ? NAVY : C.outline,
                     backgroundColor: on ? NAVY : '#fff' }}>
                   <Text style={{ color: on ? '#fff' : C.ink, fontWeight: '700' }}>{sec.name}</Text>
                 </Pressable>
@@ -152,7 +152,7 @@ export default function HelpSessions() {
           <Text style={{ fontWeight: '700', color: C.ink }}>Details (optional)</Text>
           <TextInput value={form.details} onChangeText={(details) => set({ details })} multiline maxLength={1000} accessibilityLabel="Details"
             placeholder="What to bring, what you'll go over." placeholderTextColor={PLACEHOLDER}
-            style={{ minHeight: 80, fontSize: 16, color: C.ink, backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.line, padding: 12, textAlignVertical: 'top' }} />
+            style={{ minHeight: 80, fontSize: 16, color: C.ink, backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.outline, padding: 12, textAlignVertical: 'top' }} />
           {!form.id && <P muted>The students in those classes are told.</P>}
           <Button label={busy === 'form' ? 'Saving…' : form.id ? 'Save' : 'Offer it'} disabled={!valid || busy === 'form'} onPress={save} />
           <Button label="Cancel" kind="ghost" onPress={() => setForm(null)} />
@@ -174,7 +174,7 @@ export default function HelpSessions() {
 /** What, when, where and with whom; its classes and details, then what the viewer can do. */
 function SessionCard({ h, today, children }: { h: HelpSession; today: string; children?: React.ReactNode }) {
   return (
-    <View style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: 14, gap: 8,
+    <View style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.outline, padding: 14, gap: 8,
       borderLeftWidth: 5, borderLeftColor: h.cancelled ? C.muted : h.booked ? GREEN : GOLD, opacity: h.cancelled ? 0.65 : 1 }}>
       <Text style={{ fontSize: 17, fontWeight: '900', color: NAVY, textDecorationLine: h.cancelled ? 'line-through' : 'none' }}>{h.title}</Text>
       <View style={[s.row, { gap: 6 }]}>

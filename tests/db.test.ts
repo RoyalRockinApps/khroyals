@@ -3737,8 +3737,30 @@ test('who takes a child: pickup codes, the office\'s mark no release gets around
     await asSuper();
     assert.equal((await rows(`select 1 from audit_log where detail::text ilike '%Only the mother%'`)).length, 0);
     assert.equal((await one(`select count(*)::int as n from audit_log where action = 'release.not_on_list' and target_id = '${ava}'`)).n, 2);
+    // Going home marks need no adult, so for a marked child only the office gives them, or takes them back; the rest of the class goes on.
+    const sec = 'eng10-p3', home = (who: string[], how: string | null) => `select dismissal_mark('${sec}', array[${who.map((w) => `'${w}'`)}]::uuid[], ${how ? `'${how}'` : 'null'})`;
+    const gone = async () => { await asSuper(); return (await rows(`select student_id, how from dismissals where day = app.school_today() and student_id in ('${ava}', '${liv}')`)); };
+    await db.exec(`delete from dismissals where day = app.school_today()`);
+    await as('u-eng');
+    await refused(home([ava], 'walked'), /office marks when Ava/);
+    await refused(home([liv, ava], 'bus'), /office marks when Ava/);
+    assert.deepEqual(await gone(), [], 'nobody on that list was marked');
+    await as('u-eng');
+    await one(home([liv], 'bus'));
+    await as('u-admin');
+    await refused(home([ava], 'walked'), /Only the class's teacher/);   // without the authenticator
+    await as('u-admin', true);
+    await one(home([ava], 'drove'));
+    assert.equal((await gone()).length, 2);
+    await as('u-eng');
+    await refused(home([ava], null), /office marks when Ava/);
+    await as('u-admin', true);
+    await one(home([ava], null));
+    assert.deepEqual(await gone(), [{ student_id: liv, how: 'bus' }]);
     // The mark comes off, and releases go as before.
     await mark('');
+    await as('u-eng');
+    await one(home([ava], 'walked'));
     await as('u-sci');
     await one(`select carline_reopen('${pickup}')`);
     await one(`select carline_confirm('${pickup}')`);

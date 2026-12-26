@@ -49,7 +49,7 @@ export default function TellSomeone() {
       .catch((e) => Alert.alert('Not sent', errorText(e))).finally(() => setBusy(false));
   };
   const call = (n: string) => Linking.openURL(`tel:${n}`).catch(() => Alert.alert('Call', `Call ${n} from a phone.`));
-  const input = { minHeight: 110, fontSize: 16, lineHeight: 22, color: C.ink, backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.line,
+  const input = { minHeight: 110, fontSize: 16, lineHeight: 22, color: C.ink, backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.outline,
     padding: 12, textAlignVertical: 'top' } as const;
 
   return (
@@ -93,7 +93,7 @@ export default function TellSomeone() {
                 return (
                   <Pressable key={k.key} onPress={() => set({ kind: k.key })} accessibilityRole="radio" accessibilityState={{ selected: on }}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, borderWidth: 2,
-                      borderColor: on ? NAVY : C.line, backgroundColor: on ? `${NAVY}0D` : C.card }}>
+                      borderColor: on ? NAVY : C.outline, backgroundColor: on ? `${NAVY}0D` : C.card }}>
                     <Ionicons name={k.icon} size={20} color={on ? NAVY : C.muted} />
                     <Text style={{ flex: 1, fontWeight: on ? '800' : '600', color: C.ink }}>{k.label}</Text>
                     {on && <Ionicons name="checkmark-circle" size={20} color={NAVY} />}
@@ -121,7 +121,7 @@ export default function TellSomeone() {
 
         {mine.length > 0 && <Heading text="YOUR REPORTS" />}
         {mine.map((r) => (
-          <View key={r.id} style={{ backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 12, gap: 4 }}>
+          <View key={r.id} style={{ backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.outline, padding: 12, gap: 4 }}>
             <View style={[s.row, { gap: 8 }]}>
               <Text style={{ flex: 1, fontWeight: '800', color: C.ink }}>{kindLabel(r.kind)}</Text>
               <Text style={{ color: r.status === 'new' ? C.muted : GREEN, fontWeight: '700' }}>{STATUS_WORDS[r.status]}</Text>

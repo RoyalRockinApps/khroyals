@@ -114,7 +114,7 @@ export default function NoteScreen() {
           placeholder={'Write your notes…\n\nWrite terms as “word - meaning”, one to a line, and they can become flash cards.'}
           placeholderTextColor={PLACEHOLDER} accessibilityLabel="Notes"
           style={{ minHeight: 340, fontSize: 16, lineHeight: 24, color: C.ink, backgroundColor: C.card, borderRadius: 16, borderWidth: 1,
-            borderColor: C.line, padding: 14 }} />
+            borderColor: C.outline, padding: 14 }} />
         {found > 0 && (
           <Card style={{ gap: 8, borderColor: `${GREEN}55` }}>
             <View style={[s.row, { gap: 8 }]}>

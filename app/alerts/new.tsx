@@ -125,7 +125,7 @@ export default function NewAlert() {
       )}
 
       <P muted>Goes to every teacher and staff member with an account, and substitutes on duty. Parents, students and family members don't get it.</P>
-      <Card style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', borderColor: line.warn ? AMBER : C.line }}>
+      <Card style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', borderColor: line.warn ? AMBER : C.outline }}>
         <Ionicons name={line.warn ? 'warning-outline' : 'phone-portrait-outline'} size={20} color={line.warn ? AMBER : C.muted} />
         <Text style={{ flex: 1, color: C.ink }}>{line.text}</Text>
       </Card>

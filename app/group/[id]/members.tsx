@@ -66,7 +66,7 @@ export default function Members() {
                 <View style={[s.row, { flexWrap: 'wrap' }]}>
                   {ROLES.map((r) => (
                     <Text accessibilityRole="button" accessibilityState={{ selected: m.role === r }} key={r} onPress={() => change(m.userId, { role: r })}
-                      style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
+                      style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.outline,
                         backgroundColor: m.role === r ? C.primary : '#fff', color: m.role === r ? '#fff' : C.ink }}>{r}</Text>
                   ))}
                 </View>

@@ -44,7 +44,7 @@ export function CheckoutLists({ canStart }: { canStart: boolean }) {
     const all = l.students > 0 && l.released >= l.students;
     return (
       <Pressable key={l.id} onPress={() => router.push(`/checkout/${l.id}`)} accessibilityRole="button"
-        style={({ pressed }) => [{ flexDirection: 'row', gap: 12, padding: 14, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line },
+        style={({ pressed }) => [{ flexDirection: 'row', gap: 12, padding: 14, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: C.outline },
           old && PAST_STYLE, pressed && { opacity: 0.85 }]}>
         <IconTile icon={all ? 'checkmark-done' : 'bus-outline'} color={all ? GREEN : NAVY} />
         <View style={{ flex: 1, gap: 5 }}>
@@ -69,7 +69,7 @@ export function CheckoutLists({ canStart }: { canStart: boolean }) {
       <Text style={{ color: C.muted, fontSize: 13, lineHeight: 18 }}>Check each student out to someone on their pickup list; their parents are told.</Text>
       {coming.map((l) => card(l))}
       {toStart.map((e) => (
-        <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line }}>
+        <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: C.outline }}>
           <IconTile icon="trophy-outline" />
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ fontSize: 16, fontWeight: '800', color: C.ink }}>{e.title}</Text>

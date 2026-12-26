@@ -137,7 +137,7 @@ function GoingHomeRow({ st, disabled, onMark }: { st: RollStudent; disabled: boo
   const line = st.home ? homeLine(st.home) : absent ? 'Absent today' : st.staying ? `Staying: ${stayingLine(st.staying)}` : st.state ? 'Still here' : 'Not checked in today';
   const color = st.home ? '#15803D' : absent ? '#94A3B8' : st.staying ? C.primary : '#B45309';
   return (
-    <View style={{ padding: 12, borderRadius: 14, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, gap: 10 }}>
+    <View style={{ padding: 12, borderRadius: 14, backgroundColor: '#fff', borderWidth: 1, borderColor: C.outline, gap: 10 }}>
       <View style={[s.row, { gap: 10 }]}>
         <Initials name={st.name} color={color} />
         <View style={{ flex: 1, gap: 2 }}>
@@ -170,7 +170,7 @@ function StudentRow({ st, canMark, onMark }: { st: RollStudent; canMark: boolean
   const first = st.name.split(' ')[0];
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, backgroundColor: '#fff',
-      borderWidth: 1, borderColor: C.line }}>
+      borderWidth: 1, borderColor: C.outline }}>
       <Initials name={st.name} color={markColor(st.state)} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ fontSize: 16, fontWeight: '700', color: C.ink }}>{st.name}</Text>
@@ -194,7 +194,7 @@ function StudentRow({ st, canMark, onMark }: { st: RollStudent; canMark: boolean
           <Pressable key={m.key} onPress={() => onMark(m.key)} disabled={!canMark} hitSlop={4}
             accessibilityRole="radio" accessibilityState={{ selected: on, disabled: !canMark }} accessibilityLabel={`${first}: ${m.label}`}
             style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
-              backgroundColor: on ? m.color : '#fff', borderWidth: 1.5, borderColor: on ? m.color : C.line, opacity: !canMark && !on ? 0.4 : 1 }}>
+              backgroundColor: on ? m.color : '#fff', borderWidth: 1.5, borderColor: on ? m.color : C.outline, opacity: !canMark && !on ? 0.4 : 1 }}>
             <Text style={{ fontWeight: '900', fontSize: 15, color: on ? '#fff' : m.color }}>{m.short}</Text>
           </Pressable>
         );

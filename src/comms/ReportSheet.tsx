@@ -66,7 +66,7 @@ export function ReportSheet({ m, onClose }: { m: Reportable; onClose: () => void
                 <P muted>What's wrong with it? The school's moderators get it; {m.authorName} isn't told who reported it.</P>
                 {REPORT_REASONS.map((r) => (
                   <Text key={r.key} onPress={() => setReason(r.key)} accessibilityRole="radio" accessibilityState={{ selected: reason === r.key }}
-                    style={{ padding: 12, borderRadius: 10, borderWidth: 2, borderColor: reason === r.key ? C.primary : C.line, color: C.ink, fontWeight: '700',
+                    style={{ padding: 12, borderRadius: 10, borderWidth: 2, borderColor: reason === r.key ? C.primary : C.outline, color: C.ink, fontWeight: '700',
                       backgroundColor: reason === r.key ? '#EEF2FF' : '#fff' }}>
                     {r.label}
                   </Text>

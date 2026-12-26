@@ -55,7 +55,7 @@ function Reports() {
       <P muted>Messages people reported in the app's chats. Look at each within a day: remove it if it breaks the school's rules, or dismiss the report. The person who wrote it isn't told who reported it.</P>
       {shown.length === 0 && <Card><P muted>{tab === 'open' ? 'Nothing waiting.' : 'Nothing handled in the last 30 days.'}</P></Card>}
       {shown.map((r) => (
-        <View key={r.id} style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: r.reason === 'unsafe' ? 2 : 1, borderColor: r.reason === 'unsafe' ? C.danger : C.line, padding: 14, gap: 8 }}>
+        <View key={r.id} style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: r.reason === 'unsafe' ? 2 : 1, borderColor: r.reason === 'unsafe' ? C.danger : C.outline, padding: 14, gap: 8 }}>
           <View style={[s.row, { gap: 8 }]}>
             <Text style={{ flex: 1, fontWeight: '900', color: r.reason === 'unsafe' ? C.danger : C.ink, fontSize: 16 }}>{reasonLabel(r.reason)}</Text>
             <Text style={{ color: C.muted, fontSize: 12 }}>{when(r.createdAt)}</Text>
@@ -76,7 +76,7 @@ function Reports() {
             <View style={{ gap: 8 }}>
               <TextInput value={noting.note} onChangeText={(note) => setNoting({ id: r.id, note })} multiline maxLength={500}
                 placeholder="A note for the activity log (optional)" placeholderTextColor={PLACEHOLDER} accessibilityLabel="Note"
-                style={{ minHeight: 60, fontSize: 16, color: C.ink, backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.line, padding: 12, textAlignVertical: 'top' }} />
+                style={{ minHeight: 60, fontSize: 16, color: C.ink, backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.outline, padding: 12, textAlignVertical: 'top' }} />
               <Button label={busy ? 'Saving…' : r.gone ? 'Mark handled' : 'Remove the message'} disabled={busy} onPress={() => act(r.id, !r.gone, noting.note)} />
               <Button label="Dismiss the report" kind="ghost" disabled={busy} onPress={() => act(r.id, false, noting.note)} />
               <Button label="Cancel" kind="ghost" onPress={() => setNoting(null)} />

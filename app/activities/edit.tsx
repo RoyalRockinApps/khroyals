@@ -62,7 +62,7 @@ export default function EditActivity() {
               return (
                 <Text key={c.key} onPress={() => pick(c.key)} accessibilityRole="button" accessibilityState={{ selected: on }}
                   style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', borderWidth: 1,
-                    borderColor: on ? C.primary : C.line, backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink, fontWeight: '700' }}>
+                    borderColor: on ? C.primary : C.outline, backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink, fontWeight: '700' }}>
                   {c.emoji} {c.label}
                 </Text>
               );

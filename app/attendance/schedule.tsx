@@ -59,7 +59,7 @@ export default function StudentWeek() {
           const on = day === i + 1;
           return (
             <Pressable key={name} onPress={() => setDay(i + 1)} accessibilityRole="tab" accessibilityState={{ selected: on }}
-              style={{ flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: 'center', backgroundColor: on ? C.primary : '#fff', borderWidth: 1, borderColor: on ? C.primary : C.line }}>
+              style={{ flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: 'center', backgroundColor: on ? C.primary : '#fff', borderWidth: 1, borderColor: on ? C.primary : C.outline }}>
               <Text style={{ color: on ? '#fff' : C.ink, fontWeight: '700' }}>{name}</Text>
             </Pressable>
           );
@@ -113,7 +113,7 @@ function BlockForm({ form, people, onChange, onDone }: {
             return (
               <Pressable key={name} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={name}
                 onPress={() => set({ weekdays: on ? form.weekdays.filter((x) => x !== d) : [...form.weekdays, d].sort() })}
-                style={{ flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: 'center', backgroundColor: on ? C.primary : '#fff', borderWidth: 1, borderColor: on ? C.primary : C.line }}>
+                style={{ flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: 'center', backgroundColor: on ? C.primary : '#fff', borderWidth: 1, borderColor: on ? C.primary : C.outline }}>
                 <Text style={{ color: on ? '#fff' : C.ink, fontWeight: '700' }}>{name}</Text>
               </Pressable>
             );

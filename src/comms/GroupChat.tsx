@@ -123,7 +123,7 @@ export function GroupChat({ view, header, onChange, follows, onFollow }: {
               <Pressable key={emoji} disabled={!canReact} onPress={() => react(p, emoji)} accessibilityRole="button"
                 accessibilityLabel={`${emoji} ${ids.length}${yours ? ', yours' : ''}`}
                 style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, borderWidth: 1,
-                  borderColor: yours ? C.primary : C.line, backgroundColor: yours ? `${C.primary}1A` : C.card }}>
+                  borderColor: yours ? C.primary : C.outline, backgroundColor: yours ? `${C.primary}1A` : C.card }}>
                 <Text style={{ fontSize: 13, color: C.ink }}>{emoji} {ids.length}</Text>
               </Pressable>
             );
@@ -185,7 +185,7 @@ function Poll({ p, canVote, onChange }: { p: ChatPost; canVote: boolean; onChang
         return (
           <Pressable key={o.id} disabled={!canVote} onPress={() => votePoll(o.id).then(onChange).catch(fail)} accessibilityRole="button"
             accessibilityLabel={`${o.label}: ${o.votes.length} ${o.votes.length === 1 ? 'vote' : 'votes'}${mine ? ', your vote' : ''}`}
-            style={{ borderWidth: 1, borderColor: mine ? C.primary : C.line, borderRadius: 10, padding: 9, overflow: 'hidden', backgroundColor: '#fff' }}>
+            style={{ borderWidth: 1, borderColor: mine ? C.primary : C.outline, borderRadius: 10, padding: 9, overflow: 'hidden', backgroundColor: '#fff' }}>
             <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${pct}%`, backgroundColor: `${C.primary}1A` }} />
             <Text style={{ color: C.ink, fontWeight: mine ? '700' : '400' }}>{mine ? '✓ ' : ''}{o.label} · {o.votes.length} ({pct}%)</Text>
           </Pressable>
@@ -284,7 +284,7 @@ function RepliesSheet({ p, view, onClose, onChange }: { p: ChatPost; view: Group
             </Pressable>
           </View>
           <ScrollView {...stick} contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 12 }}>
-            <View style={{ padding: 12, borderRadius: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, gap: 4 }}>
+            <View style={{ padding: 12, borderRadius: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.outline, gap: 4 }}>
               <Text style={{ fontWeight: '800', color: C.ink }}>{nameOf(p)}</Text>
               {!!p.title && <Text style={{ fontWeight: '700', color: C.ink }}>{p.title}</Text>}
               {!!p.body && <Text style={{ fontSize: 15, lineHeight: 21, color: C.ink }}>{p.body}</Text>}

@@ -69,7 +69,7 @@ export function OnSiteCard({ t, onOpen }: { t: OnSiteToday; onOpen?: (group: OnS
           <Pressable key={g.key} disabled={!onOpen} onPress={() => onOpen?.(g.key)} accessibilityRole="button"
             accessibilityLabel={`${g.label}: ${st[g.key]}`}
             style={({ pressed }) => [{ flexDirection: 'row', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999,
-              borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' }, pressed && { opacity: 0.6 }]}>
+              borderWidth: 1, borderColor: C.outline, backgroundColor: '#fff' }, pressed && { opacity: 0.6 }]}>
             <Text style={{ color: C.muted, fontWeight: '600' }}>{g.label}</Text>
             <Text style={{ color: C.ink, fontWeight: '800' }}>{st[g.key].toLocaleString()}</Text>
           </Pressable>

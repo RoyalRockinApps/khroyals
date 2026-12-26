@@ -35,7 +35,7 @@ type CalView = 'school' | 'mine';
 /** School / Mine at the top of the Calendar, for teachers and staff. */
 function ViewSwitch({ view, onChange }: { view: CalView; onChange: (v: CalView) => void }) {
   return (
-    <View style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line }}>
+    <View style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: '#fff', borderWidth: 1, borderColor: C.outline }}>
       {([['school', 'School calendar'], ['mine', 'My calendar']] as [CalView, string][]).map(([k, label]) => (
         <Pressable key={k} onPress={() => onChange(k)} accessibilityRole="button" accessibilityState={{ selected: view === k }}
           style={{ flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 999, backgroundColor: view === k ? C.primary : 'transparent' }}>

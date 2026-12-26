@@ -147,7 +147,7 @@ function DaysEditor({ student, onDone, onCancel }: {
           return (
             <Pressable key={w.day} onPress={() => toggle(w.day)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={w.label}
               style={{ flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: 'center', borderWidth: 1,
-                borderColor: on ? C.primary : C.line, backgroundColor: on ? C.primary : '#fff' }}>
+                borderColor: on ? C.primary : C.outline, backgroundColor: on ? C.primary : '#fff' }}>
               <Text style={{ fontWeight: '800', color: on ? '#fff' : C.ink }}>{w.short}</Text>
             </Pressable>
           );

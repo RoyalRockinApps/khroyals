@@ -79,7 +79,7 @@ function History() {
             <Pressable key={q.key} onPress={() => router.push({ pathname: '/announcements/new', params: { start: q.key } })} accessibilityRole="button"
               accessibilityLabel={`Start from ${q.label}`}
               style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 13, paddingVertical: 9, borderRadius: 999,
-                backgroundColor: C.card, borderWidth: 1, borderColor: C.line }, pressed && { opacity: 0.7 }]}>
+                backgroundColor: C.card, borderWidth: 1, borderColor: C.outline }, pressed && { opacity: 0.7 }]}>
               <Ionicons name={q.icon as Icon} size={16} color={NAVY} />
               <Text style={{ fontWeight: '700', color: C.ink }}>{q.label}</Text>
             </Pressable>

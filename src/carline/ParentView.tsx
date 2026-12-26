@@ -30,7 +30,7 @@ import { LocationError, currentSpot, distanceLabel } from './location';
 import { OnMyWay } from './OnMyWay';
 
 const VEHICLE_BOX = { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14, borderWidth: 1,
-  borderColor: C.line, backgroundColor: '#fff' } as const;
+  borderColor: C.outline, backgroundColor: '#fff' } as const;
 
 /**
  * Today's vehicle, under Check In: tap it to switch to another of yours (it becomes your default, and
@@ -80,7 +80,7 @@ function VehicleButton({ vehicles, value, inLine, onChoose }: {
                 <Pressable key={v.id} onPress={() => { setOpen(false); if (!on) onChoose(v); }} accessibilityRole="button"
                   accessibilityState={{ selected: on }} accessibilityLabel={vehicleLabel(v)}
                   style={({ pressed }) => [s.row, { gap: 12, padding: 10, borderRadius: 12, borderWidth: on ? 2 : 1,
-                    borderColor: on ? C.primary : C.line }, pressed && { opacity: 0.7 }]}>
+                    borderColor: on ? C.primary : C.outline }, pressed && { opacity: 0.7 }]}>
                   <VehicleIcon kind={v.kind} color={v.color} size={34} />
                   <Text style={{ flex: 1, fontSize: 16, color: C.ink, fontWeight: on ? '700' : '500' }}>{vehicleLabel(v)}</Text>
                   {on && <Ionicons name="checkmark-circle" size={24} color={C.primary} />}

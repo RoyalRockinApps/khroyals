@@ -32,7 +32,7 @@ export function Flashcard({ front, back, flipped, onFlip, label }: { front: stri
     <Pressable onPress={onFlip} accessibilityRole="button" accessibilityLabel={`${shown ? 'Answer' : label ?? 'Card'}: ${text}`}
       accessibilityHint={shown ? 'Shows the front' : 'Shows the answer'}>
       <Animated.View style={{
-        minHeight: 260, borderRadius: 22, padding: 22, borderWidth: shown ? 0 : 1, borderColor: C.line,
+        minHeight: 260, borderRadius: 22, padding: 22, borderWidth: shown ? 0 : 1, borderColor: C.outline,
         backgroundColor: shown ? '#FFF7DB' : C.card, transform: [{ perspective: 900 }, { rotateY }],
         shadowColor: '#0B1A3A', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4,
       }}>

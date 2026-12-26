@@ -46,9 +46,9 @@ export function EventCard({ p, event, canAnswer, onChange }: { p: Post; event: P
   const counts = [event.going && `${event.going} going`, event.maybe && `${event.maybe} maybe`, event.no && `${event.no} can’t go`]
     .filter(Boolean).join(' · ');
   return (
-    <View style={{ width: WIDTH, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 10, gap: 8 }}>
+    <View style={{ width: WIDTH, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.outline, padding: 10, gap: 8 }}>
       <View style={[s.row, { gap: 10, alignItems: 'center' }]}>
-        <View style={{ width: 46, borderRadius: 10, overflow: 'hidden', borderWidth: 1, borderColor: C.line, alignItems: 'center' }}
+        <View style={{ width: 46, borderRadius: 10, overflow: 'hidden', borderWidth: 1, borderColor: C.outline, alignItems: 'center' }}
           accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Text style={{ width: '100%', textAlign: 'center', backgroundColor: '#B42318', color: '#fff', fontSize: 11, fontWeight: '800', paddingVertical: 1 }}>{month}</Text>
           <Text style={{ fontSize: 20, fontWeight: '800', color: C.ink, paddingVertical: 2 }}>{day}</Text>
@@ -74,7 +74,7 @@ export function EventCard({ p, event, canAnswer, onChange }: { p: Post; event: P
               <Pressable key={a.key} onPress={() => answer(a.key)} disabled={busy} accessibilityRole="button"
                 accessibilityState={{ selected: on, disabled: busy }} accessibilityLabel={on ? `${a.label}, your answer. Tap to take it back` : a.label}
                 style={({ pressed }) => [{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, paddingVertical: 7,
-                  borderRadius: 999, borderWidth: 1, borderColor: on ? a.color : C.line, backgroundColor: on ? `${a.color}1A` : C.card },
+                  borderRadius: 999, borderWidth: 1, borderColor: on ? a.color : C.outline, backgroundColor: on ? `${a.color}1A` : C.card },
                   pressed && { opacity: 0.7 }]}>
                 {on && <Ionicons name={a.icon} size={14} color={a.color} />}
                 <Text style={{ fontSize: 13, fontWeight: '800', color: on ? a.color : C.ink }} numberOfLines={1}>{a.label}</Text>
@@ -110,7 +110,7 @@ export function SignupList({ p, slots, meId, canTake, canManage, onChange }: {
   const over = !!p.listDay && isPastDay(p.listDay);
   const open = canTake && !over;
   return (
-    <View style={{ width: WIDTH, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.line, overflow: 'hidden' }}
+    <View style={{ width: WIDTH, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.outline, overflow: 'hidden' }}
       accessibilityLabel={`Sign-up list for ${p.title ?? 'this'}`}>
       <View style={[s.row, { gap: 6, paddingHorizontal: 10, paddingVertical: 7, backgroundColor: `${C.primary}10` }]}>
         <Ionicons name="list" size={15} color={C.primary} />
@@ -139,7 +139,7 @@ export function SignupList({ p, slots, meId, canTake, canManage, onChange }: {
                 <Pressable onPress={() => run(slot.id, () => (mine ? signupUnclaim(slot.id) : signupClaim(slot.id)))} disabled={busy === slot.id}
                   accessibilityRole="button" accessibilityLabel={mine ? `Give back ${slot.label}` : `Take ${slot.label}`}
                   style={({ pressed }) => [{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
-                    backgroundColor: mine ? C.card : C.primary, borderWidth: 1, borderColor: mine ? C.line : C.primary },
+                    backgroundColor: mine ? C.card : C.primary, borderWidth: 1, borderColor: mine ? C.outline : C.primary },
                     (pressed || busy === slot.id) && { opacity: 0.6 }]}>
                   <Text style={{ fontWeight: '800', fontSize: 13, color: mine ? C.ink : '#fff' }}>{mine ? 'Give back' : 'I’ll take it'}</Text>
                 </Pressable>

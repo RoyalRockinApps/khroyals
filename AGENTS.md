@@ -199,7 +199,8 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   line (`app.carline_screen_until`: an hour past closing at most, while cars wait) or at Stop, and a TV that loses the
   connection takes the names down by then too. The welcome screen lifts for `/tv` alone, in a browser (`isTvPage`, `src/gate.ts`).
   Both boards are drawn by `src/carline/BigBoard.tsx`. **For students** (`app/carline-inside.tsx`, `carline_inside`, staff only, never a sub or
-  the TV's key): a class or some grades on a screen where children line up, green in line, yellow on the way, red not yet, always with words;
+  the TV's key): a class or some grades on a screen where children line up, green in line, yellow on the way (only once a parent says so,
+  never worked out from where their phone is: Ben, Dec 25, 2026), red not yet, always with words;
   it never says who is coming, and leaves out children who are gone, absent or staying. **Festive touches** (`src/carline/festive.ts`, drawn by
   `src/carline/SeasonScene.tsx`): piles and a character per new car (drawings in `src/carline/festiveArt.ts`, never emoji, which differ on each TV) in the last school week before each break
   (Fall, Thanksgiving, Christmas, Spring; all but Thanksgiving come from the school calendar's No School events,
@@ -582,7 +583,8 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   custody and the like: trigger `release_guard` refuses every release of a marked child (car line, check-out list, office) without a
   check made by the same staff member in the last ten minutes, older apps included. Only the office and the staff releasing the
   child read it (`pickup_flags`); never the family, other staff or the big screen, and the activity log leaves the note out. A new way
-  of releasing a child gets the trigger too.
+  of releasing a child gets the trigger too. *Going home* marks have no adult to check, so for a marked child only `checkin.manage`
+  gives or takes back one (`dismissal_mark`; migration `…_custody_going_home.sql`); the teacher is told to check with the office, not why.
 - **Excused Absence** (`absence_reports`; `app/forms/excused-absence.tsx`, Folder → Forms to Send to Office, listed in
   `src/schoolForms/office.ts`; Classes → Absences reported by parents; old `/absences` links redirect there): only a
   child's parents (`app.is_guardian_of`, never Family accounts) report absent (one or several days), arriving late or leaving
@@ -983,7 +985,8 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   goes in `SheetBack` (`src/ui.tsx`), beside its tap-to-close area, never inside a Pressable; a small action in a row you can tap is
   offered with `rowActions` too. A box needs an `accessibilityLabel` (its placeholder goes away), and so does a button that's only an
   icon or a picture. Words in the accent color use `C.accentText`, or `readable()` on a color of their own (`src/contrast.ts`: 4.5 to 1);
-  what's only a color also says it in words. Text grows with the phone's text size: headings to double (`HEADING_GROWS`), the rest all the
+  what's only a color also says it in words. The edge of a box, button or card is `C.outline` (3 to 1), and only thin lines between rows and
+  empty bars are `C.line`; the app aims for WCAG 2.1 AA. Text grows with the phone's text size: headings to double (`HEADING_GROWS`), the rest all the
   way, so nothing that holds words gets a fixed width or height; only the bars' labels, counts and badges stay put. Motion that goes on
   by itself stops when the device asks for less (`AccessibilityInfo.isReduceMotionEnabled`).
 - **Every screen has a way back.** `app/_layout.tsx` sets `unstable_settings.initialRouteName

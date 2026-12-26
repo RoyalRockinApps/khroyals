@@ -38,7 +38,7 @@ export default function Checkin() {
 const pill = (label: string, on: boolean, onPress: () => void) => (
   <Text key={label} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
     style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', borderWidth: 1,
-      borderColor: on ? C.primary : C.line, backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink, fontWeight: '600' }}>{label}</Text>
+      borderColor: on ? C.primary : C.outline, backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink, fontWeight: '600' }}>{label}</Text>
 );
 
 /** "In since 9:05 AM" / "Out at 1:15 PM" / nothing yet today. */
@@ -70,7 +70,7 @@ function Desk() {
           {students === null ? <Loading /> : students.length === 0 ? <P muted>No students match.</P> : students.map((st) => (
             <Pressable key={st.id} onPress={() => setChosen(st)} accessibilityRole="button"
               style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, backgroundColor: '#fff',
-                borderWidth: 1, borderColor: C.line }, pressed && { opacity: 0.8 }]}>
+                borderWidth: 1, borderColor: C.outline }, pressed && { opacity: 0.8 }]}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 16, fontWeight: '700', color: C.ink }}>{st.name}</Text>
                 <Text style={{ fontSize: 13, color: C.muted }}>{[gradeLabel(st.grade), standing(st)].filter(Boolean).join(' · ')}</Text>

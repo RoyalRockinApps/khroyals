@@ -45,7 +45,7 @@ export function cancelTransfer(t: { id: string; child: string; to: string; day: 
 const pillBtn = (label: string, primary: boolean, onPress: () => void) => (
   <Pressable onPress={onPress} accessibilityRole="button"
     style={({ pressed }) => [{ flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: 12,
-      backgroundColor: primary ? C.primary : '#fff', borderWidth: primary ? 0 : 1, borderColor: C.line }, pressed && { opacity: 0.7 }]}>
+      backgroundColor: primary ? C.primary : '#fff', borderWidth: primary ? 0 : 1, borderColor: C.outline }, pressed && { opacity: 0.7 }]}>
     <Text style={{ fontWeight: '800', color: primary ? '#fff' : C.ink }}>{label}</Text>
   </Pressable>
 );
@@ -96,7 +96,7 @@ export function TransferPickup({ transfers, onChange }: { transfers: PickupTrans
     <View style={{ gap: 8 }}>
       <Pressable onPress={() => router.push('/carline-transfer')} accessibilityRole="button" accessibilityLabel="Transfer pickup to someone else"
         style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14, borderWidth: 1,
-          borderColor: C.line, backgroundColor: '#fff' }, pressed && { opacity: 0.7 }]}>
+          borderColor: C.outline, backgroundColor: '#fff' }, pressed && { opacity: 0.7 }]}>
         <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#E8EDF7', alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="swap-horizontal" size={22} color={C.primary} />
         </View>

@@ -66,7 +66,7 @@ export default function Handbook() {
   return (
     <View style={s.screen}>
       <Stack.Screen options={{ title: 'Handbook' }} />
-      <View style={{ padding: 12, gap: 8, borderBottomWidth: 1, borderColor: C.line, backgroundColor: C.card }}>
+      <View style={{ padding: 12, gap: 8, borderBottomWidth: 1, borderColor: C.outline, backgroundColor: C.card }}>
         <View style={[s.row, s.input, { paddingVertical: 8, width: '100%', maxWidth: CONTENT_MAX - 32, alignSelf: 'center' }]}>
           <Ionicons name="search" size={18} color={C.muted} />
           <TextInput style={{ flex: 1, fontSize: 15, color: C.ink }} placeholder="Search the handbook" value={query} onChangeText={search}

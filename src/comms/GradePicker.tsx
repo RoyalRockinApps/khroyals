@@ -14,7 +14,7 @@ export function GradePicker({ value, onChange, label = 'Grade' }: { value: numbe
             <Text key={g.value} onPress={() => onChange(g.value)} accessibilityRole="button" accessibilityLabel={g.label}
               accessibilityState={{ selected: on }}
               style={{ minWidth: 38, textAlign: 'center', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 999, overflow: 'hidden',
-                borderWidth: 1, borderColor: on ? C.primary : C.line, backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink,
+                borderWidth: 1, borderColor: on ? C.primary : C.outline, backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink,
                 fontWeight: '600', fontSize: 13 }}>
               {g.short}
             </Text>

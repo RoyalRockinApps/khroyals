@@ -13,11 +13,13 @@ import { contrast, readable, tint } from '../src/contrast';
 const ROOT = join(__dirname, '..');
 type Tag = { where: string; name: string; at: Map<string, string>; spreads: string; inside: { name: string; at: Map<string, string> }[] };
 
+const files: string[] = [];
+const walk = (d: string) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = join(d, e.name); if (e.isDirectory()) walk(p); else if (p.endsWith('.tsx')) files.push(p); } };
+walk(join(ROOT, 'app')); walk(join(ROOT, 'src'));
+
 /** Every element on every screen, with its attributes as written and what's inside it. */
 function tags(): Tag[] {
-  const files: string[] = [], out: Tag[] = [];
-  const walk = (d: string) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = join(d, e.name); if (e.isDirectory()) walk(p); else if (p.endsWith('.tsx')) files.push(p); } };
-  walk(join(ROOT, 'app')); walk(join(ROOT, 'src'));
+  const out: Tag[] = [];
   for (const f of files) {
     const sf = ts.createSourceFile(f, readFileSync(f, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     const read = (n: ts.JsxOpeningElement | ts.JsxSelfClosingElement) => ({
@@ -74,6 +76,17 @@ test('text grows with the phone\'s text size', () => {
   const held = all.filter((t) => t.at.has('maxFontSizeMultiplier'));
   assert.deepEqual(held.filter((t) => t.at.get('maxFontSizeMultiplier') !== '{HEADING_GROWS}').map((t) => t.where), []);
   assert.ok(Number(/HEADING_GROWS = ([\d.]+)/.exec(readFileSync(join(ROOT, 'src/textSize.ts'), 'utf8'))![1]) >= 2);
+});
+
+test('the edge of every box, button and card can be seen', () => {
+  const ui = readFileSync(join(ROOT, 'src/ui.tsx'), 'utf8'), outline = /outline: '(#[0-9A-F]{6})'/.exec(ui)![1], bg = /bg: '(#[0-9A-F]{6})'/.exec(ui)![1];
+  for (const on of ['#FFFFFF', bg]) assert.ok(contrast(outline, on) >= 3, `${outline} on ${on} is ${contrast(outline, on).toFixed(2)}, less than 3`);
+  // The fainter `line` is for thin lines between rows. A message's bubble may use it, and so may something switched off.
+  const faint = files.map((f) => relative(ROOT, f)).flatMap((f) => readFileSync(join(ROOT, f), 'utf8').split('\n').map((l, i) => ({ at: `${f}:${i + 1}`, l })))
+    .filter(({ at, l }) => /\bborder(Left|Right)?Color: .*?\bC\.line\b/.test(l.replace(/border(Top|Bottom)Color: [^,}]*/g, '').replace(/backgroundColor: [^,}]*/g, '')) && !/disabled \? C\.line/.test(l) && !at.startsWith('src/comms/ChatBubbles.tsx'));
+  assert.deepEqual(faint.map((x) => x.at), [], 'Use C.outline (src/ui.tsx) for an edge');
+  // Given only the color for on, a browser draws a switch that's off with no track at all.
+  assert.deepEqual(where(all.filter((t) => t.name === 'Switch' && t.at.has('trackColor') && !/false: C\.outline/.test(t.at.get('trackColor')!))), []);
 });
 
 test('the app\'s own colors can be read on its backgrounds, at every school', () => {

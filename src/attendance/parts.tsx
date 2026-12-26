@@ -24,7 +24,7 @@ export function ClassCard({ c, teacher, onPress, children }: { c: ClassRollSumma
   const [icon, color]: [IconName, string] = c.students === 0 ? ['people-outline', '#94A3B8'] : notTaken ? ['clipboard-outline', AMBER]
     : taken ? ['checkmark-done', GREEN] : ['time-outline', NAVY];
   return (
-    <View style={{ borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: notTaken ? AMBER + '66' : C.line, padding: 14, gap: 10 }}>
+    <View style={{ borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: notTaken ? AMBER + '66' : C.outline, padding: 14, gap: 10 }}>
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${c.name}. ${rollLine(c)}`}
         style={({ pressed }) => [{ flexDirection: 'row', gap: 12 }, pressed && { opacity: 0.8 }]}>
         <IconTile icon={icon} color={color} />
@@ -66,7 +66,7 @@ export function DayStepper({ day, onChange, dark }: { day: string; onChange: (da
       <Pressable onPress={() => onChange(next)} disabled={off} accessibilityRole="button" hitSlop={8}
         accessibilityLabel={by < 0 ? 'Earlier school day' : 'Next school day'}
         style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
-          backgroundColor: dark ? 'rgba(255, 255, 255, 0.12)' : '#fff', borderWidth: dark ? 0 : 1, borderColor: C.line, opacity: off ? 0.35 : 1 }}>
+          backgroundColor: dark ? 'rgba(255, 255, 255, 0.12)' : '#fff', borderWidth: dark ? 0 : 1, borderColor: C.outline, opacity: off ? 0.35 : 1 }}>
         <Ionicons name={by < 0 ? 'chevron-back' : 'chevron-forward'} size={20} color={dark ? '#fff' : C.primary} />
       </Pressable>
     );

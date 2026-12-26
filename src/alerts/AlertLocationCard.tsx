@@ -30,7 +30,7 @@ export function AlertLocationCard() {
     <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1 }}><H>Location with alert answers</H></View>
-        <Switch value={!!consent} onValueChange={change} trackColor={{ true: C.primary }} accessibilityLabel="Send my location with alert answers" />
+        <Switch value={!!consent} onValueChange={change} trackColor={{ true: C.primary, false: C.outline }} accessibilityLabel="Send my location with alert answers" />
       </View>
       <P muted>When you answer a critical alert, send where you are (your phone’s location and the school Wi-Fi access point
         it’s on) so the office can find you. Only alert senders see it, and it’s erased after the alert.</P>

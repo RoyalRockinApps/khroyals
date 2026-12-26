@@ -11,7 +11,7 @@ export function EventAlbumSwitch({ value, onChange }: { value: boolean; onChange
           <Text style={{ fontWeight: '700', color: C.ink }}>📸 Photo album</Text>
           <P muted>Make an album in Photos for this event's pictures. Everyone at school can see it, and staff add the photos.</P>
         </View>
-        <Switch value={value} onValueChange={onChange} trackColor={{ true: C.primary }} accessibilityLabel="Make a photo album for this event" />
+        <Switch value={value} onValueChange={onChange} trackColor={{ true: C.primary, false: C.outline }} accessibilityLabel="Make a photo album for this event" />
       </View>
     </Card>
   );

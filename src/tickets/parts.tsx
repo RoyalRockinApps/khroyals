@@ -37,7 +37,7 @@ export function TicketButtons({ eventId, onSale, buyer, leader }: { eventId: str
       {leader && (
         <Pressable onPress={() => router.push({ pathname: '/tickets/manage', params: { event: eventId } })} accessibilityRole="button"
           style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999,
-            borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' }, pressed && { opacity: 0.85 }]}>
+            borderWidth: 1, borderColor: C.outline, backgroundColor: '#fff' }, pressed && { opacity: 0.85 }]}>
           <Ionicons name="ticket-outline" size={16} color={C.primary} />
           <Text style={{ color: C.primary, fontWeight: '700' }}>{selling ? 'Ticket sales & door' : 'Sell tickets'}</Text>
         </Pressable>

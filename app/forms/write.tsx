@@ -123,7 +123,7 @@ function Writer({ me, params }: { me: Person; params: { kind?: string; section?:
                   const on = student === x.id;
                   return (
                     <Pressable key={x.id} onPress={() => setStudent(x.id)} accessibilityRole="radio" accessibilityState={{ checked: on }}
-                      style={({ pressed }) => [{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, borderColor: C.line,
+                      style={({ pressed }) => [{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, borderColor: C.outline,
                         backgroundColor: on ? C.accent : '#fff' }, on && { borderColor: C.accent }, pressed && { opacity: 0.7 }]}>
                       <Text style={{ fontWeight: '700', color: on ? '#fff' : C.ink }}>{x.name}</Text>
                     </Pressable>

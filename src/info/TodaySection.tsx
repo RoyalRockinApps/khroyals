@@ -168,13 +168,13 @@ function Variant({ label, photo, lines }: { label: string; photo: React.Componen
     <View style={{ flex: 1, gap: 8 }}>
       {photo ? (
         // A square frame with the picture filling it (an Image sized by aspectRatio alone stretches on the web).
-        <View style={{ width: '100%', aspectRatio: 1, borderRadius: 12, overflow: 'hidden', backgroundColor: '#fff', borderWidth: 1, borderColor: C.line }}>
+        <View style={{ width: '100%', aspectRatio: 1, borderRadius: 12, overflow: 'hidden', backgroundColor: '#fff', borderWidth: 1, borderColor: C.outline }}>
           <Image source={photo} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' }}
             resizeMode="contain" accessibilityLabel={`${label}' uniform`} />
         </View>
       ) : (
         <View accessible accessibilityLabel={`${label}' uniform photo coming soon`}
-          style={{ width: '100%', aspectRatio: 1, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.line,
+          style={{ width: '100%', aspectRatio: 1, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.outline,
             backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
           <MaterialCommunityIcons name="tshirt-crew-outline" size={34} color={C.muted} />
           <Text style={{ color: C.muted, fontSize: 12 }}>Photo coming soon</Text>

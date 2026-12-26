@@ -141,7 +141,7 @@ function Compose({ me }: { me: Person }) {
               return (
                 <Pressable key={g.value} onPress={() => setGrades((gs) => (on ? gs.filter((x) => x !== g.value) : [...gs, g.value]))}
                   accessibilityRole="checkbox" accessibilityState={{ checked: on }}
-                  style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1.5, borderColor: on ? C.primary : C.line, backgroundColor: on ? C.primary : '#fff' }}>
+                  style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1.5, borderColor: on ? C.primary : C.outline, backgroundColor: on ? C.primary : '#fff' }}>
                   <Text style={{ fontWeight: '700', color: on ? '#fff' : C.ink }}>{g.short}</Text>
                 </Pressable>
               );
@@ -162,7 +162,7 @@ function Compose({ me }: { me: Person }) {
                 <Ionicons name="trash-outline" size={18} color={C.muted} />
               </Pressable>
             </View>
-            <View style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line }}>
+            <View style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: '#fff', borderWidth: 1, borderColor: C.outline }}>
               {KINDS.map((k) => (
                 <Pressable key={k.kind} onPress={() => edit(q.key, { kind: k.kind })} accessibilityRole="radio" accessibilityState={{ selected: q.kind === k.kind }}
                   style={{ flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 999, backgroundColor: q.kind === k.kind ? C.primary : 'transparent' }}>
@@ -177,7 +177,7 @@ function Compose({ me }: { me: Person }) {
             )}
             <View style={s.row}>
               <Text style={{ flex: 1, color: C.ink }}>Required to agree</Text>
-              <Switch value={q.required} onValueChange={(v) => edit(q.key, { required: v })} trackColor={{ true: C.primary }} accessibilityLabel={`Question ${i + 1} is required`} />
+              <Switch value={q.required} onValueChange={(v) => edit(q.key, { required: v })} trackColor={{ true: C.primary, false: C.outline }} accessibilityLabel={`Question ${i + 1} is required`} />
             </View>
           </View>
         ))}

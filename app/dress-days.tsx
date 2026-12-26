@@ -104,7 +104,7 @@ function Editor() {
             <Text style={{ fontWeight: '600', color: C.ink }}>Only some grades</Text>
             <P muted>Off: everyone.</P>
           </View>
-          <Switch value={draft.grades} onValueChange={(grades) => set({ grades })} trackColor={{ true: C.primary }} accessibilityLabel="Only some grades" />
+          <Switch value={draft.grades} onValueChange={(grades) => set({ grades })} trackColor={{ true: C.primary, false: C.outline }} accessibilityLabel="Only some grades" />
         </View>
         {draft.grades && (
           <>

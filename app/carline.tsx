@@ -141,7 +141,7 @@ export default function CarLine() {
         <View style={[s.row, { alignSelf: 'center' }]}>
           {(['staff', 'parent'] as const).map((v) => (
             <Text accessibilityRole="button" accessibilityState={{ selected: shown === v }} key={v} onPress={() => setView(v)}
-              style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
+              style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.outline,
                 backgroundColor: shown === v ? C.primary : '#fff', color: shown === v ? '#fff' : C.ink, fontWeight: '600' }}>
               {v === 'staff' ? 'Car line' : 'My children'}
             </Text>

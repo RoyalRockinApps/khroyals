@@ -133,7 +133,7 @@ function Opportunities({ me }: { me: Person }) {
           <View style={[s.row, { gap: 6, flexWrap: 'wrap' }]}>
             {tabs.map((t) => (
               <Text accessibilityRole="button" accessibilityState={{ selected: tab === t }} key={t} onPress={() => { setTab(t); showPast.hide(); }}
-                style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
+                style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.outline,
                   backgroundColor: tab === t ? C.primary : '#fff', color: tab === t ? '#fff' : C.ink, fontWeight: '600' }}>
                 {{ open: 'Opportunities', mine: 'My sign-ups', leading: 'Leading' }[t]} ({grouped(t, lists[t]).length})
               </Text>
@@ -147,7 +147,7 @@ function Opportunities({ me }: { me: Person }) {
               {(['all', 'help', 'items'] as const).map((k) => (
                 <Text key={k} onPress={() => setKind(k)} accessibilityRole="button" accessibilityState={{ selected: kind === k }}
                   style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden', borderWidth: 1,
-                    borderColor: kind === k ? C.accent : C.line, color: kind === k ? C.accent : C.muted, fontWeight: '700', fontSize: 13 }}>
+                    borderColor: kind === k ? C.accent : C.outline, color: kind === k ? C.accent : C.muted, fontWeight: '700', fontSize: 13 }}>
                   {{ all: 'All', help: 'Volunteers', items: 'Items needed' }[k]}
                 </Text>
               ))}
@@ -209,7 +209,7 @@ function EventCard({ e, opportunities, signups, me }: { e: VolunteerEvent; oppor
   return (
     <Pressable onPress={() => router.push(`/volunteer/event/${e.id}`)} accessibilityRole="button"
       accessibilityLabel={`${e.title}, event, ${daysLabel(e)}${e.location ? `, ${e.location}` : ''}, ${count}`}
-      style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, overflow: 'hidden' }, pressed && { opacity: 0.85 }]}>
+      style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.outline, overflow: 'hidden' }, pressed && { opacity: 0.85 }]}>
       <EventBanner e={e} />
       <View style={[s.row, { padding: 14, gap: 8 }]}>
         <View style={{ flex: 1, gap: 6 }}>

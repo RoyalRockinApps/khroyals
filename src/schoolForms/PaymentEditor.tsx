@@ -44,7 +44,7 @@ function Pills<T extends string>({ options, value, onChange }: { options: { valu
         const on = value === o.value;
         return (
           <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ selected: on }}
-            style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1.5, borderColor: on ? C.primary : C.line, backgroundColor: on ? C.primary : '#fff' }}>
+            style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1.5, borderColor: on ? C.primary : C.outline, backgroundColor: on ? C.primary : '#fff' }}>
             <Text style={{ fontWeight: '700', color: on ? '#fff' : C.ink }}>{o.label}</Text>
           </Pressable>
         );

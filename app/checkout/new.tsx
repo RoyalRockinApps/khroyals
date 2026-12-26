@@ -46,7 +46,7 @@ export default function NewCheckoutList() {
           return (
             <Pressable key={st.id} onPress={() => toggle(st.id)} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, borderWidth: 1,
-                borderColor: on ? C.primary : C.line, backgroundColor: on ? C.primary + '12' : '#fff' }}>
+                borderColor: on ? C.primary : C.outline, backgroundColor: on ? C.primary + '12' : '#fff' }}>
               <Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? C.primary : C.muted} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 16, fontWeight: '700', color: C.ink }}>{st.name}</Text>

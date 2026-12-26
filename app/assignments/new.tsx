@@ -57,7 +57,7 @@ export default function NewAssignment() {
           <View style={[s.row, { gap: 6, flexWrap: 'wrap' }]}>
             {sections.map((sec) => (
               <Text key={sec.id} onPress={() => setRoster(sec.id)} accessibilityRole="button" accessibilityState={{ selected: roster === sec.id }}
-                style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
+                style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.outline,
                   backgroundColor: roster === sec.id ? C.primary : '#fff', color: roster === sec.id ? '#fff' : C.ink, fontWeight: '600' }}>
                 {sec.name}
               </Text>

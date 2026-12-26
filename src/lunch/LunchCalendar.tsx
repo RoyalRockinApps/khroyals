@@ -37,7 +37,7 @@ export function LunchCalendar({ slots, today, span = 21, onBook }: {
   const colW = width ? (width - GUTTER) / week.days.length : 0;
 
   return (
-    <View style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingVertical: 10, paddingHorizontal: 8, gap: 8 }}>
+    <View style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.outline, paddingVertical: 10, paddingHorizontal: 8, gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Arrow icon="chevron-back" label="Earlier week" disabled={at === 0} onPress={() => setAt(at - 1)} />
         <View style={{ flex: 1, alignItems: 'center' }}>
@@ -73,7 +73,7 @@ export function LunchCalendar({ slots, today, span = 21, onBook }: {
             ))}
             {week.days.map((d, i) => (
               <View key={d} pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: GUTTER + i * colW, width: colW,
-                borderLeftWidth: 1, borderLeftColor: C.line, backgroundColor: d < today ? '#8A94A61A' : 'transparent' }} />
+                borderLeftWidth: 1, borderLeftColor: C.outline, backgroundColor: d < today ? '#8A94A61A' : 'transparent' }} />
             ))}
             {week.days.flatMap((d, i) => dayLanes(week.slots.get(d) ?? []).map(({ slot, lane, lanes }) => (
               <Block key={`${d}-${slot.windowId}`} slot={slot} narrow={lanes > 1}

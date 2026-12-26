@@ -74,13 +74,13 @@ export default function FromNote() {
       <Text style={{ fontSize: 13, fontWeight: '800', color: C.muted, letterSpacing: 0.5 }}>
         {cards.length === 1 ? '1 CARD' : `${cards.length} CARDS`} FROM “{(note.title || 'your note').toUpperCase()}”
       </Text>
-      <View style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, overflow: 'hidden' }}>
+      <View style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.outline, overflow: 'hidden' }}>
         {cards.map((c, i) => {
           const on = !off.has(i);
           return (
             <Pressable key={i} onPress={() => toggle(i)} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
               accessibilityLabel={`${c.front}: ${c.back}`}
-              style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderTopWidth: i ? 1 : 0, borderColor: C.line, opacity: on ? 1 : 0.5 }}>
+              style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderTopWidth: i ? 1 : 0, borderColor: C.outline, opacity: on ? 1 : 0.5 }}>
               <Ionicons name={on ? 'checkbox' : 'square-outline'} size={24} color={on ? C.primary : C.muted} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={{ fontWeight: '800', color: NAVY }}>{c.front}</Text>

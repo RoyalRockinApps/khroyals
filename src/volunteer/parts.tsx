@@ -139,7 +139,7 @@ export function EventChips({ events, value, onChange, disabled }: {
     const on = value === id;
     return (
       <Text key={id ?? 'none'} onPress={disabled || on ? undefined : () => onChange(id)} accessibilityRole="button" accessibilityState={{ selected: on, disabled }}
-        style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: on ? C.primary : C.line,
+        style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: on ? C.primary : C.outline,
           backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink, fontWeight: '600', opacity: disabled ? 0.6 : 1 }}>
         {label}
       </Text>

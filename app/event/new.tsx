@@ -38,7 +38,7 @@ export default function NewEvent() {
 
   const pill = (label: string, on: boolean, onPress: () => void) => (
     <Text accessibilityRole="button" accessibilityState={{ selected: on }} key={label} onPress={onPress} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1,
-      borderColor: C.line, backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink }}>{label}</Text>
+      borderColor: C.outline, backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink }}>{label}</Text>
   );
 
   return (

@@ -28,6 +28,7 @@ The Main Page has a **Standard / Staff** switch. Staff shows your work tools; St
 
 ## Things to know
 
+- If the app says the office marks when a child goes home, keep the child with you and call the office.
 - Anything about a child's health, custody or grades stays in the app. Don't copy it into a text or an email.
 - A child only leaves with someone on their pickup list. If the app won't let you release a child, send the adult to the office.
 - If you lose your phone, tell the office the same day. Signing in on another phone signs the lost one out.

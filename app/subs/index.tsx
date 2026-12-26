@@ -31,7 +31,7 @@ export default function Substitutes() {
       {days.length === 0 && <P muted>No sub days coming up.</P>}
       {days.map((d) => (
         <Pressable key={d.id} onPress={() => router.push({ pathname: '/subs/new', params: { id: d.id } })} accessibilityRole="button"
-          style={({ pressed }) => [{ padding: 14, borderRadius: 14, backgroundColor: '#fff', borderWidth: 1, borderColor: d.onDuty ? GREEN : C.line, gap: 4 },
+          style={({ pressed }) => [{ padding: 14, borderRadius: 14, backgroundColor: '#fff', borderWidth: 1, borderColor: d.onDuty ? GREEN : C.outline, gap: 4 },
             pressed && { opacity: 0.85 }]}>
           <View style={[s.row, { gap: 8 }]}>
             <Ionicons name="person-circle-outline" size={22} color={C.primary} />

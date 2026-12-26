@@ -99,7 +99,7 @@ export function TimeSlots({ current, slots, signups, me, canAdd, busy, onAdd, on
               <Pressable key={o.id} disabled={here} onPress={() => router.setParams({ id: o.id })} accessibilityRole="button"
                 accessibilityState={{ selected: here }} accessibilityLabel={`${whenLabel(o)}, ${countLabel(said.length, o.spots)} said yes${mine ? ', you said yes' : ''}`}
                 style={({ pressed }) => [s.row, { gap: 10, padding: 12, borderRadius: 12, borderWidth: here ? 2 : 1,
-                  borderColor: here ? C.accent : C.line, backgroundColor: here ? `${C.accent}0F` : '#fff' },
+                  borderColor: here ? C.accent : C.outline, backgroundColor: here ? `${C.accent}0F` : '#fff' },
                   (isPast(o) || o.status === 'deleted') && PAST_STYLE, pressed && { opacity: 0.8 }]}>
                 <Ionicons name={mine ? 'checkmark-circle' : here ? 'radio-button-on' : 'radio-button-off'} size={20}
                   color={mine ? GREEN : here ? C.accent : C.muted} />

@@ -89,7 +89,7 @@ export default function Boards() {
               const on = id === person.id;
               return (
                 <Text accessibilityRole="button" accessibilityState={{ selected: on }} key={id} onPress={() => { setMockUser(id); load(); }}
-                  style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
+                  style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.outline,
                     backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink }}>
                   {x.firstName} · {x.schoolRole}
                 </Text>

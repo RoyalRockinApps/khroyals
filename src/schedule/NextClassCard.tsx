@@ -30,7 +30,7 @@ export function NextClassCard() {
   return (
     <Pressable onPress={() => router.push('/student')} accessibilityRole="button"
       accessibilityLabel={[now && `Now: ${now.className} until ${clock(now.endTime)}`, next && `Next: ${next.className}, ${when(next)}`].filter(Boolean).join('. ')}
-      style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 14, gap: 10 }, pressed && { opacity: 0.85 }]}>
+      style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.outline, padding: 14, gap: 10 }, pressed && { opacity: 0.85 }]}>
       {now && <Row label="NOW" c={now} sub={`until ${clock(now.endTime)}`} strong />}
       {next && <Row label="NEXT" c={next} sub={when(next)} />}
     </Pressable>

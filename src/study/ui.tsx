@@ -74,7 +74,7 @@ export function SubjectPicker({ value, onChange, subjects }: { value: string; on
   const chip = (label: string, on: boolean, onPress: () => void, color = subjectColor(label)) => (
     <Pressable key={`${label}:${on}`} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
       style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999,
-        borderWidth: 1.5, borderColor: on ? color : C.line, backgroundColor: on ? `${color}18` : C.card }, pressed && { opacity: 0.7 }]}>
+        borderWidth: 1.5, borderColor: on ? color : C.outline, backgroundColor: on ? `${color}18` : C.card }, pressed && { opacity: 0.7 }]}>
       {on && <Ionicons name="checkmark" size={14} color={color} />}
       <Text style={{ fontWeight: '700', fontSize: 13, color: on ? color : C.ink }}>{label}</Text>
     </Pressable>

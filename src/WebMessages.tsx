@@ -27,7 +27,7 @@ export function WebMessages() {
               return (
                 <Pressable key={i} accessibilityRole="button" onPress={() => answerMessage(m.id, b)}
                   style={({ pressed }) => ({ minHeight: 44, minWidth: 88, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, borderRadius: 10,
-                    borderWidth: 1, borderColor: quiet ? C.line : color, backgroundColor: quiet ? 'transparent' : color, opacity: pressed ? 0.8 : 1 })}>
+                    borderWidth: 1, borderColor: quiet ? C.outline : color, backgroundColor: quiet ? 'transparent' : color, opacity: pressed ? 0.8 : 1 })}>
                   <Text style={{ fontSize: 16, fontWeight: '700', color: quiet ? C.primary : '#fff' }}>{b.text ?? 'OK'}</Text>
                 </Pressable>
               );

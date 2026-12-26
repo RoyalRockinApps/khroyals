@@ -35,7 +35,7 @@ export function Roster({ sportId, leader, regs, seasons, onChange }: {
         <Card style={{ gap: 8, borderColor: '#F59E0B' }}>
           <H>Waiting for you ({pending.length})</H>
           {pending.map((r) => (
-            <View key={r.id} style={{ gap: 4, borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
+            <View key={r.id} style={{ gap: 4, borderTopWidth: 1, borderColor: C.outline, paddingTop: 8 }}>
               <Text style={{ fontWeight: '700', color: C.ink }}>{nameOf(r.studentId)} · {seasonName(r.seasonId)}</Text>
               <P muted>From {nameOf(r.requestedBy)}{r.note ? `: “${r.note}”` : ''}</P>
               <View style={[s.row, { justifyContent: 'flex-end' }]}>
@@ -54,10 +54,10 @@ export function Roster({ sportId, leader, regs, seasons, onChange }: {
           <Text style={{ fontSize: 13, fontWeight: '800', color: C.muted, letterSpacing: 0.5 }}>
             {team.length} ON THE TEAM
           </Text>
-          <View style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, overflow: 'hidden' }}>
+          <View style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.outline, overflow: 'hidden' }}>
             {team.map((m, i) => (
               <View key={m.studentId} accessible style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14,
-                borderTopWidth: i ? 1 : 0, borderColor: C.line }}>
+                borderTopWidth: i ? 1 : 0, borderColor: C.outline }}>
                 <Avatar person={m} size={46} />
                 <View style={{ flex: 1, gap: 1 }}>
                   <Text style={{ fontSize: 16, fontWeight: '700', color: C.ink }}>{m.firstName} {m.lastName}</Text>

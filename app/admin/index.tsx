@@ -74,7 +74,7 @@ function NeedTile({ value, label, href }: { value: number; label: string; href: 
   const waiting = value > 0;
   return (
     <Pressable onPress={() => router.push(href)} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`}
-      style={({ pressed }) => [s.card, { gap: 4, borderColor: waiting ? `${AMBER}55` : C.line }, pressed && { opacity: 0.8 }]}>
+      style={({ pressed }) => [s.card, { gap: 4, borderColor: waiting ? AMBER : C.outline }, pressed && { opacity: 0.8 }]}>
       <Text maxFontSizeMultiplier={HEADING_GROWS} style={{ fontSize: 32, fontWeight: '700', color: C.ink }}>{value.toLocaleString()}</Text>
       <Text numberOfLines={2} style={{ fontSize: 14, lineHeight: 19, minHeight: 38, fontWeight: '600', color: C.ink }}>{label}</Text>
       <View style={[s.row, { gap: 4 }]}>

@@ -46,7 +46,7 @@ export default function OnSite() {
 const pill = (label: string, on: boolean, onPress: () => void, tone?: string) => (
   <Pressable key={label} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
     style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1,
-      borderColor: on ? tone ?? C.primary : C.line, backgroundColor: on ? tone ?? C.primary : '#fff' }}>
+      borderColor: on ? tone ?? C.primary : C.outline, backgroundColor: on ? tone ?? C.primary : '#fff' }}>
     <Text style={{ color: on ? '#fff' : tone ?? C.ink, fontWeight: '700' }}>{label}</Text>
   </Pressable>
 );
@@ -92,7 +92,7 @@ function Desk() {
         {([['students', 'Students'], ['people', 'Faculty & staff'], ['visitors', 'Visitors']] as const).map(([k, label]) => (
           <Pressable key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: tab === k }}
             style={{ flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center',
-              backgroundColor: tab === k ? C.primary : '#fff', borderWidth: 1, borderColor: tab === k ? C.primary : C.line }}>
+              backgroundColor: tab === k ? C.primary : '#fff', borderWidth: 1, borderColor: tab === k ? C.primary : C.outline }}>
             <Text style={{ fontWeight: '800', color: tab === k ? '#fff' : C.ink }}>{label}</Text>
           </Pressable>
         ))}
@@ -261,7 +261,7 @@ function VisitorDesk({ v, onChange }: { v: Visitors; onChange: () => void }) {
 
 const StepButton = ({ icon, label, onPress }: { icon: 'add' | 'remove'; label: string; onPress: () => void }) => (
   <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
-    style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
+    style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: C.outline, alignItems: 'center', justifyContent: 'center' }}>
     <Ionicons name={icon} size={18} color={C.primary} />
   </Pressable>
 );

@@ -64,7 +64,7 @@ function Choice({ label, hint, on, onPress, disabled }: { label: string; hint?: 
   return (
     <Pressable onPress={disabled ? undefined : onPress} accessibilityRole="radio" accessibilityState={{ checked: on, disabled }}
       style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 10, borderRadius: 10, borderWidth: 1,
-        borderColor: on ? C.primary : C.line, backgroundColor: on ? '#EEF2FF' : '#fff', opacity: disabled ? 0.5 : 1 }}>
+        borderColor: on ? C.primary : C.outline, backgroundColor: on ? '#EEF2FF' : '#fff', opacity: disabled ? 0.5 : 1 }}>
       <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? C.primary : C.muted} style={{ marginTop: 1 }} />
       <View style={{ flex: 1 }}>
         <Text style={{ fontWeight: '700', color: C.ink }}>{label}</Text>
@@ -413,7 +413,7 @@ export function PersonPage({ id, access }: { id: string; access: Access }) {
         : 'Linked parents see their children and join their grade’s chat.'}>
       {links.length === 0 && <P muted>{student ? 'Nobody linked yet.' : 'No children linked yet.'}</P>}
       {links.map((l) => (
-        <View key={l.id} style={[s.row, { gap: 10, padding: 8, borderRadius: 10, borderWidth: 1, borderColor: C.line }]}>
+        <View key={l.id} style={[s.row, { gap: 10, padding: 8, borderRadius: 10, borderWidth: 1, borderColor: C.outline }]}>
           <Avatar person={getUser(l.id) ?? { firstName: l.name }} size={34} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: '700', color: C.ink }}>{l.name}</Text>

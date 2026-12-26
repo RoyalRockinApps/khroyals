@@ -69,7 +69,7 @@ export default function PinScreen() {
               {(Object.keys(PAPERS) as Paper[]).map((p) => (
                 <Pressable key={p} onPress={() => setColor(p)} accessibilityRole="radio" accessibilityState={{ checked: color === p }} accessibilityLabel={`${p} paper`}
                   style={{ width: 40, height: 40, borderRadius: 8, backgroundColor: PAPERS[p], borderWidth: color === p ? 3 : 1,
-                    borderColor: color === p ? C.primary : C.line, alignItems: 'center', justifyContent: 'center' }}>
+                    borderColor: color === p ? C.primary : C.outline, alignItems: 'center', justifyContent: 'center' }}>
                   {color === p && <Ionicons name="checkmark" size={20} color={C.primary} />}
                 </Pressable>
               ))}
@@ -86,7 +86,7 @@ function PickButton({ icon, label, onPress }: { icon: 'images' | 'camera'; label
   return (
     <Pressable onPress={onPress} accessibilityRole="button"
       style={({ pressed }) => [{ flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 12,
-        borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.bg }, pressed && { opacity: 0.7 }]}>
+        borderRadius: 12, borderWidth: 1, borderColor: C.outline, backgroundColor: C.bg }, pressed && { opacity: 0.7 }]}>
       <Ionicons name={icon} size={18} color={C.primary} />
       <Text style={{ color: C.primary, fontWeight: '800' }}>{label}</Text>
     </Pressable>

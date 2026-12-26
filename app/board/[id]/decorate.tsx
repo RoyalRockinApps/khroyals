@@ -102,7 +102,7 @@ function Swatches({ options, value, onChange }: { options: { key: string; label:
           <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={o.label}
             style={{ width: 92, gap: 4, alignItems: 'center' }}>
             <View style={{ width: 64, height: 44, borderRadius: 8, overflow: 'hidden', backgroundColor: o.color, borderWidth: on ? 3 : 1,
-              borderColor: on ? C.primary : C.line, flexDirection: 'row' }}>
+              borderColor: on ? C.primary : C.outline, flexDirection: 'row' }}>
               {o.stripes && o.stripes.length > 1 && o.stripes.map((c) => <View key={c} style={{ flex: 1, backgroundColor: c }} />)}
               {o.stripes && o.stripes.length === 0 && <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={20} color={C.muted} /></View>}
             </View>

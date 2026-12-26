@@ -33,7 +33,7 @@ export function Seg<T extends string>({ value, options, onChange, labels }: { va
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
       {options.map((o) => (
         <Pressable key={o} onPress={() => onChange(o)} accessibilityRole="button" accessibilityState={{ selected: o === value }}
-          style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: o === value ? C.primary : C.line, backgroundColor: o === value ? C.primary : '#fff' }}>
+          style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: o === value ? C.primary : C.outline, backgroundColor: o === value ? C.primary : '#fff' }}>
           <Text style={{ color: o === value ? '#fff' : C.ink, fontSize: 13 }}>{labels?.[o] ?? o}</Text>
         </Pressable>
       ))}
@@ -60,7 +60,7 @@ export function SettingsTabs<T extends string = SettingsTab>({ value, onChange, 
 const Toggle = ({ label, hint, value, onChange }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void }) => (
   <View style={[s.row, { justifyContent: 'space-between' }]}>
     <View style={{ flex: 1 }}><Text style={{ fontWeight: '600', color: C.ink }}>{label}</Text>{hint && <P muted>{hint}</P>}</View>
-    <Switch value={value} onValueChange={onChange} trackColor={{ true: C.primary }} accessibilityLabel={label} />
+    <Switch value={value} onValueChange={onChange} trackColor={{ true: C.primary, false: C.outline }} accessibilityLabel={label} />
   </View>
 );
 
@@ -75,7 +75,7 @@ function StylePicker({ value, onChange }: { value: GroupMode; onChange: (m: Grou
         return (
           <View key={m} style={{ width: '50%', padding: 4 }}>
             <Pressable onPress={() => onChange(m)} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={MODE_LABELS[m].title}
-              style={{ borderRadius: 12, borderWidth: 2, borderColor: on ? C.primary : C.line, backgroundColor: on ? `${C.primary}10` : '#fff', padding: 10, gap: 2, minHeight: 92 }}>
+              style={{ borderRadius: 12, borderWidth: 2, borderColor: on ? C.primary : C.outline, backgroundColor: on ? `${C.primary}10` : '#fff', padding: 10, gap: 2, minHeight: 92 }}>
               <Text style={{ fontSize: 15, fontWeight: '800', color: on ? C.primary : C.ink }}>{MODE_ICONS[m]} {MODE_LABELS[m].title}</Text>
               <Text numberOfLines={3} style={{ fontSize: 12, lineHeight: 16, color: C.muted }}>{MODE_LABELS[m].blurb}</Text>
             </Pressable>

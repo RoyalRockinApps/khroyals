@@ -68,7 +68,7 @@ export default function ScheduleSub() {
         return (
           <Pressable key={p.id} onPress={() => setWho(p.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, borderWidth: 1,
-              borderColor: on ? C.primary : C.line, backgroundColor: on ? C.primary + '12' : '#fff' }}>
+              borderColor: on ? C.primary : C.outline, backgroundColor: on ? C.primary + '12' : '#fff' }}>
             <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={22} color={on ? C.primary : C.muted} />
             <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: C.ink }}>{p.name}</Text>
             <Text style={{ color: C.muted }}>{ROLE_LABELS[p.role as keyof typeof ROLE_LABELS] ?? p.role}</Text>
@@ -84,7 +84,7 @@ export default function ScheduleSub() {
             return (
               <Text key={c.id} onPress={() => toggle(c.id)} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
                 style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, overflow: 'hidden', borderWidth: 1,
-                  borderColor: on ? C.primary : C.line, backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink, fontWeight: '600' }}>
+                  borderColor: on ? C.primary : C.outline, backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink, fontWeight: '600' }}>
                 {c.name}{c.teacher && opts.classes.some((x) => x.teacher !== c.teacher) ? ` · ${c.teacher}` : ''}
               </Text>
             );

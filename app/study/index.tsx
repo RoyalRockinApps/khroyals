@@ -56,7 +56,7 @@ export default function Study() {
       {header}
       <Hero due={due} dueDecks={dueDecks} decks={decks} nextDue={nextDue} />
 
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: C.card, borderWidth: 1, borderColor: C.line }}>
+      <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: C.card, borderWidth: 1, borderColor: C.outline }}>
         {([['cards', 'albums', 'Flash cards', decks?.length], ['notes', 'document-text', 'Notes', notes && !query ? notes.length : undefined]] as [Tab, Icon, string, number | undefined][])
           .map(([key, icon, label, count]) => {
             const on = tab === key;
@@ -97,7 +97,7 @@ export default function Study() {
                 const color = x ? subjectColor(x) : NAVY;
                 return (
                   <Pressable key={x || 'all'} onPress={() => setSubject(x)} accessibilityRole="button" accessibilityState={{ selected: on }}
-                    style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1.5, borderColor: on ? color : C.line,
+                    style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1.5, borderColor: on ? color : C.outline,
                       backgroundColor: on ? `${color}18` : C.card }}>
                     <Text style={{ fontWeight: '700', fontSize: 13, color: on ? color : C.ink }}>{x || 'All'}</Text>
                   </Pressable>
@@ -158,7 +158,7 @@ function DeckRow({ deck: d }: { deck: StudyDeck }) {
   return (
     <Pressable onPress={() => router.push({ pathname: '/study/deck/[id]', params: { id: d.id } })} accessibilityRole="button"
       accessibilityLabel={`${d.title}, ${d.cards} cards${d.due ? `, ${d.due} due` : ''}`}
-      style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: 14, gap: 10 }, pressed && { opacity: 0.85 }]}>
+      style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.outline, padding: 14, gap: 10 }, pressed && { opacity: 0.85 }]}>
       <View style={[s.row, { gap: 12 }]}>
         <View style={{ width: 46, height: 46, borderRadius: 12, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="albums" size={24} color="#fff" />
@@ -185,7 +185,7 @@ function NoteRow({ note: n }: { note: StudyNoteSummary }) {
   return (
     <Pressable onPress={() => router.push({ pathname: '/study/note', params: { id: n.id } })} accessibilityRole="button"
       accessibilityLabel={n.title || 'Untitled note'}
-      style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: 14, gap: 6,
+      style={({ pressed }) => [{ backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.outline, padding: 14, gap: 6,
         borderLeftWidth: 5, borderLeftColor: subjectColor(n.subject) }, pressed && { opacity: 0.85 }]}>
       <View style={[s.row, { gap: 8 }]}>
         <Text numberOfLines={1} style={{ flex: 1, fontSize: 17, fontWeight: '800', color: n.title ? C.ink : C.muted }}>{n.title || 'Untitled'}</Text>

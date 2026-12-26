@@ -91,7 +91,7 @@ export default function HallPassScreen() {
         const color = over ? AMBER : C.primary;
         const incoming = p.direction === 'in';
         return (
-          <Card key={p.id} style={{ gap: 10, borderColor: over ? AMBER : C.line, borderWidth: over ? 2 : 1 }}>
+          <Card key={p.id} style={{ gap: 10, borderColor: over ? AMBER : C.outline, borderWidth: over ? 2 : 1 }}>
             <View style={[s.row, { alignItems: 'flex-start' }]}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={{ fontSize: 18, fontWeight: '800', color: C.ink }}>{p.student}</Text>

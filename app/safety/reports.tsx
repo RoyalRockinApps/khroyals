@@ -59,7 +59,7 @@ function Reports() {
       <P muted>From students in Tell Someone. Their name shows only when they included it. Marking a report seen tells the student the school has it.</P>
       {shown.length === 0 && <Card><P muted>{tab === 'new' ? 'No new reports.' : tab === 'seen' ? 'No open reports.' : 'Nothing closed this year.'}</P></Card>}
       {shown.map((r) => (
-        <View key={r.id} style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: r.urgent ? 2 : 1, borderColor: r.urgent ? RED : C.line, padding: 14, gap: 8 }}>
+        <View key={r.id} style={{ backgroundColor: C.card, borderRadius: 16, borderWidth: r.urgent ? 2 : 1, borderColor: r.urgent ? RED : C.outline, padding: 14, gap: 8 }}>
           <View style={[s.row, { gap: 8 }]}>
             {r.urgent && <Ionicons name="warning" size={18} color={RED} />}
             <Text style={{ flex: 1, fontWeight: '900', color: r.urgent ? RED : C.ink, fontSize: 16 }}>{kindLabel(r.kind)}</Text>
@@ -79,7 +79,7 @@ function Reports() {
             <View style={{ gap: 8 }}>
               <TextInput value={closing.note} onChangeText={(note) => setClosing({ id: r.id, note })} multiline maxLength={2000}
                 placeholder="What was done (only readers see this)" placeholderTextColor={PLACEHOLDER} accessibilityLabel="Closing note"
-                style={{ minHeight: 80, fontSize: 16, color: C.ink, backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.line, padding: 12, textAlignVertical: 'top' }} />
+                style={{ minHeight: 80, fontSize: 16, color: C.ink, backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.outline, padding: 12, textAlignVertical: 'top' }} />
               <Button label={busy ? 'Saving…' : 'Close it'} disabled={busy} onPress={() => act(r.id, 'closed', closing.note)} />
               <Button label="Cancel" kind="ghost" onPress={() => setClosing(null)} />
             </View>

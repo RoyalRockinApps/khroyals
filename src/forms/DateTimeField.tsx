@@ -74,7 +74,7 @@ function PickerField({ mode, label, value, onChange, placeholder, hint, error, o
     'aria-label': label, step: mode === 'time' ? 300 : undefined,
     onChange: (e: any) => onChange(e.target.value ?? ''),
     style: {
-      fontSize: 15, padding: 12, borderRadius: 10, border: `1px solid ${error ? C.danger : C.line}`, background: '#fff',
+      fontSize: 15, padding: 12, borderRadius: 10, border: `1px solid ${error ? C.danger : C.outline}`, background: '#fff',
       color: C.ink, fontFamily: 'inherit', width: '100%', boxSizing: 'border-box', minHeight: 46,
     },
   });

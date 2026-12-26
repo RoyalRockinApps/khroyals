@@ -13,7 +13,7 @@ export type AlbumDraft = {
 export const chip = (label: string, on: boolean, onPress: () => void, key = label) => (
   <Text key={key} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
     style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1,
-      borderColor: on ? C.primary : C.line, backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink, fontSize: 14 }}>{label}</Text>
+      borderColor: on ? C.primary : C.outline, backgroundColor: on ? C.primary : '#fff', color: on ? '#fff' : C.ink, fontSize: 14 }}>{label}</Text>
 );
 
 export function AlbumForm({ initial, categories, canNotify, onSaved, onCancel }: {
@@ -59,7 +59,7 @@ export function AlbumForm({ initial, categories, canNotify, onSaved, onCancel }:
             <Text style={{ fontWeight: '600', color: C.ink }}>{d.grade != null ? 'Let its families know' : 'Let everyone know'}</Text>
             <P muted>{d.grade != null ? 'Sends a notification to the students and parents on this album.' : 'Sends a notification to every family and staff member.'}</P>
           </View>
-          <Switch value={notify} onValueChange={setNotify} trackColor={{ true: C.primary }} accessibilityLabel="Let everyone know" />
+          <Switch value={notify} onValueChange={setNotify} trackColor={{ true: C.primary, false: C.outline }} accessibilityLabel="Let everyone know" />
         </View>
       )}
       <Button label={busy ? 'Saving…' : d.id ? 'Save changes' : 'Create and add photos'} onPress={save}

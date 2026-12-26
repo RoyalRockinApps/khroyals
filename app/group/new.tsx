@@ -18,7 +18,7 @@ type Tab = 'people' | SettingsTab;
 function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label}
-      style={{ paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: on ? C.primary : C.line, backgroundColor: on ? C.primary : '#fff' }}>
+      style={{ paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: on ? C.primary : C.outline, backgroundColor: on ? C.primary : '#fff' }}>
       <Text style={{ color: on ? '#fff' : C.ink, fontWeight: '600', fontSize: 13 }}>{on ? '✓ ' : ''}{label}</Text>
     </Pressable>
   );
@@ -58,7 +58,7 @@ export default function NewGroup() {
         <Card style={{ gap: 8 }}>
           <View style={[s.row, { gap: 10 }]}>
             <TextInput value={icon} onChangeText={(t) => setIcon(t.slice(-2) || '')} maxLength={2} accessibilityLabel="Emoji icon"
-              style={{ width: 52, height: 52, borderRadius: 12, borderWidth: 1, borderColor: C.line, textAlign: 'center', fontSize: 26, backgroundColor: '#fff' }} />
+              style={{ width: 52, height: 52, borderRadius: 12, borderWidth: 1, borderColor: C.outline, textAlign: 'center', fontSize: 26, backgroundColor: '#fff' }} />
             <TextInput value={name} onChangeText={setName} placeholder="Group name, e.g. 9th Grade Parents" placeholderTextColor={C.muted}
               accessibilityLabel="Group name" maxLength={80}
               style={{ flex: 1, fontSize: 17, fontWeight: '700', color: C.ink, borderBottomWidth: 1, borderBottomColor: C.line, paddingVertical: 8 }} />

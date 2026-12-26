@@ -31,7 +31,7 @@ export function DestinationSheet({ visible, value, label, onPick, onClose }: {
                 <Pressable key={c.path ?? 'self'} onPress={() => { onPick(c.path); onClose(); }} accessibilityRole="radio"
                   accessibilityState={{ selected: on }} accessibilityLabel={c.label}
                   style={({ pressed }) => [{ width: '31.5%', alignItems: 'center', gap: 6, paddingVertical: 12, paddingHorizontal: 4, borderRadius: 14,
-                    borderWidth: on ? 2 : 1, borderColor: on ? NAVY : C.line, backgroundColor: on ? `${NAVY}0D` : C.card }, pressed && { opacity: 0.7 }]}>
+                    borderWidth: on ? 2 : 1, borderColor: on ? NAVY : C.outline, backgroundColor: on ? `${NAVY}0D` : C.card }, pressed && { opacity: 0.7 }]}>
                   <View style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? NAVY : `${NAVY}12` }}>
                     <Ionicons name={c.icon as Icon} size={21} color={on ? '#fff' : NAVY} />
                   </View>

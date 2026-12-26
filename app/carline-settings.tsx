@@ -89,7 +89,7 @@ export default function CarlineSettings() {
         <View style={[s.row, { flexWrap: 'wrap', gap: 6 }]}>
           {RADII_FT.map((f) => (
             <Text key={f} onPress={() => setFeet(String(f))} accessibilityRole="button"
-              style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
+              style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.outline,
                 backgroundColor: Number(feet) === f ? C.primary : '#fff', color: Number(feet) === f ? '#fff' : C.ink, fontWeight: '600' }}>
               {f.toLocaleString()} ft
             </Text>
@@ -117,7 +117,7 @@ export default function CarlineSettings() {
             <H>Open now</H>
             <P muted>Opens the line for the rest of today: drills, demos or early dismissal. It goes back to the normal hours tomorrow.</P>
           </View>
-          <Switch value={!!open} disabled={busy} trackColor={{ true: C.primary }} accessibilityLabel="Open the car line now"
+          <Switch value={!!open} disabled={busy} trackColor={{ true: C.primary, false: C.outline }} accessibilityLabel="Open the car line now"
             onValueChange={(v) => step(() => carlineOpenNow(v))} />
         </View>
       </Card>
@@ -134,7 +134,7 @@ export default function CarlineSettings() {
             </View>
             <P muted>{festive.enabled ? `On: ${festiveCount} of ${FESTIVE.length}` : 'Off on every screen'}</P>
           </Pressable>
-          <Switch value={festive.enabled} disabled={busy} trackColor={{ true: C.primary }} accessibilityLabel="Festive touches on the big screen"
+          <Switch value={festive.enabled} disabled={busy} trackColor={{ true: C.primary, false: C.outline }} accessibilityLabel="Festive touches on the big screen"
             onValueChange={(v) => step(() => carlineSetFestive(v, festive.off))} />
         </View>
         {festiveOpen && (
@@ -146,7 +146,7 @@ export default function CarlineSettings() {
               <Text style={{ color: C.ink, fontWeight: '700' }}>{f.name}</Text>
               <P muted>{f.what}</P>
             </View>
-            <Switch value={!festive.off.includes(f.key)} disabled={busy} trackColor={{ true: C.primary }} accessibilityLabel={f.name}
+            <Switch value={!festive.off.includes(f.key)} disabled={busy} trackColor={{ true: C.primary, false: C.outline }} accessibilityLabel={f.name}
               onValueChange={(v) => turn(f.key, v)} />
           </View>
         ))}

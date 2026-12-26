@@ -100,7 +100,7 @@ export default function BuyTickets() {
               const soldOut = t.left === 0;
               return (
                 <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, backgroundColor: '#fff',
-                  borderWidth: 1, borderColor: c ? C.primary : C.line, opacity: soldOut ? 0.5 : 1 }}>
+                  borderWidth: 1, borderColor: c ? C.primary : C.outline, opacity: soldOut ? 0.5 : 1 }}>
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 17, fontWeight: '800', color: C.ink }}>{t.name}</Text>
                     <Text style={{ color: C.muted }}>{money(t.priceCents)}{soldOut ? ' · Sold out' : t.left != null && t.left <= 20 ? ` · ${t.left} left` : ''}</Text>

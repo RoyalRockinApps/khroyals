@@ -84,7 +84,7 @@ function Form() {
       <View style={[s.row, { flexWrap: 'wrap', gap: 6 }]}>
         {CONDITIONS.map((c) => (
           <Text accessibilityRole="button" accessibilityState={{ selected: condition === c.key }} key={c.key} onPress={() => setCondition(c.key)}
-            style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line,
+            style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.outline,
               backgroundColor: condition === c.key ? C.primary : '#fff', color: condition === c.key ? '#fff' : C.ink, fontWeight: '600' }}>
             {c.label}
           </Text>

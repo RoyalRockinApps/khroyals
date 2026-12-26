@@ -240,7 +240,7 @@ function Waiting({ recheck, onBrowse }: { recheck: (refresh?: boolean) => void; 
               <P>{request ? 'Select an account type.' : 'Select an account type. The office confirms it before the app opens.'}</P>
               {ASKABLE_ROLES.map((r) => (
                 <Text key={r} onPress={() => setRole(r)} accessibilityRole="radio" accessibilityState={{ selected: role === r }}
-                  style={{ padding: 12, borderRadius: 10, borderWidth: 2, borderColor: role === r ? C.primary : C.line, backgroundColor: role === r ? '#EEF2FF' : '#fff' }}>
+                  style={{ padding: 12, borderRadius: 10, borderWidth: 2, borderColor: role === r ? C.primary : C.outline, backgroundColor: role === r ? '#EEF2FF' : '#fff' }}>
                   <Text style={{ fontWeight: '800', color: C.ink }}>{ASKABLE_LABELS[r].label}</Text>
                   <Text style={{ color: C.muted }}>{'\n'}{ASKABLE_LABELS[r].sub}</Text>
                 </Text>
@@ -259,7 +259,7 @@ function Waiting({ recheck, onBrowse }: { recheck: (refresh?: boolean) => void; 
           <View style={[s.row, { flexWrap: 'wrap' }]}>
             {BROWSE_WHILE_WAITING.map((b) => (
               <Text key={b.path} onPress={() => onBrowse(b.path)} accessibilityRole="button"
-                style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff', color: C.primary, fontWeight: '700' }}>
+                style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: C.outline, backgroundColor: '#fff', color: C.primary, fontWeight: '700' }}>
                 {b.path === '/royal-news' ? SCHOOL.newsName : b.label}
               </Text>
             ))}

@@ -54,7 +54,7 @@ export function ChatFiles({ files }: { files: ChatFile[] }) {
         <Pressable key={f.path} onPress={() => { const u = urls[f.path]; if (u) openLink(u); }} accessibilityRole="link"
           accessibilityLabel={`Open the PDF: ${f.name}`}
           style={({ pressed }) => [{ width: WIDE, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 12,
-            borderWidth: 1, borderColor: C.line, padding: 10 }, pressed && { opacity: 0.8 }]}>
+            borderWidth: 1, borderColor: C.outline, padding: 10 }, pressed && { opacity: 0.8 }]}>
           <View style={{ width: 36, height: 36, borderRadius: 9, backgroundColor: '#FEE4E2', alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="document-text" size={20} color="#B42318" />
           </View>

@@ -83,7 +83,7 @@ export default function VehicleScreen() {
           <View style={[s.row, { flexWrap: 'wrap', gap: 8 }]}>
             {picks.map((m) => (
               <Text key={m} onPress={() => setMake(m)} accessibilityRole="button"
-                style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.line, color: C.ink }}>
+                style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.outline, color: C.ink }}>
                 {m}
               </Text>
             ))}
@@ -115,7 +115,7 @@ export default function VehicleScreen() {
             return (
               <Pressable key={c.key} onPress={() => setColor(c.key)} style={cell} accessibilityRole="button" accessibilityLabel={c.label} accessibilityState={{ selected: on }}>
                 <View style={{ width: 60, height: 60, borderRadius: 30, padding: 3, borderWidth: 3, borderColor: on ? C.primary : 'transparent' }}>
-                  <View style={{ flex: 1, borderRadius: 27, backgroundColor: c.hex, borderWidth: c.ring ? 1 : 0, borderColor: C.line,
+                  <View style={{ flex: 1, borderRadius: 27, backgroundColor: c.hex, borderWidth: c.ring ? 1 : 0, borderColor: C.outline,
                     alignItems: 'center', justifyContent: 'center' }}>
                     {on && <Ionicons name="checkmark" size={24} color={c.ring ? C.ink : '#fff'} />}
                   </View>
