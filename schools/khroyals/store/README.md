@@ -93,5 +93,5 @@ The app record exists (TestFlight uses it). For version 1.0:
 3. **Store settings**: category and contact details.
 4. **Policy → App content**: every item in [app-content.md](app-content.md#google-play-app-content) and the Data
    safety form ([privacy.md](privacy.md#google-play-data-safety)), with the location declaration and its video.
-5. **Testing → Internal testing**: upload the `.aab` and try it, then closed testing if the account needs it.
+5. **Testing → Internal testing**: upload the `.aab` and try it, then closed testing for the staff beta (ROADMAP → Staff beta and the way to the stores).
 6. **Production**: countries (United States), the release, then send for review.
