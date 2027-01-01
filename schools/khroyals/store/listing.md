@@ -83,7 +83,7 @@ car line,carpool,pickup,parent,teacher,student,forms,calendar,chat,Huntsville,Ch
 | Secondary category | Productivity |
 | Support URL | https://www.khroyals.com/contact-us |
 | Marketing URL (optional) | https://www.khroyals.com |
-| Privacy Policy URL | https://www.khroyals.com/app-privacy (the page in [privacy-policy.md](privacy-policy.md), once it's on the website) |
+| Privacy Policy URL | https://www.khroyals.com/privacy-policy (once it has the app's part, [privacy-policy.md](privacy-policy.md)) |
 | Copyright | 2026 Kingdom Heights Preparatory School |
 | Version | 1.0 |
 | Bundle ID | com.khroyals.app (Apple ID 6824325002) |
@@ -107,7 +107,7 @@ Car line, forms, school news, chats and calendars for Kingdom Heights families
 | Email address (shown publicly) | info@khroyals.com (confirm who answers it) |
 | Phone (optional, shown publicly) | (256) 210-1343 |
 | Website | https://www.khroyals.com |
-| Privacy policy | https://www.khroyals.com/app-privacy |
+| Privacy policy | https://www.khroyals.com/privacy-policy |
 | Account deletion URL | https://www.khroyals.com/app-account-deletion (the page in [account-deletion.md](account-deletion.md)) |
 | Package name | com.khroyals.app |
 

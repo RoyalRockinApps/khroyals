@@ -3,7 +3,7 @@
 **Draft for the school's review.** Both stores need a privacy policy at a public web address, and the website's
 current policy covers only the website and text messages. This draft covers the app. Have the school's
 administration (and its lawyer, with the data-privacy agreement in ROADMAP) approve it, then put it on the website at
-**https://www.khroyals.com/app-privacy** and fill in the effective date. Everything it says is true of the app in
+**https://www.khroyals.com/privacy-policy**, under the website's own policy, and fill in the effective date. Everything it says is true of the app in
 December 2026; update it when a feature changes what's kept.
 
 ---
@@ -16,7 +16,7 @@ Kingdom Heights Preparatory School, a ministry of The Rock Family Worship Center
 KH Royals app for its families, students, teachers and staff. Never Ending Technology, Inc. ("NET") builds and runs the app for the
 school and publishes it in the app stores; NET handles the app's information only for the school and as this policy
 says. This policy explains what the app keeps, why, who can
-see it and how to delete it. The school's website has its own [privacy policy](https://www.khroyals.com/privacy-policy).
+see it and how to delete it. The policy for the school's website is also on this page.
 
 ## Who can use the app
 

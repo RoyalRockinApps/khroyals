@@ -284,8 +284,51 @@ until the fix is verified. Keep the evidence and tester details in restricted re
 |---|---|---|---|
 | Publish to the App Store and Google Play | Ben | In progress | The release kit is in `schools/khroyals/store/` (Dec 14, 2026): listing text for both stores (`node scripts/store_check.mjs khroyals` checks the limits), Apple's privacy labels and Google's Data safety answers, age and content ratings and Google's declarations, reviewer notes, drafts of the app privacy policy and account deletion page for the website, Google's feature graphic and icon, and the screenshot frames (`scripts/store_frames.mjs`). The text, privacy answers and declarations match the standalone app since Dec 24, 2026 (no grades, every use of location, what a phone keeps); go over them once more against the signed release build. Left: the website pages (with the school's OK), screenshots of server-backed screens from an isolated test project and the iPad set, the blockers below, then submitting. Its README lists every step. Public or unlisted is an open decision (below). |
 | Google Play location declaration | Pat | Not started | The app side is built (Dec 18, 2026: the notice before "Allow all the time", and the unused foreground-service and draw-over-apps permissions blocked). Left in the Play Console: the location permissions declaration, with a short video of turning on Check in automatically (Car Line → Check in automatically → the notice → "Allow all the time"). Release blocker for Google Play. |
-| App Review sign-in | Ben | Needs a decision | Apple's reviewer must be able to sign in, but sign-in is by emailed code and they can't read our email. Needs a review account (approved, no admin powers) with a safe way in that doesn't bring back passwords or demo logins for everyone else, plus reviewer notes on what to try. |
+| App section on the school's privacy policy page | Pat (the school approves and posts it) | Waiting on the school | https://www.khroyals.com/privacy-policy needs to have something on it for the mobile app. Checked Jan 1, 2027: it covers the website, lead forms and text messages only. Blocks closed testing on Google Play. What to post is [below](#privacy-policy-text-for-the-app); the account deletion page it links to (`schools/khroyals/store/account-deletion.md`) has to go up too. |
+| App Review sign-in | Ben | Needs a decision | Google Play needs this too, before closed testing: sign-in details that work at any time, without asking us for a code ([its rules](https://support.google.com/googleplay/android-developer/answer/15748846)), so a fixed code for one review account or a mailbox reviewers can open. Whatever it is, the account is on live, where every approved account sees the people directory. Apple's reviewer must be able to sign in, but sign-in is by emailed code and they can't read our email. Needs a review account (approved, no admin powers) with a safe way in that doesn't bring back passwords or demo logins for everyone else, plus reviewer notes on what to try. |
 | Staff training and parent rollout | — | In progress | Drafted Dec 25, 2026 in `schools/khroyals/guides/`: a parent guide, a staff guide, a car line guide with a paper backup, and the announcement to families. Nothing was sent. Left: the support contact, the dates and the school's OK. |
+
+### Privacy policy text for the app
+
+For https://www.khroyals.com/privacy-policy, under the website's own policy, once the school (and its lawyer) approve it. This
+is the least it must say; [privacy-policy.md](schools/khroyals/store/privacy-policy.md) is the full version, and better if the
+school will post it. Fill in the date, and confirm NET's exact legal name. Keep both true when a feature changes what's kept.
+
+> **KH Royals App**
+>
+> Effective date: [date]
+>
+> This section covers the KH Royals mobile app. Kingdom Heights Preparatory School provides the app for its families, students,
+> teachers and staff. Never Ending Technology, Inc. (shown as RoyalRockinApps on Google Play) builds, runs and publishes it for
+> the school, and handles the app's information only for the school.
+>
+> **What the app collects.** Names, email addresses, roles and profile photos; children's names, grades, birthdays, photos,
+> classes and approved pickup people; messages, posts, forms, signatures, photos, videos and files people share; schoolwork
+> students turn in, study notes, college planning and safety reports; attendance, absence, hall pass, check-in and pickup
+> records, including custody notes the office keeps; health notes such as allergies, doctor's notes and reasons for nurse
+> visits; event ticket orders and recorded fees; reported messages and blocked people; which parts of the app are opened each
+> day; and device details needed for notifications and secure sign-in. Card details are entered on Stripe's payment page and
+> never reach the app.
+>
+> **Location.** The app uses location when a parent checks in at the car line, when teachers and staff check in at school, and
+> when staff who have agreed answer an emergency alert (erased after 30 days). If a parent turns on automatic check-in, the app
+> also uses location in the background, **even when the app is closed or not in use**, to notice arrival at the car line. It is
+> optional and can be turned off at any time. The app does not keep a history of anyone's movements.
+>
+> **How it is used and shared.** Information is used only to run the school's services in the app. What each person sees depends
+> on their role. We do not sell it, use it for advertising or track people across other apps. These companies process it for us:
+> Supabase (database, sign-in and files), Resend (email), Expo, Apple and Google (notifications and sign-in), Apple Maps (drive
+> times on iPhone) and Stripe (payments).
+>
+> **Children.** Students under 13 use the app only with a login given by a parent or the school, for school purposes. Parents may
+> ask the school office to review or delete their child's information.
+>
+> **Security, keeping and deleting.** Information is encrypted as it travels, and the sign-in and school information kept on a
+> phone is encrypted there. We keep information while the account is open and as long as school records require. To delete an
+> account, open My profile → Delete my account in the app, or see https://www.khroyals.com/app-account-deletion. Records the
+> school must keep, such as attendance and pickup records, may remain.
+>
+> **Questions:** info@khroyals.com or (256) 210-1343.
 
 ## Phase 5 — Future features and bug fixes
 

@@ -36,7 +36,7 @@ Apple works out the rating from these answers. The user content and messaging an
 
 | Declaration | Answer |
 |---|---|
-| Privacy policy | https://www.khroyals.com/app-privacy |
+| Privacy policy | https://www.khroyals.com/privacy-policy (only once the app is covered there; ROADMAP → Phase 4) |
 | Ads | No, the app has no ads |
 | App access | All functionality is restricted. Instructions: see [review-notes.md](review-notes.md#google-play-app-access). **Decide** how reviewers sign in (below) |
 | Content rating (IARC questionnaire) | Category: **Social / Communication** (users chat and share photos). Violence, fear, sexuality, language, controlled substances, gambling, crude humor: No. Users can interact: **Yes**. Shares the user's location with other users: **Yes** (staff's emergency-alert answers appear on the Alert map for alert senders). Digital purchases: **No** (event tickets are for real-world events). Unrestricted internet access: **No**. Expect Everyone / PEGI 3 or close to it, with "Users Interact" and "Shares Location" |

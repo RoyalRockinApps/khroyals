@@ -40,7 +40,7 @@ all three).
 
 ### On the school's website
 
-1. **Privacy policy** at `https://www.khroyals.com/app-privacy`, from [privacy-policy.md](privacy-policy.md), after the
+1. **Privacy policy** for the app, added to `https://www.khroyals.com/privacy-policy`, from [privacy-policy.md](privacy-policy.md), after the
    school's (and its lawyer's) OK.
 2. **Account deletion** page at `https://www.khroyals.com/app-account-deletion`, from
    [account-deletion.md](account-deletion.md).
