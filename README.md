@@ -1,16 +1,16 @@
-# KH Royals and WCA — one codebase, a school app each
+# KH Royals
 
-One Expo / React Native codebase that ships to **iOS, Android and web** for two schools,
-each as its own app with its own data:
+One Expo / React Native codebase that ships to **iOS, Android and web** for Kingdom Heights:
 
 | School | App | Folder | Web app | Supabase project |
 |---|---|---|---|---|
 | **Kingdom Heights Preparatory School** (the Royals, Huntsville) | KH Royals (`com.khroyals.app`) | `schools/khroyals` | https://royalrockinapps.github.io/khroyals/ | `twmeenkvoedoryhterpf` |
-| **Westminster Christian Academy** (the Wildcats, Madison and Huntsville) | WCA (`org.wcahsv.app`) | `schools/wca` | https://royalrockinapps.github.io/khroyals/wca/ | `nnbhslmvgabygvhugqfm` |
 
-Each school's site content — every page, news post, video and the school calendar — is
-imported from its real website ([khroyals.com](https://www.khroyals.com/),
-[wca-hsv.org](https://wca-hsv.org/)).
+The school's site content — every page, news post, video and the school calendar — is
+imported from its real website ([khroyals.com](https://www.khroyals.com/)).
+
+Westminster Christian Academy's app was built here too until Jan 1, 2027; it moves to a place of its own
+([ROADMAP](ROADMAP.md) → Westminster).
 
 ## Schools
 
@@ -19,7 +19,7 @@ Every feature, workflow and test is shared; what makes an app a school's own liv
 
 ```bash
 npx expo start                 # Kingdom Heights
-SCHOOL=wca npx expo start      # Westminster
+SCHOOL=<id> npx expo start     # another school, if one is added
 ```
 
 ```
@@ -36,7 +36,7 @@ supabase/schools/<id>/  database changes for that school only (its names and set
 
 - **Shared code never names a school.** Screens read `SCHOOL` from `src/school.ts` and import
   a school's files as `@school/…` (the bundler points that at the school's folder; tsconfig
-  at Kingdom Heights', `tsconfig.wca.json` at Westminster's, so `npm run typecheck` checks both).
+  at Kingdom Heights').
   `tests/schools.test.ts` checks each school has every file, its own app IDs and its own
   Supabase project, and that no shared file names a school.
 - **Data never mixes.** Each school has its own Supabase project; the app only ever knows its
@@ -48,11 +48,9 @@ supabase/schools/<id>/  database changes for that school only (its names and set
   Review guideline 4.2.6), and its other way, one app with a school picker, would give every school
   the same name and icon. Planned for up to 20–30 schools ([ROADMAP](ROADMAP.md) → Move from Supabase to AWS).
 - **Automated builds** run the demo web checks and build the Android APK for KH Royals only.
-  The shared type checks and isolation tests still cover both schools. WCA remains available for
-  local development. The separate Supabase workflow continues to manage each school's backend.
-- **Adding a school** starts with copying `schools/wca` and `supabase/schools/wca` and updating
-  the school's settings. Register its ID in `SCHOOLS` and configure its backend separately.
-  Registering a school does not add it to the Android release workflow.
+  The Supabase workflow manages its backend.
+- **Adding a school here** starts with copying `schools/khroyals` and giving it its own names, IDs, content and Supabase
+  project, and registering its ID in `SCHOOLS`. Check Apple's template rule above first: that's why Westminster left.
 
 > **Building it or putting it on a phone?** See [DEVELOPING.md](DEVELOPING.md).
 > AI coding agents: read [AGENTS.md](AGENTS.md).
@@ -75,7 +73,6 @@ development build or the APK below rather than Expo Go to see the videos.
 ```bash
 pip install beautifulsoup4
 npm run import-site     # re-scrape khroyals.com into schools/khroyals/content/site/
-npm run import-site-wca # re-scrape wca-hsv.org (WordPress) into schools/wca/content/site/
 ```
 
 `scripts/import_site.py` reads the sitemap, every page and the news collection
@@ -912,7 +909,7 @@ coach, student, a muted student, or a parent and watch permissions change.
 
 The web version (school site, Royals Connect and the admin portal) isn't published automatically any more: the
 GitHub Pages workflow was removed once the repo went private. Build it with
-`npx expo export --platform web --output-dir dist` (`SCHOOL=wca` and `--output-dir dist/wca` for WCA) and host
+`npx expo export --platform web --output-dir dist` and host
 `dist/` wherever the school's web app will live. It's built for `/khroyals` (`expo.experiments.baseUrl`), and deep links
 need the host to send unknown paths to the app's `index.html`.
 

@@ -12,7 +12,7 @@
  *
  * Before --go: take a backup (Supabase → Database → Backups), and run `node scripts/presentation_data.mjs --remove` so
  * no sample rows are left in the kept tables. It can't be undone except from that backup. Running it again is safe.
- * SCHOOL=wca picks Westminster's project, as in the other scripts. SUPABASE_SERVICE_ROLE_KEY is used for Storage if
+ * SCHOOL=<id> picks another school's project, as in the other scripts. SUPABASE_SERVICE_ROLE_KEY is used for Storage if
  * set; otherwise the script asks the Management API for it (never printed, never saved).
  */
 import { readFileSync } from 'node:fs';

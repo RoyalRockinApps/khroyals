@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Puts a signed App Bundle on a Google Play testing track (the "Google Play build" workflow runs it).
-//   GOOGLE_ACCESS_TOKEN=… [SCHOOL=wca] [PLAY_TRACK=alpha] node scripts/play_upload.mjs <file.aab>
+//   GOOGLE_ACCESS_TOKEN=… [SCHOOL=<id>] [PLAY_TRACK=alpha] node scripts/play_upload.mjs <file.aab>
 // Google calls the closed testing track "alpha".
 // The token is a short-lived one for the service account that may release this app (scripts/play_access.sh).
 import { readFileSync } from 'node:fs';

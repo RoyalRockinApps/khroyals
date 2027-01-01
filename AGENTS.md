@@ -37,7 +37,8 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
 
 ## Rules and traps
 
-- **Two schools, one codebase** (README → Schools). `SCHOOL` picks the school at build time
+- **One school's app here: Kingdom Heights** (README → Schools). Westminster's left on Jan 1, 2027 for a place of its own
+  (ROADMAP → Westminster): don't bring it back. What's the school's own still stays apart. `SCHOOL` picks the school at build time
   (`schools/index.js`; Kingdom Heights when unset); its `schools/<id>/` folder holds the app name,
   IDs, Supabase project, content, pictures, colors, uniform, handbook, menu and car line map.
   **Shared code never names a school**: read `SCHOOL` from `src/school.ts`, import a school's files as
@@ -46,7 +47,6 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   each school has its own Supabase project. Shared migrations must not name a school either (use
   `app.brand('app_name' | 'school_name' | 'school_full_name' | 'connect_name' | 'news_name' | 'web_app')`;
   `tests/db.test.ts` checks); a school's own data or settings go in `supabase/schools/<id>/<timestamp>_x.sql`.
-  `npm run typecheck` checks both schools; build WCA with `SCHOOL=wca`.
 
 - **Never commit secrets.** Only the Supabase URL and *publishable* key belong in
   the repo (`app.json → expo.extra`). Service-role keys, `sb_secret_…` keys and
@@ -1031,7 +1031,7 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   with a gold line on top, gold icons (`GoldIcon`, drawn with react-native-svg, never emoji), and
   a glow around the open tab (`GlowTabButton`; `HomeGlow` on the raised Home button). Colors
   come from the school's own (`SCHOOL.theme.dark`, `C.primary`) and the bar's softer antique gold
-  (`TAB_GOLD`, sampled from the design; not the app's brighter `GOLD_LIGHT`), so both schools get it.
+  (`TAB_GOLD`, sampled from the design; not the app's brighter `GOLD_LIGHT`), so any school gets it.
 - The web build is served under `/khroyals` (`expo.experiments.baseUrl`); use
   expo-router links, not hard-coded absolute paths.
 - **CarPlay** (`modules/carplay`, `src/carplay`, `plugins/withCarPlay.js`): iPhone

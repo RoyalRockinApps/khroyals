@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the Android App Bundle (.aab) Google Play takes, signed with the school's upload key.
 #
-#   [SCHOOL=wca] ANDROID_UPLOAD_STORE=/path/upload.jks ANDROID_UPLOAD_KEY_ALIAS=upload \
+#   [SCHOOL=<id>] ANDROID_UPLOAD_STORE=/path/upload.jks ANDROID_UPLOAD_KEY_ALIAS=upload \
 #   ANDROID_UPLOAD_STORE_PASSWORD=… APP_BUILD_NUMBER=400 scripts/play_build.sh
 #
 # Make the key once per school and keep it out of the repo (DEVELOPING.md → Google Play). APP_BUILD_NUMBER is the

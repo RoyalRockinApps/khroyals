@@ -8,7 +8,7 @@
  *     --note="Pat met them at school"
  *
  * --method is in_person, phone_call or video_call. It asks you to type the email back before it resets anything.
- * SCHOOL=wca picks Westminster's project, as in the other scripts.
+ * SCHOOL=<id> picks another school's project, as in the other scripts.
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

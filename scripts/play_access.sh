@@ -2,7 +2,7 @@
 # Let the "Google Play build" workflow upload to Google Play without a stored key. Once per school, on a
 # computer with gcloud, signed in (gcloud auth login) as whoever owns the Play account:
 #
-#   [SCHOOL=wca] [PROJECT=my-project-id] bash scripts/play_access.sh
+#   [SCHOOL=<id>] [PROJECT=my-project-id] bash scripts/play_access.sh
 #
 # It makes a service account and has Google accept this repository's own proof of which run is asking (Workload
 # Identity Federation): only the google-play-<school> environment, only on main. Safe to run again. Nothing it makes

@@ -11,7 +11,7 @@ on:
     inputs:
       school:
         type: choice
-        options: [khroyals, wca]
+        options: [khroyals]
         default: khroyals
       upload:
         description: Send to closed testing

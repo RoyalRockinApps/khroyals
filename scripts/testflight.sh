@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the iPhone app and upload it to App Store Connect for TestFlight.
 #
-#   [SCHOOL=wca] APPLE_TEAM_ID=XXXXXXXXXX scripts/testflight.sh ["What to test in this build"]
+#   [SCHOOL=<id>] APPLE_TEAM_ID=XXXXXXXXXX scripts/testflight.sh ["What to test in this build"]
 #
 # Runs on a Mac with Xcode signed in (Settings → Accounts) to an Apple account on
 # the team that owns the school's app (schools/<SCHOOL>/app.json) in App Store Connect.

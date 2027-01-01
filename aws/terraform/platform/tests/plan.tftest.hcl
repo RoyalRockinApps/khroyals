@@ -80,7 +80,7 @@ variables {
   web_origin        = "https://royalrockinapps.github.io"
   schools = [
     { id = "khroyals", name = "KH Royals" },
-    { id = "wca", name = "WCA", ses_from = "noreply@example.org" },
+    { id = "example", name = "Example School", ses_from = "noreply@example.org" },
   ]
 }
 
@@ -101,7 +101,7 @@ run "plans_every_school_apart" {
     error_message = "the proxy requires TLS"
   }
   assert {
-    condition     = module.school["khroyals"].config.database == "khroyals" && module.school["wca"].config.database == "wca"
+    condition     = module.school["khroyals"].config.database == "khroyals" && module.school["example"].config.database == "example"
     error_message = "each school has its own database"
   }
   assert {

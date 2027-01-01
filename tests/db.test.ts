@@ -4932,16 +4932,15 @@ test("one database for every school: names come from settings, and a school's ow
   assert.deepEqual(await one(`select app.brand('app_name') a, app.brand('connect_name') c, app.brand('nope') n`),
     { a: 'KH Royals', c: 'Royals Connect', n: 'nope' });
 
-  // Westminster's file, tried inside a transaction that's rolled back.
-  const dir = join(ROOT, 'supabase/schools/wca');
+  // A made-up school's settings, tried inside a transaction that's rolled back.
+  const school = { app_name: 'Example App', school_full_name: 'Example Academy', web_app: 'https://example.org/app/', email_from: 'Example Car Line <noreply@example.org>' };
   await db.exec('begin');
   try {
-    for (const f of readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) await db.exec(sql(join('supabase/schools/wca', f)));
-    assert.deepEqual(await one(`select app.brand('app_name') a, app.brand('school_full_name') f, app.brand('web_app') w, app.setting('email_from') e`),
-      { a: 'WCA', f: 'Westminster Christian Academy', w: 'https://royalrockinapps.github.io/khroyals/wca/', e: 'WCA Car Line <noreply@wca-hsv.org>' });
-    assert.match((await one(`select app.setting('market_terms') t`)).t, /^The Westminster Marketplace/);
-    assert.equal((await rows(`select 1 from newsletters where source_url like '%royals-news%'`)).length, 0);
-    await rejects(`select app.use_car_pass('not-a-pass')`, /^Open WCA on your phone/);
+    for (const [k, v] of Object.entries(school)) {
+      await db.query(`insert into app.settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value`, [k, v]);
+    }
+    assert.deepEqual(await one(`select app.brand('app_name') app_name, app.brand('school_full_name') school_full_name, app.brand('web_app') web_app, app.setting('email_from') email_from`), school);
+    await rejects(`select app.use_car_pass('not-a-pass')`, /^Open Example App on your phone/);
   } finally {
     await db.exec('rollback');
     await asSuper();

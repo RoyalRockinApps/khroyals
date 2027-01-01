@@ -1,6 +1,6 @@
 variable "environment" { type = string }
 variable "id" {
-  description = "The school's folder in schools/ (khroyals, wca): its API path and its resources' prefix."
+  description = "The school's folder in schools/ (khroyals): its API path and its resources' prefix."
   type        = string
 }
 variable "name" {

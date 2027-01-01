@@ -38,7 +38,7 @@ test('tokens that are forged, expired, from another school or app, or ID tokens 
     [token(good, undefined, other), 'signed with another key'],
     [token({ ...good, exp: NOW - 120 }), 'expired'],
     [token({ ...good, iss: ISS.replace('TEST', 'OTHER') }), "another school's pool"],
-    [token({ ...good, client_id: 'app-wca' }), 'another app'],
+    [token({ ...good, client_id: 'app-example' }), 'another app'],
     [token({ ...good, token_use: 'id' }), 'an ID token'],
     [token(good, { alg: 'HS256', kid: 'k1' }), 'another algorithm'],
     [token(good, { alg: 'RS256', kid: 'nope' }), 'an unknown key'],

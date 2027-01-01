@@ -2,8 +2,8 @@
 
 ## Release priorities
 
-**Hold the family rollout for both schools.** Move the onboarding records into restricted storage first.
-Keep the schools’ existing emergency and dismissal procedures in place. Load whitelists and student schedules from a file only with a build that has items 6 and 16 (iPhone build 2026.1224.322 or later, or an Android build from Dec 23, 2026 on), and sell paid tickets only after buying, cancelling and refunding a few in Stripe's test mode (Ticket payments and Wallet passes, below).
+**Hold the family rollout.** Move the onboarding records into restricted storage first.
+Keep the school’s existing emergency and dismissal procedures in place. Load whitelists and student schedules from a file only with a build that has items 6 and 16 (iPhone build 2026.1224.322 or later, or an Android build from Dec 23, 2026 on), and sell paid tickets only after buying, cancelling and refunding a few in Stripe's test mode (Ticket payments and Wallet passes, below).
 
 **December 24, 2026** · **1 critical** and **2 high** priorities · [The review items and how to close them](#production-readiness-review) (3 of 50 open) · [Roadmap phases](#phases)
 
@@ -14,7 +14,7 @@ The [earlier audit](#december-19-audit-evidence) reproduced 11 issues and flagge
 |---|---|---|
 | 🔴 **Critical** | [Onboarding records are public](#onboarding-records) | Personal contact details and role assignments are visible outside the school. |
 | 🟠 **High** | [Drill emergency alerts on real phones](#push-receipts) | The school now sees whether each push got through, but nobody has compared that with real phones: closed, notifications off, or out of signal. |
-| 🟠 **High** | [Backend changes can deploy without independent review](#deployment-controls) | Unreviewed changes could reach both schools. One school can also be skipped. |
+| 🟠 **High** | [Backend changes can deploy without independent review](#deployment-controls) | Unreviewed changes could reach the live school. |
 
 Keep testing with synthetic accounts in an isolated project until the school has reviewed access and onboarding.
 
@@ -48,22 +48,16 @@ on the school's systems, documents and accounts.
 4. **[Full release](#phase-4--full-release)** — the app stores, for every family
 5. **[Future features and bug fixes](#phase-5--future-features-and-bug-fixes)** — ongoing
 
-## WCA setup
+## Westminster
 
-Westminster Christian Academy's app (`schools/wca`, built from this codebase with `SCHOOL=wca`; the old
-RoyalRockinApps/wca repo is no longer used). Its Supabase project (`nnbhslmvgabygvhugqfm`, separate account)
-has every migration; nobody has an account yet.
+Removed from this project on Jan 1, 2027 (Pat): Apple rejects one codebase sent in as an app per school (App Review guideline
+4.2.6, template apps), so Westminster Christian Academy's app goes somewhere else completely. Nothing here builds, tests or
+deploys it. Its last version is commit `5733e77` (`schools/wca`, `supabase/schools/wca`, `tsconfig.wca.json`,
+`scripts/import_wordpress.py`), where its new home can start from.
 
-| Item | Owner | Status | Needs | Notes |
-|---|---|---|---|---|
-| WCA's first director | — | Not started | Who runs WCA's app | They sign in once, then `SCHOOL=wca SUPABASE_ACCESS_TOKEN=… node scripts/supabase_setup.mjs --director=<email>` (DEVELOPING §5). |
-| WCA sign-in and email | — | Not started | WCA's own email (SMTP), Google/Apple sign-in, a Resend key | Same steps as Kingdom Heights (DEVELOPING §5) on WCA's project; free Supabase email sends a link, not a code, and only a few an hour. |
-| School calendar | — | Not started | WCA's 2026–27 calendar | `schools/wca/content/site/calendar.json` is empty; the office can add dates in the app. |
-| Dress code on the Planner | — | Not started | WCA's uniform guide | Fill `schools/wca/uniform.ts` (and pictures in `uniformImages.ts`) like Kingdom Heights'. |
-| Family handbook | — | Not started | The handbook PDF | `SCHOOL=wca swift scripts/import_handbook.swift <pdf>`, then list its sections in `schools/wca/handbookOutline.ts`; the Handbook tile appears once it has pages. |
-| Car line spot and traffic map | — | Not started | Which campus and where cars line up | The pickup zone starts at the Lower Campus (375 Mt. Zion Rd.); car line leads move it in the app. Add a traffic map in `schools/wca/carline.ts` / `carlineMap.ts`. |
-| Newsletter | — | Not started | What WCA sends families | WCA News imports Smore newsletters; adjust if WCA uses something else. |
-| App store accounts and push | — | Not started | WCA's Apple and Google accounts | Its own listings (`org.wcahsv.app`); same steps as Kingdom Heights (DEVELOPING §7, §9 with `SCHOOL=wca`). |
+| Item | Owner | Status | Notes |
+|---|---|---|---|
+| Westminster's leftovers outside the code | Pat | Not started | Its Supabase project `nnbhslmvgabygvhugqfm` answered "Resource has been removed" on Jan 1, 2027: find out whether it's paused or deleted, and whether the new app needs it (nobody had an account). Then delete GitHub's `SUPABASE_ACCESS_TOKEN_WCA` secret and `live-wca` environment. |
 
 ## Clean start (Kingdom Heights live)
 
@@ -146,7 +140,7 @@ covers the shared app and the current Supabase release. The AWS migration remain
 
 ### Production readiness review
 
-**December 19, 2026 · Hold the family rollout for KH Royals and WCA.** First restrict access to
+**December 19, 2026 · Hold the family rollout for KH Royals.** First restrict access to
 onboarding records and reconcile the approved list with the school. The current plan lists 22 people.
 Step 7 records 19 at setup, so the current live list still needs confirmation. Use made-up families in a separate
 test project while these items are open. Keep the school's existing dismissal and emergency procedures in
@@ -233,10 +227,9 @@ Reviewed [da19399](https://github.com/RoyalRockinApps/khroyals/commit/da193999cd
 | Remove the old student record stand-ins | — | Not started | Every installed app on a version from Dec 2, 2026 or later (TestFlight and the APK testers updated) | Older versions still ask for `student_record`, `student_course` and `student_alerts`, which now answer with no record, no alerts and "Update the app" for a class. Drop them in a new migration. |
 | Family onboarding | Ben | Not started | The list of families (parent emails, children's names, grades and birthdays) from the office's own records, and when invitations go out | Standalone: the office adds parents' emails to the whitelist (Admin portal → Who can sign up, pasted from a spreadsheet), each listed parent signs in with the assigned Parent role and requests their children, and the office approves the links. Later option: whitelist entries that carry the children, so the first sign-in approves the parent and links them with no wait. Invitations come from noreply@khroyals.com (Clean start 1–2); Apple's Hide My Email won't match a listed email. |
 | Ticket payments and Wallet passes | — | Waiting on the school | The school's Stripe account, an Apple Pass Type ID certificate, and a Google Wallet issuer account | The app is built and sells free tickets now; each part switches on when its keys are added as function secrets (DEVELOPING.md → Event tickets). **Before selling paid tickets**, in Stripe's test mode: pay; cancel and see the seats come back; start over in a second tab; let a payment page run out; send a webhook twice; then refund one ticket, a whole order and a cancelled event from *Sell tickets* (built Dec 24, 2026; tested only against a stand-in for Stripe). The webhook also needs `charge.refunded` and `refund.failed`. |
-| Westminster's academy boards | — | Not started | Westminster's divisions and their grades | Add them in a new `supabase/schools/wca/<timestamp>_academies.sql` like Kingdom Heights' (Early Learning, Formation, Presence, Kingdom); until then WCA has teacher boards only. |
 | Class sections on live | — | Not started | Each class's teacher and students | Set them up by hand in Admin portal → Classes (standalone: no roster sync). Until then students see no teachers in Ask the Teacher and get no class assignments. |
 | Student app without a student system | — | Needs a decision | What families should see in place of grades | Standalone means the Student app's grades, attendance and missing-work and grade alerts have no source (they read a student system). Options: show the app's own class roll for attendance and leave grades out, hide those parts, or build a teacher gradebook (stores grades: student data review first). The hourly alert sweep and nightly roster sync find no linked students and do nothing. |
-| Push notifications for WCA (KH Royals done on iPhone and Android) | — | Started | Which Apple and Google accounts the app is published under | **iPhone works for KH Royals:** the Apple push key is in its Expo project (`@b2mustangs-team/khroyals`), TestFlight build 2026.1204.315 registers phones, and a test push reached a phone with the app closed (2026-12-03). Each staff member must open that build once so their phone registers (the alert send screen counts them). A key made under the current Apple team must be made again if the app moves to the school's own account. **Android for KH Royals:** Firebase project `kh-royals` (under the developer's Google account; add the school's as an owner later), its `google-services.json` in the build and its FCM V1 key in Expo (2026-12-03); a test push reached an Android emulator with Google Play while the app was closed (2026-12-04). The next APK from CI has it. WCA needs its own Expo project, Apple push key and Firebase project ([DEVELOPING §7](DEVELOPING.md#7-push-notifications)). |
+| Push notifications after an account move (done on iPhone and Android) | — | Started | Which Apple and Google accounts the app is published under | **iPhone works for KH Royals:** the Apple push key is in its Expo project (`@b2mustangs-team/khroyals`), TestFlight build 2026.1204.315 registers phones, and a test push reached a phone with the app closed (2026-12-03). Each staff member must open that build once so their phone registers (the alert send screen counts them). A key made under the current Apple team must be made again if the app moves to the school's own account. **Android for KH Royals:** Firebase project `kh-royals` (under the developer's Google account; add the school's as an owner later), its `google-services.json` in the build and its FCM V1 key in Expo (2026-12-03); a test push reached an Android emulator with Google Play while the app was closed (2026-12-04). The next APK from CI has it. |
 | Alert map access points | — | Waiting on the school | IT's list of Wi-Fi access points (BSSID/MAC) and the room or area each is in | Paste it in Alerts → Alert map, or walk the building with a phone (Use this phone's access point). Until then alert answers show GPS only. Also confirm how long locations are kept (30 days after the all clear today; `alert_location_days`). |
 | Review critical alert templates | — | Not started | The school's safety plan and sign-off on wording | Lockdown, severe weather and hold-in-place templates (`src/alerts/kinds.ts`). |
 | Critical Alerts entitlement | Ben | Not started | A school safety use case for Apple's request | Alerts arrive as Time Sensitive now; Apple's approval lets them ring on silent ([DEVELOPING §10](DEVELOPING.md#10-critical-alerts-loud-on-staff-phones)). |
@@ -245,7 +238,7 @@ Reviewed [da19399](https://github.com/RoyalRockinApps/khroyals/commit/da193999cd
 | Confirm Planner tab contents | Ben | Not started | Hours, lunch, key contacts and how "report an issue" is handled | Anything the school wants added to the Planner. |
 | Form fees (payment provider) | — | Not started | The school's payment account (e.g. Stripe) and who reconciles payments with the office | Parents pay a form's fee (a field trip, say) in the app when they sign. Fees and payments recorded by the sender are already built (`form_payments`); this adds paying online and recording it automatically. |
 | Legal check on release forms | — | Not started | The school's lawyer's OK on typed-name signatures for liability releases | Typed-name signatures with a timestamp are common for permission slips; releases may need more. |
-| Production setup | Ben | In progress | School contact for incident response | Launch on Supabase. KH Pro, backup restore and Resend were recorded in Clean start 1–3. Keep WCA provisioning separate. Add staging, privacy-safe crash and delivery monitoring, an on-call contact and a rehearsed rollback or forward fix. Restore database and files into isolation and record recovery time and acceptable data loss. |
+| Production setup | Ben | In progress | School contact for incident response | Launch on Supabase. KH Pro, backup restore and Resend were recorded in Clean start 1–3. Add staging, privacy-safe crash and delivery monitoring, an on-call contact and a rehearsed rollback or forward fix. Restore database and files into isolation and record recovery time and acceptable data loss. |
 | Load test at car line time | Ben | In progress | Expected cars and staff at peak dismissal; a staging project | Built Dec 25, 2026: `scripts/carline_load.ts` replays a 15-minute peak with made-up families (two staff confirming the same car at once, a pickup handed over, a board losing the Wi-Fi), reports delays, failures and reconnect time, and fails on a lost or doubled confirmation or boards that disagree ([DEVELOPING](DEVELOPING.md#5-backend-supabase) → Load test). It passes on a throwaway database, which says nothing about speed. Left: run it on staging with the school's real numbers, and practice the paper backup with the office (`schools/khroyals/guides/car-line-team.md`). |
 | Accessibility review | Ben | In progress | Whether the school is held to a standard other than WCAG 2.1 AA, which the app aims for (Ben, Dec 25, 2026) | First pass done Dec 25, 2026 (Already built → Everywhere); `tests/accessibility.test.ts` keeps it. Left: someone who uses VoiceOver and someone who uses TalkBack trying sign-in, the car line, the Folder and alerts on real phones; the largest text size on the screens that need the school server (seen so far on a simulator: the Main Page, Planner, Connect, Boards, Profile, Messages, Activities, Calendar); some small text links, whose touch area is under 24 points tall (WCAG 2.2, not 2.1). |
 | Real data load | Ben | Not started | Family and roster data from the office's own records (a spreadsheet) and the car line entrance location | Assign pickup numbers; move the car line geofence from the street address to the actual entrance. |

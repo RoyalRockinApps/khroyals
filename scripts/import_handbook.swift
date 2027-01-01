@@ -2,7 +2,7 @@
 // the text the Handbook reader shows and searches. macOS only (uses PDFKit):
 //
 //   swift scripts/import_handbook.swift                       # Kingdom Heights' handbook on khroyals.com
-//   SCHOOL=wca swift scripts/import_handbook.swift path/or/url.pdf
+//   SCHOOL=<id> swift scripts/import_handbook.swift path/or/url.pdf
 //
 // Then run `npm run handbook:check` (SCHOOL=… for another school) and update the school's handbookOutline.ts where
 // it says (a renamed heading, a new section), then `npm test`, and commit both files (DEVELOPING.md → Update the handbook).

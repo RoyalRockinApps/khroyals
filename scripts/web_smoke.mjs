@@ -8,8 +8,8 @@
  * also checked for coping with something that isn't there; then the links found on the screens are
  * followed too (a few of each kind), so the screens are also opened on real demo data.
  *
- *   npm run test:web                      # both schools
- *   SCHOOL=wca npm run test:web           # one
+ *   npm run test:web                      # every school
+ *   SCHOOL=<id> npm run test:web          # one
  *   node scripts/web_smoke.mjs --no-build # reuse the last build in .web-smoke/
  */
 import { execFileSync } from 'node:child_process';

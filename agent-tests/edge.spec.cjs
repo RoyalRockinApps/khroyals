@@ -350,7 +350,7 @@ for (const [type, payment, name] of [['expired', 'unpaid', 'ticket_order_expired
   });
 }
 for (const school of SCHOOLS) {
-  test((school === 'wca' ? '[R19] ' : '') + school + ' checkout returns to its own app and web routes', async () => {
+  test('[R19] ' + school + ' checkout returns to its own app and web routes', async () => {
     const { run, webApp, scheme } = tickets({ school });
     for (const [to, own] of [['app', scheme + '://tickets'], ['web', new URL('tickets', webApp).href]]) {
       for (const result of ['paid', 'cancel']) {

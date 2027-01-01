@@ -117,7 +117,7 @@ class CarLineScreen(carContext: CarContext) : Screen(carContext), DefaultLifecyc
     fetch(work)
   }
 
-  /** This school's app name (KH Royals, WCA), as the phone shows it. */
+  /** This school's app name (KH Royals), as the phone shows it. */
   private val appName: String
     get() = carContext.applicationInfo.loadLabel(carContext.packageManager).toString()
 

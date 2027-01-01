@@ -3,7 +3,7 @@
  * (schools/<school>/handbookOutline.ts) against the new text and say what to change:
  *
  *   npm run handbook:check              # Kingdom Heights
- *   SCHOOL=wca npm run handbook:check
+ *   SCHOOL=<id> npm run handbook:check
  *
  * It lists every section with the page it starts on, the sections whose starting line is gone (with the new text's
  * closest lines, to put in `starts`), and entries in the PDF's own contents that no section covers yet (a new

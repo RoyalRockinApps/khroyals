@@ -1,8 +1,7 @@
-# Developing KH Royals and WCA
+# Developing KH Royals
 
-How to build the apps, put them on a phone, and ship changes. One codebase builds an app
-for each school (README → Schools); `SCHOOL=wca` in front of any command builds
-Westminster's, otherwise it's Kingdom Heights'. For the project overview see
+How to build the app, put it on a phone, and ship changes. What's Kingdom Heights' own is in
+`schools/khroyals` (README → Schools). For the project overview see
 [README.md](README.md); for AI coding agents see [AGENTS.md](AGENTS.md).
 
 | What | Where |
@@ -10,7 +9,7 @@ Westminster's, otherwise it's Kingdom Heights'. For the project overview see
 | Web app (site + Royals Connect + admin portal) | Run locally with `npx expo start --web`. Confirm hosting and sign-in redirects before distributing web links. |
 | Android APK | In GitHub, open **Actions → Android APK**, select the latest successful main run and download **khroyals-android-apk** under **Artifacts**. |
 | iPhone (TestFlight) | App Store Connect → **KH Royals → TestFlight**; uploads come from a Mac with `scripts/testflight.sh` (§9) |
-| Backend | Kingdom Heights: Supabase project `twmeenkvoedoryhterpf`; WCA: `nnbhslmvgabygvhugqfm`, in a separate account (dashboard: supabase.com/dashboard) |
+| Backend | Kingdom Heights: Supabase project `twmeenkvoedoryhterpf` (dashboard: supabase.com/dashboard) |
 | Branch | Push to `main` for KH Royals web smoke checks and an Android test APK. Web hosting is separate. |
 
 ---
@@ -42,7 +41,7 @@ npm run test:web    # every screen of each school's web app, opened in a browser
 
 No secrets are needed to run the app: each school's Supabase URL and publishable key are
 in `schools/<id>/app.json → expo.extra` (safe to ship; the database enforces permissions).
-`npm run typecheck` checks the code for both schools and every Edge Function.
+`npm run typecheck` checks the code and every Edge Function.
 
 ## 3. Run it on a phone while developing
 
@@ -118,7 +117,7 @@ npx expo export --platform web --output-dir dist   # production build (served un
 1. Make the change, then `npm run typecheck && npm test`.
 2. Commit and push to **`main`**.
 3. GitHub Actions runs:
-   - **Android APK** runs the shared checks, then builds a KH Royals test APK after `SCHOOL=khroyals npm run test:web` passes. WCA is available locally with `SCHOOL=wca`.
+   - **Android APK** runs the shared checks, then builds a KH Royals test APK after `SCHOOL=khroyals npm run test:web` passes.
 4. If a run fails at `npm ci` with `ECONNRESET`, it's a network blip on the
    runner: use **Re-run failed jobs**. Anything else is a real failure — read the log.
 
@@ -156,8 +155,7 @@ after the shared migrations to that school's project only.
    Functions (`SCHOOL=<id> node scripts/supabase_setup.mjs --deploy`). It needs a repository
    secret per school (Settings → Secrets and variables → Actions), a personal access token
    from the Supabase account that owns that school's project: `SUPABASE_ACCESS_TOKEN` for
-   Kingdom Heights, `SUPABASE_ACCESS_TOKEN_WCA` for Westminster (until it's added, WCA's
-   deploy is skipped with a warning). A failed migration rolls back and turns the run red;
+   Kingdom Heights. A failed migration rolls back and turns the run red;
    fix it with a new migration and push again.
 
    To apply by hand instead (also needs a Supabase **personal access token**, created at
@@ -167,7 +165,6 @@ after the shared migrations to that school's project only.
    export SUPABASE_SERVICE_ROLE_KEY=...   # Project Settings → API keys (secret)
    export SUPABASE_ACCESS_TOKEN=sbp_...   # personal access token
    node scripts/supabase_setup.mjs        # applies only new migrations, redeploys send-push
-   # Westminster's project: SCHOOL=wca with a token from its Supabase account (no SUPABASE_URL needed)
    # (a throwaway project can get demo accounts + groups with --demo and DEMO_PASSWORD=…)
    ```
    (Behind a corporate/agent proxy, prefix with `NODE_USE_ENV_PROXY=1`.)
@@ -182,10 +179,10 @@ each only after the one before passed: **checks** (type checks and every test, a
 summary page), a **rehearsal** of the same deploy on a staging project, then **live**, one school at a time. Every deploy ends
 by checking that each function is on and starts. Two of the steps wait for settings only an owner of the GitHub repository can make:
 
-1. *Someone's approval before live* (Settings → Environments; the run makes `staging`, `live-khroyals` and `live-wca` the first
+1. *Someone's approval before live* (Settings → Environments; the run makes `staging` and `live-khroyals` the first
    time). In `live-khroyals`: Required reviewers → the person who approves, Prevent self-review if it must be someone else,
    Deployment branches → `main` only, and under Environment secrets add `SUPABASE_ACCESS_TOKEN`; then delete the repository's
-   secret of that name, so only an approved live job can read it. The same for `live-wca` with its token. From then on a push waits
+   secret of that name, so only an approved live job can read it. From then on a push waits
    under Actions → the run → Review deployments, and a rejected one changes nothing.
    **This works only while the repository is public:** GitHub gives required reviewers to private repositories on its Enterprise
    plan only. In a private repository on Team, take `push:` out of `supabase.yml` instead, so a person starts each live deploy
@@ -401,7 +398,7 @@ records again, since the old copies are gone:
 SUPABASE_ACCESS_TOKEN=… node scripts/presentation_data.mjs --parent <email> --student <email> --senior <email> --only student
 ```
 
-**Connecting a school's system** (each school's own project; `SCHOOL=wca` for WCA). `scripts/student_system.mjs` sets
+**Connecting a school's system**. `scripts/student_system.mjs` sets
 the system's keys as Edge Function secrets from environment variables of the same names, signs in and counts what the
 system has, saves the system (the name and families' portal the Student app shows) and runs the roster sync, printing
 the students it couldn't match (fix their name or birthday in Admin portal → Students and run it again) and the
@@ -467,7 +464,6 @@ plan allows about 25,000 calls a day. A dashboard costs one call per class plus 
 ```bash
 pip install beautifulsoup4
 npm run import-site        # re-scrapes khroyals.com into schools/khroyals/content/site/
-npm run import-site-wca    # re-scrapes wca-hsv.org into schools/wca/content/site/
 npm run typecheck && npm test
 ```
 
@@ -476,8 +472,8 @@ npm run typecheck && npm test
 When the school publishes a new edition of the Student / Parent Handbook (a new PDF, usually each summer):
 
 ```bash
-swift scripts/import_handbook.swift "<the new PDF's link>"     # Mac only; SCHOOL=wca for WCA
-npm run handbook:check                                       # SCHOOL=wca for WCA
+swift scripts/import_handbook.swift "<the new PDF's link>"     # Mac only
+npm run handbook:check
 ```
 
 The import rewrites `schools/<school>/handbook.ts` (don't edit it by hand). The Handbook app shows it as the
@@ -517,8 +513,7 @@ it lists the bundle ID's credentials, including the push key, before its menu (t
 `init` writes the project id and owner into the shared `app.json`: move them to
 `schools/<id>/app.json` (`extra.eas.projectId` and `owner`; `tests/schools.test.ts`
 fails otherwise) and commit them (not secrets). KH Royals is `@b2mustangs-team/khroyals`
-(created 2026-12-03, with its Apple push key and its Firebase project `kh-royals`); WCA has
-none yet.
+(created 2026-12-03, with its Apple push key and its Firebase project `kh-royals`).
 
 **Order matters on iPhone:** a build with the project id registers phones for pushes
 whether or not Expo has the Apple push key, and the alert send screen and Emergency
@@ -698,7 +693,7 @@ testing* unticked, download the `.aab` from the run, and upload it under Testing
 **After that the workflow uploads it.** Once per school:
 
 1. On a computer with `gcloud`, signed in as the Play account's owner (`gcloud auth login`), run
-   `scripts/play_access.sh` (`SCHOOL=wca` for the other school; `PROJECT=…` if the project name is taken). It makes a service
+   `scripts/play_access.sh` (`PROJECT=…` if the project name is taken). It makes a service
    account that only this repository's `google-play-<school>` environment on `main` can act as (Workload Identity Federation),
    so **there's no key to store or leak**.
 2. Run the two `gh variable set` commands it prints.

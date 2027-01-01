@@ -109,8 +109,8 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  # Only a successful main build can retire older downloads. The old WCA
-  # and combined artifacts age out on the first successful KH-only run.
+  # Only a successful main build can retire older downloads. The old
+  # combined artifacts age out too.
   cleanup:
     name: Keep the latest KH Royals APK
     needs: build-apk
@@ -123,7 +123,7 @@ jobs:
         with:
           script: |
             const { owner, repo } = context.repo;
-            const names = new Set(['khroyals-android-apk', 'wca-android-apk', 'all-android-apks']);
+            const names = new Set(['khroyals-android-apk', 'all-android-apks']);
             const artifacts = await github.paginate(github.rest.actions.listArtifactsForRepo, {
               owner, repo, per_page: 100,
             });

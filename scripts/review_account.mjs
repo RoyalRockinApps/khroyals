@@ -6,7 +6,7 @@
  *   SUPABASE_ACCESS_TOKEN=sbp_… node scripts/review_account.mjs --end
  *
  * The first makes the account, or gives it a new code, and prints the code once: put it in Play Console → Sign-in
- * details (store/review-notes.md), never in the repo. --end stops the code and signs it out. SCHOOL=wca for Westminster.
+ * details (store/review-notes.md), never in the repo. --end stops the code and signs it out. SCHOOL=<id> for another school.
  */
 import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';

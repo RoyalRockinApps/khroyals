@@ -13,7 +13,7 @@ Supabase services around it on AWS, answering the app in the same shape Supabase
 ```
  App (iPhone, Android, web)                 one API for every school; each school's own everything else
    │  Cognito access token                                        ┌────────────────────────────────────────┐
-   ▼                                                              │ per school (kh, wca, …)                │
+   ▼                                                              │ per school (kh, …)                     │
  API Gateway (HTTP API) ── /<school>/… ──► API Lambda ──────────► │  Aurora database (on a shared cluster) │
    │                                        │  ▲ RDS Proxy, IAM   │  Cognito user pool (email code, Apple, │
    │                                        │  │                  │    Google; step-up MFA in the API)     │
@@ -90,7 +90,7 @@ Supabase services around it on AWS, answering the app in the same shape Supabase
 | Infrastructure as code (Terraform, `terraform/`) | Written for us-east-2: accounts, platform, backups; `terraform validate` and `terraform test` pass; not deployed |
 | Edge Functions → Lambdas (7) | Not started |
 | The app's AWS backend in `src/api/` | Not started |
-| Moving the data, then a test school, WCA, KH | Not started |
+| Moving the data, then a test school, KH | Not started |
 
 Tests: `tests/aws-db.test.ts` (the database and the API end to end in PGlite) and `tests/aws-api.test.ts` (tokens,
 codes, signing, parsing, sending, migrating, and a scan of the app's table queries for anything the API doesn't read),
@@ -106,7 +106,7 @@ both in `npm test`.
    `select realtime.sync()`), the seven Lambdas, a test school's pool, bucket and Events API.
 3. **Prove it** — the app's web test (`npm run test:web`) and a real phone against the test school; a car line load
    test with 20–30 schools' worth of traffic in one hour.
-4. **Move schools one at a time** — WCA first (no users yet), then Kingdom Heights in a short freeze: final data copy,
+4. **Move schools one at a time** — a test school first, then Kingdom Heights in a short freeze: final data copy,
    files copied to S3, people imported to Cognito (they sign in with an email code as today), the app switched over
    (an over-the-air update or a new build), Supabase kept read-only for a while, then retired.
 

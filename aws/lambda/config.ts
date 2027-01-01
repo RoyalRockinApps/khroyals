@@ -8,7 +8,7 @@ import { pgDb, type PgPool } from '../api/pg';
 import { rdsAuthToken, type Credentials } from '../api/sigv4';
 
 export type School = {
-  id: string;                 // 'kh', 'wca': the first segment of the API's paths
+  id: string;                 // 'khroyals': the first segment of the API's paths
   name: string;               // shown by authenticator apps next to the code
   database: string;           // its database on the cluster
   userPoolId: string;

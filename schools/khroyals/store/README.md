@@ -1,8 +1,7 @@
 # KH Royals: App Store and Google Play release kit
 
 Everything the two stores ask for, for Kingdom Heights' app (`com.khroyals.app`). Text is ready to paste; the
-decisions and fixes still needed before submitting are listed first. WCA gets the same kit in `schools/wca/store/`
-once it has its own store accounts (ROADMAP).
+decisions and fixes still needed before submitting are listed first.
 
 | File | What's in it |
 |---|---|

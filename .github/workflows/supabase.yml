@@ -6,12 +6,11 @@ name: Supabase
 # schools/<id>/app.json), so no data is shared.
 # One-time setup: Settings → Secrets and variables → Actions → New repository secret,
 # a personal access token (supabase.com → Account → Access Tokens) from the account that
-# owns each school's project: SUPABASE_ACCESS_TOKEN for Kingdom Heights,
-# SUPABASE_ACCESS_TOKEN_WCA for Westminster.
+# owns the school's project: SUPABASE_ACCESS_TOKEN for Kingdom Heights.
 # A change goes through three steps, each only after the one before passed (DEVELOPING.md → Who lets a change go live):
 #   1. checks      type checks and every test, and a list of what the push would change on live (the run's summary)
 #   2. rehearsal   the same deploy on the staging project, once there is one (never a school's own project)
-#   3. live        each school's project, in its own environment (live-khroyals, live-wca), where GitHub can hold it
+#   3. live        each school's project, in its own environment (live-khroyals), where GitHub can hold it
 #                  for someone's approval and keep that school's token
 
 on:
@@ -100,10 +99,6 @@ jobs:
           - school: khroyals
             token: SUPABASE_ACCESS_TOKEN
             required: true
-          # Skipped with a warning until its secret is added.
-          - school: wca
-            token: SUPABASE_ACCESS_TOKEN_WCA
-            required: false
     # The script uses only Node itself: nothing is installed where the school's token is.
     steps:
       - uses: actions/checkout@v5

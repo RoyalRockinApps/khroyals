@@ -4,7 +4,7 @@
  * (schools/<id>/app.json → extra.supabaseUrl), so no data is ever shared; SCHOOL picks
  * the school (Kingdom Heights when unset).
  *
- *   SCHOOL=wca SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… \
+ *   SCHOOL=<id> SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… \
  *   SUPABASE_ACCESS_TOKEN=… SUPABASE_PROJECT_REF=… \
  *   NODE_USE_ENV_PROXY=1 node scripts/supabase_setup.mjs [--demo] [--director=email]
  *
