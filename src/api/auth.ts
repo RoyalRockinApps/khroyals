@@ -129,9 +129,18 @@ export async function signInWithApple(): Promise<boolean> {
   return true;
 }
 
-/** Check the emailed one-time code and sign in. */
+/**
+ * Check the emailed one-time code and sign in. Emailed codes have 6 digits. An 8-digit one is the app stores' review
+ * account's (supabase/functions/review-sign-in): the server trades it for a one-time code, or refuses it for anyone else.
+ */
 export async function verifyEmailCode(email: string, code: string) {
-  const { error } = await sb().auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.replace(/\D/g, ''), type: 'email' });
+  const to = email.trim().toLowerCase();
+  let token = code.replace(/\D/g, '');
+  if (token.length === 8) {
+    const { data } = await sb().functions.invoke('review-sign-in', { body: { email: to, code: token } });
+    if (data?.token) token = data.token;
+  }
+  const { error } = await sb().auth.verifyOtp({ email: to, token, type: 'email' });
   if (error) throw new Error(/expired|invalid/i.test(error.message) ? 'That code is wrong or has expired. Check the latest email, or send a new code.' : error.message);
   return session();
 }

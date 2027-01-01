@@ -65,6 +65,14 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   `src/comms/SsoButtons.tsx` shows only the providers switched on in Supabase, `ssoProviders`).
   Same-email accounts are linked; new people still wait for approval (they pick a role, below), and `app.handle_new_user`
   names them from what the provider sends. Don't reintroduce passwords or demo logins in the app.
+- **The stores' review account** (`app.review_accounts`, private; migration `…_review_account.sql`; `tests/review-account.test.ts`) is the
+  one exception to emailed codes: a made-up parent with a fixed 8-digit code (emailed ones have 6), only until its day, ten wrong tries
+  an hour. The app hands an 8-digit code to the `review-sign-in` Edge Function, which trades it for a one-time code once
+  `review_sign_in` says yes; there's still no password. Someone outside the school holds it, so it sees only its own made-up children:
+  restrictive policies (`app.is_reviewer`) and a line in each rule that opens something to every parent. **A new table or function that
+  shows parents other people leaves it out too** (the test reads every table and every read function without arguments; one with
+  arguments needs its own check). Made, renewed and ended only by `scripts/review_account.mjs`; never commit its email or code, and never
+  add a second way in like it.
 - **Who gets in** (ROADMAP → Clean start; migration `…_whitelist_roles_support.sql`). **Whitelist:** while the
   `whitelist_only` setting is 'on', only emails in `app.allowed_emails` (private) make an account: Supabase's before-user-created
   hook (`public.hook_before_user_created`, switched on in the dashboard) refuses the rest, and `app.handle_new_user` does too as

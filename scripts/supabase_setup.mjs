@@ -165,6 +165,8 @@ async function deployPush() {
   await deployFunction('student-records', { verifyJwt: false });
   // Stored files no record uses any more (it only deletes what the database listed).
   await deployFunction('remove-files', { verifyJwt: false });
+  // The app stores' review account: its fixed code, for that account only (nobody is signed in yet).
+  await deployFunction('review-sign-in', { verifyJwt: false });
   await sql(`create extension if not exists pg_net with schema extensions;
              update app.settings set value = '${URL}/functions/v1' where key = 'functions_url';`);
 }

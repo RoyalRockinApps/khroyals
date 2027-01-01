@@ -32,7 +32,7 @@ all three).
 
 | Decision | Options | Where it matters |
 |---|---|---|
-| How reviewers sign in | A review account with a team-read mailbox (recommended), Sign in with Apple, or a temporary fixed code | [review-notes.md](review-notes.md); both stores |
+| How reviewers sign in | **Decided Jan 1, 2027:** a confined review account with a fixed code | [review-notes.md](review-notes.md); both stores |
 | Public listing or unlisted | Apple's unlisted distribution keeps the app out of search (link only). Apple may suggest it anyway for an app only one school's families can use | App Store; ask Apple before release |
 | Who gets a student login | Decides Google's target audience (under 13 brings the Families Policy) | [app-content.md](app-content.md#target-audience) |
 | Google Play account | **Decided Dec 18, 2026:** an organization account owned by Never Ending Technology, Inc. ("NET"; its D-U-N-S), which publishes the app; the listing's developer name is NET's. Google requires the privacy policy to name the developer in the listing, so the policy names NET as the publisher (confirm NET's exact legal name there) | Play Console; [privacy-policy.md](privacy-policy.md) |
