@@ -6,7 +6,8 @@
 #
 # Make the key once per school and keep it out of the repo (DEVELOPING.md → Google Play). APP_BUILD_NUMBER is the
 # version code: Play refuses one it has seen, so each upload needs a higher one. The "Google Play build" workflow runs
-# this with its own number. Needs Java 17 and the Android SDK. It uploads nothing: the file goes to the Play Console by hand.
+# this with its own number, then sends the file to internal testing (play_upload.mjs). Needs Java 17 and the Android SDK.
+# This script itself uploads nothing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${ANDROID_UPLOAD_STORE:?Set ANDROID_UPLOAD_STORE to the file with the upload key}"

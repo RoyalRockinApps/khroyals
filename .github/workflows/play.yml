@@ -1,9 +1,10 @@
 name: Google Play build
 
-# Makes the signed Android App Bundle for Google Play, when someone asks for it (Actions → Google Play build → Run
-# workflow). It uploads nothing to Google: download the .aab from the run and put it in the Play Console.
-# Needs, in the google-play-<school> environment (Settings → Environments), the upload key made as DEVELOPING.md → Google
-# Play says: ANDROID_UPLOAD_STORE_BASE64, ANDROID_UPLOAD_STORE_PASSWORD and ANDROID_UPLOAD_KEY_ALIAS.
+# Makes the signed Android App Bundle for Google Play and puts it on internal testing, when someone asks for it
+# (Actions → Google Play build → Run workflow; only on main). Untick "Send to internal testing" to only build it.
+# Needs, in the google-play-<school> environment (Settings → Environments), as DEVELOPING.md → Google Play says:
+#   secrets ANDROID_UPLOAD_STORE_BASE64, ANDROID_UPLOAD_STORE_PASSWORD and ANDROID_UPLOAD_KEY_ALIAS (the upload key);
+#   variables GOOGLE_WORKLOAD_IDENTITY_PROVIDER and GOOGLE_PLAY_SERVICE_ACCOUNT (scripts/play_access.sh; no stored key).
 
 on:
   workflow_dispatch:
@@ -12,6 +13,14 @@ on:
         type: choice
         options: [khroyals, wca]
         default: khroyals
+      upload:
+        description: Send to internal testing
+        type: boolean
+        default: true
+
+# One at a time, so an older build never lands on top of a newer one.
+concurrency:
+  group: google-play-${{ inputs.school }}
 
 permissions:
   contents: read
@@ -38,6 +47,14 @@ jobs:
       # Above the APK workflow's numbers, and higher with each run.
       BASE: 10000
     steps:
+      # Said now, not after half an hour of building.
+      - name: Check Google is set up
+        if: inputs.upload
+        env:
+          PROVIDER: ${{ vars.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
+          ACCOUNT: ${{ vars.GOOGLE_PLAY_SERVICE_ACCOUNT }}
+        run: |
+          [ -n "$PROVIDER" ] && [ -n "$ACCOUNT" ] || { echo "::error::Run scripts/play_access.sh first, or untick Send to internal testing."; exit 1; }
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
@@ -62,3 +79,35 @@ jobs:
           path: out/*.aab
           if-no-files-found: error
           retention-days: 30
+
+  # A job of its own: the only one that can ask Google for a token, and it installs nothing.
+  upload:
+    needs: bundle
+    if: inputs.upload && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: google-play-${{ inputs.school }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SCHOOL: ${{ inputs.school }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.school }}-google-play
+          path: out
+      - id: google
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GOOGLE_PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: Send to internal testing
+        env:
+          GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: node scripts/play_upload.mjs out/*.aab
