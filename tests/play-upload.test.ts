@@ -26,12 +26,12 @@ function google(commit: { status: number; message?: string }[]) {
 const send = async (g: ReturnType<typeof google>) =>
   (await load()).publish({ token: 't', packageName: 'com.example.app', bundle: Buffer.from('aab'), fetch: g.fetch as any });
 
-test('the bundle goes up and becomes the internal testing release', async () => {
+test('the bundle goes up and becomes the closed testing release', async () => {
   const g = google([{ status: 200 }]);
   assert.deepEqual(await send(g), { versionCode: 10002, status: 'completed' });
   assert.deepEqual(g.asked.map((a) => `${a.method} ${a.url.split('/applications/com.example.app/')[1]}`),
-    ['POST edits', 'POST edits/edit1/bundles?uploadType=media', 'PUT edits/edit1/tracks/internal', 'POST edits/edit1:commit']);
-  assert.deepEqual(JSON.parse(g.asked[2].body as string), { track: 'internal', releases: [{ status: 'completed', versionCodes: ['10002'] }] });
+    ['POST edits', 'POST edits/edit1/bundles?uploadType=media', 'PUT edits/edit1/tracks/alpha', 'POST edits/edit1:commit']);
+  assert.deepEqual(JSON.parse(g.asked[2].body as string), { track: 'alpha', releases: [{ status: 'completed', versionCodes: ['10002'] }] });
   assert.ok(g.asked.every((a) => a.auth === 'Bearer t'));
 });
 

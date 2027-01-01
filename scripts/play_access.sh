@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Let the "Google Play build" workflow upload to Google Play without a stored key. Once per school, in Google Cloud
-# Shell (https://shell.cloud.google.com) signed in as whoever owns the Play account:
+# Let the "Google Play build" workflow upload to Google Play without a stored key. Once per school, on a
+# computer with gcloud, signed in (gcloud auth login) as whoever owns the Play account:
 #
 #   [SCHOOL=wca] [PROJECT=my-project-id] bash scripts/play_access.sh
 #

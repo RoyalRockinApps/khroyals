@@ -6,7 +6,7 @@
 #
 # Make the key once per school and keep it out of the repo (DEVELOPING.md → Google Play). APP_BUILD_NUMBER is the
 # version code: Play refuses one it has seen, so each upload needs a higher one. The "Google Play build" workflow runs
-# this with its own number, then sends the file to internal testing (play_upload.mjs). Needs Java 17 and the Android SDK.
+# this with its own number, then sends the file to closed testing (play_upload.mjs). Needs Java 17 and the Android SDK.
 # This script itself uploads nothing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -30,4 +30,4 @@ if grep -q "CN=Android Debug" <<<"$signer" || ! grep -q "SHA256:" <<<"$signer"; 
   echo "The bundle isn't signed with the upload key" >&2; exit 1
 fi
 grep -m1 "SHA256:" <<<"$signer"
-echo "Built $aab (version code $APP_BUILD_NUMBER). Upload it in the Play Console → Testing → Internal testing."
+echo "Built $aab (version code $APP_BUILD_NUMBER). Upload it in the Play Console → Testing → Closed testing."

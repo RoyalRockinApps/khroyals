@@ -22,7 +22,7 @@ ROADMAP's Phase 4 says the release starts once penetration testing has passed an
 
 | Item | Store | Why |
 |---|---|---|
-| **A Play release build** | Google | Play takes an Android App Bundle (`.aab`) signed with an upload key, not the CI's APK signed with the development key. The *Google Play build* workflow makes it and sends it to internal testing (DEVELOPING → Google Play). The APK already targets Android 16 (API 36), which meets Play's target level |
+| **A Play release build** | Google | Play takes an Android App Bundle (`.aab`) signed with an upload key, not the CI's APK signed with the development key. The *Google Play build* workflow makes it and sends it to closed testing (DEVELOPING → Google Play). The APK already targets Android 16 (API 36), which meets Play's target level |
 
 Built since this list was written: reporting and blocking in every chat (Apple's guideline 1.2), the notice before "Allow all
 the time" (Google's location rule), and dropping the two permissions the app didn't use (`tests/report-block.test.ts` keeps
@@ -93,5 +93,5 @@ The app record exists (TestFlight uses it). For version 1.0:
 3. **Store settings**: category and contact details.
 4. **Policy → App content**: every item in [app-content.md](app-content.md#google-play-app-content) and the Data
    safety form ([privacy.md](privacy.md#google-play-data-safety)), with the location declaration and its video.
-5. **Testing → Internal testing**: upload the `.aab` and try it, then closed testing if the account needs it.
+5. **Testing → Closed testing**: upload the `.aab`, add the staff testers and send it for review.
 6. **Production**: countries (United States), the release, then send for review.

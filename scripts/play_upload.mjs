@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Puts a signed App Bundle on a Google Play testing track (the "Google Play build" workflow runs it).
-//   GOOGLE_ACCESS_TOKEN=… [SCHOOL=wca] [PLAY_TRACK=internal] node scripts/play_upload.mjs <file.aab>
+//   GOOGLE_ACCESS_TOKEN=… [SCHOOL=wca] [PLAY_TRACK=alpha] node scripts/play_upload.mjs <file.aab>
+// Google calls the closed testing track "alpha".
 // The token is a short-lived one for the service account that may release this app (scripts/play_access.sh).
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -16,7 +17,7 @@ function reason(text) {
  * One edit: upload the bundle, make it the track's release, commit. A listing that was never published only takes
  * draft releases, so the release is then saved as a draft for someone to roll out in Play Console.
  */
-export async function publish({ token, packageName, bundle, track = 'internal', fetch = globalThis.fetch }) {
+export async function publish({ token, packageName, bundle, track = 'alpha', fetch = globalThis.fetch }) {
   const call = async (what, url, { headers, ...init }) => {
     const r = await fetch(url, { ...init, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...headers } });
     const text = await r.text();
@@ -48,11 +49,11 @@ async function main() {
   if (!file || !token) throw new Error('Usage: GOOGLE_ACCESS_TOKEN=… node scripts/play_upload.mjs <file.aab>');
   const school = process.env.SCHOOL || 'khroyals';
   const { expo } = JSON.parse(readFileSync(new URL(`../schools/${school}/app.json`, import.meta.url), 'utf8'));
-  const track = process.env.PLAY_TRACK || 'internal';
+  const track = process.env.PLAY_TRACK || 'alpha';
   const { versionCode, status } = await publish({ token, packageName: expo.android.package, bundle: readFileSync(file), track });
   console.log(status === 'completed'
     ? `✓ version code ${versionCode} is on the ${track} track`
-    : `::warning::Version code ${versionCode} is saved as a DRAFT: the app has never been published. In Play Console open Testing → Internal testing, review the release and roll it out.`);
+    : `::warning::Version code ${versionCode} is saved as a DRAFT: the app has never been published. In Play Console open Testing → Closed testing, review the release and roll it out.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

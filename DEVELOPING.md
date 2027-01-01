@@ -692,12 +692,12 @@ Make the `google-play-khroyals` environment (Settings → Environments; deployme
 as three secrets: `ANDROID_UPLOAD_STORE_BASE64` (`base64 -w0 khroyals-upload.jks`; on a Mac `base64 -i`),
 `ANDROID_UPLOAD_STORE_PASSWORD` and `ANDROID_UPLOAD_KEY_ALIAS` (`upload`).
 
-**The first release of a new app goes in by hand:** Actions → **Google Play build** → Run workflow with *Send to internal
-testing* unticked, download the `.aab` from the run, and upload it under Testing → Internal testing.
+**The first release of a new app goes in by hand:** Actions → **Google Play build** → Run workflow with *Send to closed
+testing* unticked, download the `.aab` from the run, and upload it under Testing → Closed testing.
 
 **After that the workflow uploads it.** Once per school:
 
-1. In [Google Cloud Shell](https://shell.cloud.google.com), signed in as the Play account's owner, run
+1. On a computer with `gcloud`, signed in as the Play account's owner (`gcloud auth login`), run
    `scripts/play_access.sh` (`SCHOOL=wca` for the other school; `PROJECT=…` if the project name is taken). It makes a service
    account that only this repository's `google-play-<school>` environment on `main` can act as (Workload Identity Federation),
    so **there's no key to store or leak**.
@@ -705,7 +705,7 @@ testing* unticked, download the `.aab` from the run, and upload it under Testing
 3. Play Console → Users and permissions → Invite new users: the service account's email, on that app only, with **Release apps
    to testing tracks** and nothing else. Production releases stay a person's click.
 
-Then Actions → **Google Play build** → Run workflow builds and puts it on internal testing (`scripts/play_upload.mjs`). While
+Then Actions → **Google Play build** → Run workflow builds and puts it on closed testing (`scripts/play_upload.mjs`). While
 the app has never been published, Google only takes a **draft** release: the run says so, and you roll it out in Play Console.
 
 To build on a Mac instead, set the environment variables at the top of `scripts/play_build.sh`, with an `APP_BUILD_NUMBER`

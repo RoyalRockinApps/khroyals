@@ -1,7 +1,7 @@
 name: Google Play build
 
-# Makes the signed Android App Bundle for Google Play and puts it on internal testing, when someone asks for it
-# (Actions → Google Play build → Run workflow; only on main). Untick "Send to internal testing" to only build it.
+# Makes the signed Android App Bundle for Google Play and puts it on closed testing, when someone asks for it
+# (Actions → Google Play build → Run workflow; only on main). Untick "Send to closed testing" to only build it.
 # Needs, in the google-play-<school> environment (Settings → Environments), as DEVELOPING.md → Google Play says:
 #   secrets ANDROID_UPLOAD_STORE_BASE64, ANDROID_UPLOAD_STORE_PASSWORD and ANDROID_UPLOAD_KEY_ALIAS (the upload key);
 #   variables GOOGLE_WORKLOAD_IDENTITY_PROVIDER and GOOGLE_PLAY_SERVICE_ACCOUNT (scripts/play_access.sh; no stored key).
@@ -14,7 +14,7 @@ on:
         options: [khroyals, wca]
         default: khroyals
       upload:
-        description: Send to internal testing
+        description: Send to closed testing
         type: boolean
         default: true
 
@@ -54,7 +54,7 @@ jobs:
           PROVIDER: ${{ vars.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
           ACCOUNT: ${{ vars.GOOGLE_PLAY_SERVICE_ACCOUNT }}
         run: |
-          [ -n "$PROVIDER" ] && [ -n "$ACCOUNT" ] || { echo "::error::Run scripts/play_access.sh first, or untick Send to internal testing."; exit 1; }
+          [ -n "$PROVIDER" ] && [ -n "$ACCOUNT" ] || { echo "::error::Run scripts/play_access.sh first, or untick Send to closed testing."; exit 1; }
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
@@ -107,7 +107,7 @@ jobs:
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
           create_credentials_file: false
-      - name: Send to internal testing
+      - name: Send to closed testing
         env:
           GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
         run: node scripts/play_upload.mjs out/*.aab
