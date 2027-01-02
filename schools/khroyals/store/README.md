@@ -87,6 +87,8 @@ The app record exists (TestFlight uses it). For version 1.0:
 
 ## In the Google Play Console
 
+What's left before the closed test, in order: ROADMAP → Google Play beta.
+
 1. **Create app**: KH Royals, English (United States), app, free.
 2. **Store presence → Main store listing**: text from [listing.md](listing.md), graphics and screenshots.
 3. **Store settings**: category and contact details.
