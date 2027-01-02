@@ -291,7 +291,7 @@ install it, and that review needs the privacy pages, the forms and the reviewers
 | 1. Post the two privacy pages | The school posts them; Pat asks | Waiting on the school | On khroyals.com: the [app's privacy policy text](#privacy-policy-text-for-the-app) on `/privacy-policy`, and the [account deletion page](schools/khroyals/store/account-deletion.md) at `/app-account-deletion`. First fill in the effective date, confirm NET's exact legal name, and get the school's (and its lawyer's) approval. Then open both addresses signed out, to see what Google will see |
 | 2. Decide whether students under 13 get logins | Pat and the school | Needs a decision | It sets the target age groups, and under 13 brings Google's Families Policy ([app-content.md](schools/khroyals/store/app-content.md#target-audience)). The privacy policy text already mentions students under 13, so change it if the answer is no |
 | 3. Fill in Play Console's forms | Pat | In progress | App content: the privacy policy address, Sign-in details ([the review account](#store-review-account-how-to-use-it)), target audience, Data safety with the account deletion address ([privacy.md](schools/khroyals/store/privacy.md#google-play-data-safety)), Health and the rest ([app-content.md](schools/khroyals/store/app-content.md)) |
-| 4. Background location declaration and its video | Pat | Video made; left: the form | The 30-second video is on Pat's PC (`Downloads/khroyals-play/KH-Royals-background-location.mp4`): the notice, Not now, Android's permission, and a check-in with the app in the background. Made Jan 1, 2027 on an Android 16 emulator with a private test server and made-up children. Put it in Google Drive, shared with anyone who has the link, and paste the link into the declaration with the [feature's description](schools/khroyals/store/app-content.md#permissions-declarations). If Google wants a real phone, film the same steps on the APK from GitHub. **Release 10006 or later:** before it, Check in automatically couldn't be turned on on Android |
+| 4. Background location declaration and its video | Pat | Ready to paste | Everything to enter is in [Background location declaration: what to enter](#background-location-declaration-what-to-enter) below. **Release 10006 or later:** before it, Check in automatically couldn't be turned on on Android |
 | 5. Finish the store listing | Pat | In progress | Upload the two phone screenshots (`schools/khroyals/store/screenshots/android/`; Google needs at least two) and choose a support email someone answers |
 | 6. Prove NET owns its website | NET's domain admins | Waiting | The DNS record in Phase 3's *Verify NET's website for Google Play* |
 | 7. Limit the upload account | Pat | Not started | Play Console → Users and permissions: turn off account admin for the upload service account. It needs only *Release apps to testing tracks* on KH Royals |
@@ -304,6 +304,31 @@ account in App Store Connect; and make the iPhone and iPad screenshots ([README]
 **Also open:** tell Ben about the exception to the no-demo-logins rule. Delete what Westminster left in the accounts: its Supabase
 project if it's still there, the `SUPABASE_ACCESS_TOKEN_WCA` secret and the `live-wca` environment on GitHub. And move the staff names,
 emails and roles out of this public repository ([Protect onboarding records](#onboarding-records)).
+
+### Background location declaration: what to enter
+
+Google asks why the app uses location while it's closed, and wants a video of it. It's for one feature: Car Line → *Check in
+automatically*.
+
+**Where:** Play Console → KH Royals → App content → the location permissions declaration.
+
+| What Google asks for | What to enter |
+|---|---|
+| The feature that uses background location | Automatic car line check-in |
+| Its description, and why it needs location in the background | The text below |
+| Video link | https://drive.google.com/file/d/1-cTwahtY8e86Q-qBhFMBm4uAKvNiAiS8/view |
+
+```
+KH Royals uses background location for one optional feature, automatic car line check-in. When a parent turns it on, the phone watches for arrival at the school's car line during pickup hours, even when the app is closed or not in use. On arrival, the app checks in the parent's children so staff can bring them out, and shows a notification the parent can use to cancel. The location is sent to the school only at that moment, to confirm the parent is at the car line, and is not tracked or stored as a history. Parents can turn the feature off at any time in the Car Line screen.
+```
+
+- **Keep the video in Pat's Google Drive, shared with anyone who has the link,** until Google has approved the app: deleting it or
+  turning off sharing breaks the link. A copy is on Pat's PC (`Downloads/khroyals-play/KH-Royals-background-location.mp4`).
+- **What it shows (30 seconds):** the app's notice, Not now, the notice again and Continue, Android's permission, the switch on, and
+  "You're checked in" arriving with the app in the background. Made Jan 1, 2027 on an Android 16 emulator with a private test
+  server and made-up children.
+- **If Google wants a real phone,** film the same steps on a phone with version 10006 or later, and change the link here and in Play Console.
+- The same description is in [app-content.md](schools/khroyals/store/app-content.md#permissions-declarations): change both together.
 
 ### Store review account: how to use it
 
