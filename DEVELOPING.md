@@ -117,6 +117,7 @@ npx expo export --platform web --output-dir dist   # production build (served un
 1. Make the change, then `npm run typecheck && npm test`.
 2. Commit and push to **`main`**.
 3. GitHub Actions runs:
+   - **Google Play build** puts the new version in Play Console as a draft (§9, Google Play).
    - **Android APK** runs the shared checks, then builds a KH Royals test APK after `SCHOOL=khroyals npm run test:web` passes.
 4. If a run fails at `npm ci` with `ECONNRESET`, it's a network blip on the
    runner: use **Re-run failed jobs**. Anything else is a real failure — read the log.
@@ -700,8 +701,11 @@ testing* unticked, download the `.aab` from the run, and upload it under Testing
 3. Play Console → Users and permissions → Invite new users: the service account's email, on that app only, with **Release apps
    to testing tracks** and nothing else. Production releases stay a person's click.
 
-Then Actions → **Google Play build** → Run workflow builds and puts it on closed testing (`scripts/play_upload.mjs`). While
-the app has never been published, Google only takes a **draft** release: the run says so, and you roll it out in Play Console.
+Then **every push to `main` is a new version in Play Console**, about 25 minutes later (`play.yml`, `scripts/play_upload.mjs`): a
+**draft** on closed testing, which takes the place of the draft before it. Nobody gets it until someone releases it: Play Console →
+Testing → Closed testing → the draft → Next → roll out. What the testers have stays until then. When pushes come faster than it
+builds, only the newest waiting one is built. To send one straight to the testers, use Actions → **Google Play build** → Run
+workflow with *Give it to the testers now* ticked (once the app has been published; before that Google only takes drafts).
 
 To build on a Mac instead, set the environment variables at the top of `scripts/play_build.sh`, with an `APP_BUILD_NUMBER`
 higher than any Play has. It checks the finished file isn't signed with the development key.

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Puts a signed App Bundle on a Google Play testing track (the "Google Play build" workflow runs it).
-//   GOOGLE_ACCESS_TOKEN=… [SCHOOL=<id>] [PLAY_TRACK=alpha] node scripts/play_upload.mjs <file.aab>
+//   GOOGLE_ACCESS_TOKEN=… [SCHOOL=<id>] [PLAY_TRACK=alpha] [PLAY_RELEASE=now] node scripts/play_upload.mjs <file.aab>
+// It's saved as a draft for someone to roll out in Play Console, unless PLAY_RELEASE=now gives it to the track's testers.
 // Google calls the closed testing track "alpha".
 // The token is a short-lived one for the service account that may release this app (scripts/play_access.sh).
 import { readFileSync } from 'node:fs';
@@ -14,10 +15,10 @@ function reason(text) {
 }
 
 /**
- * One edit: upload the bundle, make it the track's release, commit. A listing that was never published only takes
- * draft releases, so the release is then saved as a draft for someone to roll out in Play Console.
+ * One edit: upload the bundle, put it on the track, commit. As a draft it takes the place of an older draft only: what
+ * the testers have now stays. With `now` it goes to them, except that a listing never published only takes drafts.
  */
-export async function publish({ token, packageName, bundle, track = 'alpha', fetch = globalThis.fetch }) {
+export async function publish({ token, packageName, bundle, track = 'alpha', now = false, fetch = globalThis.fetch }) {
   const call = async (what, url, { headers, ...init }) => {
     const r = await fetch(url, { ...init, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...headers } });
     const text = await r.text();
@@ -28,18 +29,20 @@ export async function publish({ token, packageName, bundle, track = 'alpha', fet
   const { id } = await call('Opening the app in Google Play', edits, { method: 'POST', body: '{}' });
   const { versionCode } = await call('Uploading the bundle', `${API}/upload/androidpublisher/v3/applications/${packageName}/edits/${id}/bundles?uploadType=media`,
     { method: 'POST', body: bundle, headers: { 'Content-Type': 'application/octet-stream' } });
+  const { releases = [] } = await call(`Reading the ${track} track`, `${edits}/${id}/tracks/${track}`, { method: 'GET' });
   const release = async (status) => {
+    const kept = status === 'draft' ? releases.filter((r) => r.status !== 'draft') : [];
     await call(`Putting it on the ${track} track`, `${edits}/${id}/tracks/${track}`,
-      { method: 'PUT', body: JSON.stringify({ track, releases: [{ status, versionCodes: [String(versionCode)] }] }) });
+      { method: 'PUT', body: JSON.stringify({ track, releases: [...kept, { status, versionCodes: [String(versionCode)] }] }) });
     await call('Saving the release', `${edits}/${id}:commit`, { method: 'POST' });
+    return { versionCode, status };
   };
+  if (!now) return release('draft');
   try {
-    await release('completed');
-    return { versionCode, status: 'completed' };
+    return await release('completed');
   } catch (e) {
     if (!/draft app/i.test(e.message)) throw e;
-    await release('draft');
-    return { versionCode, status: 'draft' };
+    return release('draft');
   }
 }
 
@@ -50,10 +53,10 @@ async function main() {
   const school = process.env.SCHOOL || 'khroyals';
   const { expo } = JSON.parse(readFileSync(new URL(`../schools/${school}/app.json`, import.meta.url), 'utf8'));
   const track = process.env.PLAY_TRACK || 'alpha';
-  const { versionCode, status } = await publish({ token, packageName: expo.android.package, bundle: readFileSync(file), track });
-  console.log(status === 'completed'
-    ? `✓ version code ${versionCode} is on the ${track} track`
-    : `::warning::Version code ${versionCode} is saved as a DRAFT: the app has never been published. In Play Console open Testing → Closed testing, review the release and roll it out.`);
+  const now = process.env.PLAY_RELEASE === 'now';
+  const { versionCode, status } = await publish({ token, packageName: expo.android.package, bundle: readFileSync(file), track, now });
+  if (status === 'completed') console.log(`✓ version code ${versionCode} is released to the ${track} track's testers`);
+  else console.log(`${now ? '::warning::The app has never been published, so Google only takes a draft. ' : '✓ '}Version code ${versionCode} is a draft on the ${track} track. To release it: Play Console → Testing → Closed testing.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

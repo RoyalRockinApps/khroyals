@@ -1,12 +1,16 @@
 name: Google Play build
 
-# Makes the signed Android App Bundle for Google Play and puts it on closed testing, when someone asks for it
-# (Actions → Google Play build → Run workflow; only on main). Untick "Send to closed testing" to only build it.
+# Every push to main makes a signed Android App Bundle with its own version number and puts it in Google Play's closed
+# testing as a DRAFT: nobody gets it until someone rolls it out in Play Console. When several pushes come while one is
+# building, the newest waits its turn and the ones between are skipped. By hand (Actions → Google Play build → Run
+# workflow; only on main) it can also go straight to the testers, or only be built.
 # Needs, in the google-play-<school> environment (Settings → Environments), as DEVELOPING.md → Google Play says:
 #   secrets ANDROID_UPLOAD_STORE_BASE64, ANDROID_UPLOAD_STORE_PASSWORD and ANDROID_UPLOAD_KEY_ALIAS (the upload key);
 #   variables GOOGLE_WORKLOAD_IDENTITY_PROVIDER and GOOGLE_PLAY_SERVICE_ACCOUNT (scripts/play_access.sh; no stored key).
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       school:
@@ -17,10 +21,14 @@ on:
         description: Send to closed testing
         type: boolean
         default: true
+      release:
+        description: Give it to the testers now (otherwise a draft)
+        type: boolean
+        default: false
 
 # One at a time, so an older build never lands on top of a newer one.
 concurrency:
-  group: google-play-${{ inputs.school }}
+  group: google-play-${{ inputs.school || 'khroyals' }}
 
 permissions:
   contents: read
@@ -41,15 +49,15 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    environment: google-play-${{ inputs.school }}
+    environment: google-play-${{ inputs.school || 'khroyals' }}
     env:
-      SCHOOL: ${{ inputs.school }}
+      SCHOOL: ${{ inputs.school || 'khroyals' }}
       # Above the APK workflow's numbers, and higher with each run.
       BASE: 10000
     steps:
       # Said now, not after half an hour of building.
       - name: Check Google is set up
-        if: inputs.upload
+        if: github.event_name == 'push' || inputs.upload
         env:
           PROVIDER: ${{ vars.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
           ACCOUNT: ${{ vars.GOOGLE_PLAY_SERVICE_ACCOUNT }}
@@ -75,7 +83,7 @@ jobs:
           scripts/play_build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.school }}-google-play
+          name: ${{ inputs.school || 'khroyals' }}-google-play
           path: out/*.aab
           if-no-files-found: error
           retention-days: 30
@@ -83,21 +91,21 @@ jobs:
   # A job of its own: the only one that can ask Google for a token, and it installs nothing.
   upload:
     needs: bundle
-    if: inputs.upload && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || inputs.upload) && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: google-play-${{ inputs.school }}
+    environment: google-play-${{ inputs.school || 'khroyals' }}
     permissions:
       contents: read
       id-token: write
     env:
-      SCHOOL: ${{ inputs.school }}
+      SCHOOL: ${{ inputs.school || 'khroyals' }}
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.school }}-google-play
+          name: ${{ inputs.school || 'khroyals' }}-google-play
           path: out
       - id: google
         uses: google-github-actions/auth@v3
@@ -110,4 +118,5 @@ jobs:
       - name: Send to closed testing
         env:
           GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          PLAY_RELEASE: ${{ inputs.release && 'now' || 'draft' }}
         run: node scripts/play_upload.mjs out/*.aab

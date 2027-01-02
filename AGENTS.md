@@ -7,7 +7,8 @@ rules and traps.
 ## Workflow
 
 - **Work on `main` and push to `main`.** No feature branches or PRs unless the
-  owner asks. Each push builds the Android APK (the web app is no longer deployed
+  owner asks. Each push builds the Android APK and puts a new version in Google Play's
+  closed testing as a draft (`play.yml`; a person releases it in Play Console, never a push) (the web app is no longer deployed
   by a push; README → Web app), and the Supabase workflow applies new
   migrations to the **live** database and redeploys the Edge Functions. So a pushed
   migration is live within minutes: don't apply them by hand, and never push one that
