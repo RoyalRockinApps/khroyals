@@ -9,8 +9,8 @@ Decided Jan 1, 2027: a review account with a fixed 8-digit code that works at an
 have to send. It's a made-up parent with two made-up children and no powers, and the database hides everyone else at the school
 from it, so groups, boards, photos, the Marketplace and Volunteer are empty or closed there.
 
-Make it, or give it a new code, with `node scripts/review_account.mjs --email=<a mailbox the team reads>`; it prints the code
-once. It works for 90 days (`--days=`), and `--end` stops it. Renew it before sending a new version for review. Never put the
+Make, renew or end it with the "Store review account" workflow on GitHub (ROADMAP → Store review account). It works for
+180 days at most. Renew it before sending a new version for review. Never put the
 email or code in this repository.
 
 **One sign-in per account** applies: a reviewer signing in signs the account out everywhere else, so don't use it yourself

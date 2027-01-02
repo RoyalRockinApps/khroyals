@@ -6,7 +6,8 @@
  *   SUPABASE_ACCESS_TOKEN=sbp_… node scripts/review_account.mjs --end
  *
  * The first makes the account, or gives it a new code, and prints the code once: put it in Play Console → Sign-in
- * details (store/review-notes.md), never in the repo. --end stops the code and signs it out. SCHOOL=<id> for another school.
+ * details (store/review-notes.md), never in the repo. The "Store review account" workflow gives both in REVIEW_EMAIL and
+ * REVIEW_CODE instead, and then neither is printed (its logs are public). --end stops the code and signs it out. SCHOOL=<id> for another school.
  */
 import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -21,7 +22,8 @@ const URL_ = app.extra.supabaseUrl.replace(/\/$/, '');
 const REF = new URL(URL_).hostname.split('.')[0];
 const TOKEN = process.env.SUPABASE_ACCESS_TOKEN;
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3).trim();
-const EMAIL = arg('email')?.toLowerCase();
+const EMAIL = (arg('email') ?? process.env.REVIEW_EMAIL?.trim())?.toLowerCase();
+const GIVEN = process.env.REVIEW_CODE?.trim() || undefined;
 const DAYS = Number(arg('days') ?? 90);
 const lit = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const stop = (m) => { console.error(m); process.exit(1); };
@@ -42,12 +44,14 @@ if (process.argv.includes('--end')) {
   process.exit(0);
 }
 if (!/^\S+@\S+\.\S+$/.test(EMAIL ?? '') || !Number.isInteger(DAYS) || DAYS < 1 || DAYS > 180) stop('Usage: node scripts/review_account.mjs --email=<email> [--days=1-180], or --end');
+if (GIVEN && !/^\d{8}$/.test(GIVEN)) stop('REVIEW_CODE must be 8 digits.');
+const who = GIVEN ? 'That email' : EMAIL;
 
 const find = async () => (await sql(`select id from auth.users where lower(email) = ${lit(EMAIL)}`))[0]?.id;
 let id = await find();
 if (id) {
   const [{ ours }] = await sql(`select app.is_reviewer(${lit(id)}::uuid) ours`);
-  if (!ours) stop(`${EMAIL} is already someone's account on ${SCHOOL}. Use an address nobody signs in with.`);
+  if (!ours) stop(`${who} is already someone's account on ${SCHOOL}. Use an address nobody signs in with.`);
 } else {
   const [{ others }] = await sql('select count(*)::int others from app.review_accounts');
   if (others) stop(`${SCHOOL} already has a review account under another email. Use that one.`);
@@ -63,6 +67,7 @@ if (id) {
   if (!r.ok) stop(`Making the account failed (${r.status}): ${await r.text()}`);
   id = await find();
 }
-const code = String(randomInt(0, 100_000_000)).padStart(8, '0');
+const code = GIVEN ?? String(randomInt(0, 100_000_000)).padStart(8, '0');
 await sql(`select app.review_account_set(${lit(id)}::uuid, ${lit(code)}, now() + interval '${DAYS} days')`);
-console.log(`✓ Review account on ${SCHOOL} (${REF}), for ${DAYS} days\n  Email: ${EMAIL}\n  Code:  ${code}\nThe code isn't kept anywhere readable: save it now. Run this again for a new one, or with --end to stop it.`);
+if (GIVEN) console.log(`✓ Review account on ${SCHOOL} (${REF}) works for ${DAYS} days, with the email and code it was given.`);
+else console.log(`✓ Review account on ${SCHOOL} (${REF}), for ${DAYS} days\n  Email: ${EMAIL}\n  Code:  ${code}\nThe code isn't kept anywhere readable: save it now. Run this again for a new one, or with --end to stop it.`);

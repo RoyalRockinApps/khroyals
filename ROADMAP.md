@@ -286,7 +286,7 @@ until the fix is verified. Keep the evidence and tester details in restricted re
 Google and Apple must be able to sign in to review the app, and they can't read the codes we email. This is the one account
 with a code that stays the same: a made-up parent with two made-up children, who can't see anyone else at the school.
 
-**Who does this:** step 1 needs the owner of the Kingdom Heights Supabase project. Anyone with access to Play Console or App Store
+**Who does this:** steps 1, 6 and 7 need someone who can run this repository's workflows. Anyone with access to Play Console or App Store
 Connect can do the rest.
 
 **Never write the real email or code here.** This repository is public, so anyone could sign in with them. Keep both in the
@@ -299,24 +299,18 @@ team's password manager, as "KH Royals store review account", and send them to e
 | One-time code | None. The 8-digit code is used in its place and works every time |
 | Instructions | Copy them from [review-notes.md](schools/khroyals/store/review-notes.md): one text for Google, one for Apple |
 
-1. **Make the account (once).** Choose a mailbox the team reads that nobody uses to sign in to the app. Make a Supabase access
-   token (supabase.com → Account → Access Tokens), then run this in the project folder:
-   ```bash
-   SUPABASE_ACCESS_TOKEN=<your token> node scripts/review_account.mjs --email=<the mailbox>
-   ```
-   It shows the 8-digit code **once**. Save the email, the code and the date it ends (90 days) in the password manager.
+1. **Make the account (once).** On GitHub, Settings → Environments → live-khroyals holds two secrets: `STORE_REVIEW_EMAIL` (a mailbox
+   the team reads that nobody uses to sign in to the app) and `STORE_REVIEW_CODE` (8 digits). Then Actions → *Store review
+   account* → Run workflow → `renew`. Save the email, the code and the date it ends (180 days) in the password manager: GitHub
+   never shows a secret again.
 2. **Test it** on a phone with Play build 10002 or later: enter the email, tap *Send me a code*, ignore the code that's emailed, and type
    the 8-digit one. You should see two children, Avery and Jordan, and nobody else. An iPhone needs a build made after Jan 1, 2027.
 3. **Give it to Google:** Play Console → KH Royals → App content → Sign-in details. Fill it in from the table above.
 4. **Give it to Apple:** App Store Connect → KH Royals → the version → App Review Information → Sign-in required. Same table.
 5. **Leave it alone during a review.** Signing in on your phone signs the reviewer out.
-6. **Renew it** before the 90 days end, or before a new review: run step 1 again with the same email. The new code replaces the
-   old one, so update the password manager and both stores.
-7. **Turn it off** when no review is coming:
-   ```bash
-   SUPABASE_ACCESS_TOKEN=<your token> node scripts/review_account.mjs --end
-   ```
-   The stores can't sign in after this, so renew it (step 6) before sending them another version.
+6. **Renew it** before the 180 days end: run the workflow again with `renew`. The code stays the same unless you change its secret
+   first; then update the password manager and both stores too.
+7. **Turn it off** when no review is coming: run the workflow with `end`. The stores can't sign in after this, so renew it (step 6) before sending them another version.
 
 ### Privacy policy text for the app
 

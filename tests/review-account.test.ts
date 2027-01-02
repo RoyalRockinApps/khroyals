@@ -139,5 +139,12 @@ test('the app asks about a fixed code only when 8 digits are typed, and no code 
   assert.match(auth, /if \(token\.length === 8\) \{\s*const \{ data \} = await sb\(\)\.functions\.invoke\('review-sign-in'/);
   const fn = read('supabase/functions/review-sign-in/index.ts');
   assert.ok(fn.indexOf("admin.rpc('review_sign_in'") < fn.indexOf('generateLink(') && /right !== true\) return reply\(403/.test(fn), 'the database says yes first');
-  assert.doesNotMatch(read('scripts/review_account.mjs'), /@net-|@khroyals/);
+  for (const f of ['scripts/review_account.mjs', '.github/workflows/review-account.yml']) assert.doesNotMatch(read(f), /appreview|@net-|@khroyals/, f);
+  // The workflow's logs can be read by anyone: it's started by hand, from main, and never prints the email or code.
+  const flow = read('.github/workflows/review-account.yml');
+  assert.match(flow, /\non:\n {2}workflow_dispatch:\n/);
+  assert.doesNotMatch(flow, /\n {2}(push|pull_request|schedule|workflow_run):|npm (ci|install|run)/);
+  assert.match(flow, /if: github\.ref == 'refs\/heads\/main'[\s\S]*environment: live-khroyals/);
+  const quiet = /if \(GIVEN\) console\.log\((.*)\);/.exec(read('scripts/review_account.mjs'))![1];
+  assert.doesNotMatch(quiet, /EMAIL|code\}|GIVEN/);
 });

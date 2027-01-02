@@ -1,0 +1,54 @@
+name: Store review account
+
+# Makes, renews or ends the app stores' review account on the live project (scripts/review_account.mjs; ROADMAP →
+# Store review account). Only started by hand. The email and the 8-digit code are secrets of the live-khroyals
+# environment (STORE_REVIEW_EMAIL, STORE_REVIEW_CODE), since anyone may read this repository and its logs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Make or renew the account, or end it
+        type: choice
+        options: [renew, end]
+        default: renew
+      days:
+        description: How many days the code works (1 to 180)
+        default: '180'
+
+concurrency:
+  group: supabase-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  account:
+    name: Review account (khroyals)
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: live-khroyals
+    # The script uses only Node itself: nothing is installed where the school's token is.
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Make, renew or end it
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REVIEW_EMAIL: ${{ secrets.STORE_REVIEW_EMAIL }}
+          REVIEW_CODE: ${{ secrets.STORE_REVIEW_CODE }}
+          SCHOOL: khroyals
+          ACTION: ${{ inputs.action }}
+          DAYS: ${{ inputs.days }}
+        run: |
+          if [ "$ACTION" = "end" ]; then
+            node scripts/review_account.mjs --end
+          elif [ -z "$REVIEW_EMAIL" ] || [ -z "$REVIEW_CODE" ]; then
+            echo "::error::Add STORE_REVIEW_EMAIL and STORE_REVIEW_CODE to the live-khroyals environment."
+            exit 1
+          else
+            node scripts/review_account.mjs "--days=$DAYS"
+          fi

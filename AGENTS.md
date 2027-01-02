@@ -72,7 +72,8 @@ strict. Backend is Supabase (Postgres + Auth + Realtime + Edge Functions).
   `review_sign_in` says yes; there's still no password. Someone outside the school holds it, so it sees only its own made-up children:
   restrictive policies (`app.is_reviewer`) and a line in each rule that opens something to every parent. **A new table or function that
   shows parents other people leaves it out too** (the test reads every table and every read function without arguments; one with
-  arguments needs its own check). Made, renewed and ended only by `scripts/review_account.mjs`; never commit its email or code, and never
+  arguments needs its own check). Made, renewed and ended only by `scripts/review_account.mjs` (the "Store review account" workflow runs it, started by hand, with the email and code as
+  secrets; its logs are public, so it prints neither); never commit its email or code, and never
   add a second way in like it.
 - **Who gets in** (ROADMAP → Clean start; migration `…_whitelist_roles_support.sql`). **Whitelist:** while the
   `whitelist_only` setting is 'on', only emails in `app.allowed_emails` (private) make an account: Supabase's before-user-created
