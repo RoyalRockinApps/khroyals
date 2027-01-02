@@ -52,7 +52,7 @@ Both addresses are already in the listing and forms. If the website uses other a
 |---|---|---|
 | Apple: iPhone 6.9" | 1–10, 1320 × 2868 | 1 of 8 (`screenshots/iphone/`) |
 | Apple: iPad 13" | 1–10, 2064 × 2752, because the app runs on iPad | 0 of 8 |
-| Google: phone | 2–8, 1080 × 1920 | 1 of 8 (`screenshots/android/`) |
+| Google: phone | 2–8, 1080 × 1920 | 2 of 8 (`screenshots/android/`) |
 | Google: feature graphic | 1024 × 500 | Done (`graphics/feature-graphic.png`) |
 | Google: icon | 512 × 512 | Done (`graphics/play-icon.png`) |
 | Apple: icon | 1024 × 1024 | Comes with the build |

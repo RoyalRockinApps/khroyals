@@ -42,7 +42,8 @@ const setUpCategory = () => Promise.all([
   Notifications.setNotificationCategoryAsync(CATEGORY, [
     { identifier: CANCEL, buttonTitle: 'Cancel check-in', options: { isDestructive: true, opensAppToForeground: true } },
   ], { allowInCarPlay: true }),
-  Notifications.setNotificationCategoryAsync(OPENS, [], { allowInCarPlay: true }),
+  // It has no buttons and is only for CarPlay. Android refuses a category without one, which kept this from turning on.
+  ...(Platform.OS === 'ios' ? [Notifications.setNotificationCategoryAsync(OPENS, [], { allowInCarPlay: true })] : []),
 ]);
 
 // An arrival can take a while to come back. By then the car may have left the zone or this may be off (no reminder any

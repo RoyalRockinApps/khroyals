@@ -24,7 +24,8 @@ function phone({ arrival = () => open, foreground = 'granted', background = 'gra
     SchedulableTriggerInputTypes: { DATE: 'date' },
     getPermissionsAsync: async () => ({ status: permission }),
     requestPermissionsAsync: async () => ({ status: permission }),
-    setNotificationCategoryAsync: async () => {},
+    // As Android does: a category without a button is refused.
+    setNotificationCategoryAsync: async (_, actions) => { if (!actions.length) throw Error('Must provide at least one action.'); },
     scheduleNotificationAsync: async req => { scheduled.set(req.identifier, req); return req.identifier; },
     cancelScheduledNotificationAsync: async id => { scheduled.delete(id); },
   };

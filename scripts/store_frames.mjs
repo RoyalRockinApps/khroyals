@@ -51,7 +51,7 @@ function page(size, shot, capture) {
   </style></head><body>
     <div class="cap"><h1>${esc(shot.title)}</h1>${shot.subtitle ? `<p>${esc(shot.subtitle)}</p>` : ''}</div>
     <div class="frame" id="f"><img src="${capture.src}"></div>
-    <script>
+    <script>{
       const cap = document.querySelector('.cap');
       const f = document.getElementById('f');
       f.style.top = (cap.offsetTop + cap.offsetHeight + ${size.gap}) + 'px';
@@ -63,7 +63,7 @@ function page(size, shot, capture) {
         document.body.dataset.ready = '1';
       };
       if (img.complete) done(); else img.onload = done;
-    </script></body></html>`;
+    }</script></body></html>`;
 }
 
 const browser = await chromium.launch(flag === '--chrome' ? { channel: 'chrome' } : {});
